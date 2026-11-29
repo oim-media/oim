@@ -25,6 +25,8 @@
  * ============================================================================
  */
 import { z } from "zod";
+import { CSS_GRADIENT_PATTERN, PALETTE_NAME_PATTERN } from "./patterns-v1.js";
+export { CSS_GRADIENT_PATTERN, PALETTE_NAME_PATTERN };
 import { EMBEDDED_FONT_NAME, EMBEDDED_FONT_MAX_BYTES, EMBEDDED_FONTS_MAX_ENTRIES } from "./embeddedFonts.js";
 
 // The cap lives in `limits.ts`, with no dependencies, so the player can import
@@ -36,8 +38,6 @@ import { CSS_COLOR_PATTERN, DYNAMIC_COLOR_ROLES, type DynamicColorRole } from ".
 import { GRAIN_BLENDS } from "./generative/proceduralNoise.js";
 import { TEXTURE_PRESETS, EFFECT_BLENDS } from "./effects/types.js";
 
-// Palette names in `palettes` (1.20.0): a letter, then up to 23 of [a-z0-9-].
-export const PALETTE_NAME_PATTERN = /^[a-z][a-z0-9-]{0,23}$/;
 
 /**
  * A keyframe: how the layer looks at an instant.
@@ -177,10 +177,6 @@ const cssColor = cssColorSchema;
  * `isSafeCssGradient`: a single linear/radial/conic function whose only inner
  * functions are colour ones. No `url()`, no second image.
  */
-const P_COLOR_FN = String.raw`(?:rgba?|hsla?)\([0-9A-Za-z.,%/\s+-]*\)`;
-const P_VAR = String.raw`var\(\s*--[A-Za-z0-9_-]+\s*(?:,(?:[0-9A-Za-z#.,%/\s+-]|${P_COLOR_FN})*)?\)`;
-export const CSS_GRADIENT_PATTERN =
-  String.raw`^(?:repeating-)?(?:linear|radial|conic)-gradient\((?:[0-9A-Za-z#.,%/\s+-]|${P_COLOR_FN}|${P_VAR})*\)$`;
 
 /** The 14 preset tiles of `patterns.ts`, the same list the editor's MCP offers. */
 const PATTERN_PRESETS = [

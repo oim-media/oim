@@ -24,6 +24,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import * as core from "./index";
+import * as coreSchema from "./schema";
 
 const DIR = join(__dirname);
 
@@ -277,7 +278,35 @@ const SUPERFICIE = [
 
 describe("public surface of @oim-media/core", () => {
   it("exports exactly what is declared, not one thing more", () => {
-    expect(Object.keys(core).sort()).toEqual(SUPERFICIE);
+    // The Zod schemas moved to `@oim-media/core/schema`; the root carries the rest.
+    expect(Object.keys(core).sort()).toEqual(SUPERFICIE.filter((n) => !n.endsWith("Schema")));
+  });
+
+  it("publishes every schema at @oim-media/core/schema", () => {
+    const schemas = SUPERFICIE.filter((n) => n.endsWith("Schema"));
+    expect(schemas.filter((n) => !(n in coreSchema))).toEqual([]);
+  });
+});
+
+/** Value imports reachable from an entry, following relative paths. Type-only imports are erased and skipped. */
+function valueImports(entry: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(entry)) return seen;
+  seen.add(entry);
+  const text = readFileSync(entry, "utf8");
+  for (const m of text.matchAll(/^(?:import|export)\s+(?!type\s)[^;]*?from\s+["']([^"']+)["']/gms)) {
+    const spec = m[1];
+    if (!spec.startsWith(".")) { seen.add(spec); continue; }
+    valueImports(join(entry, "..", spec.replace(/\.js$/, ".ts")), seen);
+  }
+  return seen;
+}
+
+describe("the runtime entries load without Zod", () => {
+  for (const entry of ["index.ts", "v2/index.ts", "api.ts", "generative/index.ts"]) {
+    it(entry, () => expect([...valueImports(join(DIR, entry))].filter((s) => s === "zod")).toEqual([]));
+  }
+  it("the schema entries do use it (the walk is not blind)", () => {
+    expect(valueImports(join(DIR, "v2/schema.ts")).has("zod")).toBe(true);
   });
 });
 

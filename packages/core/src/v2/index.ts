@@ -7,7 +7,10 @@
 // The 2.0 document. Players paint 2.0 only since 1.35.0; a 1.x file is converted
 // once by `upgrade()` and signed again. The normative text is packages/spec/CANONICAL_SPEC_2.md.
 export * from "./layer-blocks.js";
-export * from "./schema.js";
+// Types only: the Zod schemas live at `@oim-media/core/v2/schema`.
+export type * from "./schema.js";
+export * from "./constants.js";
+export { DOCUMENT_VERSION } from "./version.js";
 export * from "./upgrade.js";
 export { canonizeStyle, compileRaw, rawToDocument, type CompileInput, type RawSlot } from "./compile.js";
 export type { UpgradeContext } from "./upgrade/context.js";

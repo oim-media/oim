@@ -5,8 +5,10 @@
  */
 
 import { readFileSync, existsSync } from 'node:fs';
-import { extractOIM, OimMetadataSchema } from '@oim-media/core';
-import { documentSchema, isV2 } from '@oim-media/core/v2';
+import { extractOIM } from '@oim-media/core';
+import { OimMetadataSchema } from '@oim-media/core/schema';
+import { isV2 } from '@oim-media/core/v2';
+import { documentSchema } from '@oim-media/core/v2/schema';
 import pc from 'picocolors';
 import { verifySignature } from './crypto.js';
 

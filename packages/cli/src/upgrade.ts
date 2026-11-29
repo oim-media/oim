@@ -6,7 +6,8 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { extractOIM } from '@oim-media/core';
-import { documentSchema, upgrade } from '@oim-media/core/v2';
+import { upgrade } from '@oim-media/core/v2';
+import { documentSchema } from '@oim-media/core/v2/schema';
 import pc from 'picocolors';
 import { insertOimChunk } from './png.js';
 

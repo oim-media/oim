@@ -6,9 +6,11 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { basename } from 'node:path';
-import { imageDataHash, OimMetadataSchema } from '@oim-media/core';
+import { imageDataHash } from '@oim-media/core';
+import { OimMetadataSchema } from '@oim-media/core/schema';
 import { oimEndpoint, OIM_PACKAGE_FIELDS } from '@oim-media/core/api';
-import { documentSchema, isV2 } from '@oim-media/core/v2';
+import { isV2 } from '@oim-media/core/v2';
+import { documentSchema } from '@oim-media/core/v2/schema';
 import pc from 'picocolors';
 import { insertOimChunk } from './png.js';
 

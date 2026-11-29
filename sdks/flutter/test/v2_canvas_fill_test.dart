@@ -16,9 +16,7 @@ void main() {
     final bg = (out['slots'] as List).first as Map;
     final style = bg['style'] as Map;
     expect(style['fillImage'], 'data:image/png;base64,AAAA');
-    // The player sizes a slot from style width/height first, as the web does.
-    final h = resolveCssUnit(style['height'], 1080, 1920) ?? (bg['height_px'] as num).toDouble();
-    final w = resolveCssUnit(style['width'], 1080, 1920) ?? (bg['width_px'] as num).toDouble();
-    expect([w, h], [1080, 1920]);
+    // The player sizes a slot only from style width/height: without them the slot is unbounded and nothing lays out.
+    expect([resolveCssUnit(style['width'], 1080, 1920), resolveCssUnit(style['height'], 1080, 1920)], [1080, 1920]);
   });
 }

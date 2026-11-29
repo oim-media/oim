@@ -306,7 +306,8 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (widget.showBaseImage && res.imageBytes.isNotEmpty)
+                      // A 2.0 PNG without an oim:base layer is only a poster (the web fades it out): under the layers its baked text doubles theirs.
+                      if (widget.showBaseImage && res.imageBytes.isNotEmpty && meta['_v2HasBaseLayer'] != false)
                         Positioned.fill(
                           child: Image.memory(
                             res.imageBytes,

@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Xue Studios LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import 'grain.dart';
 import 'texture.dart';
 
 // A drawn texture paint (dots, lines, rings, grain): core `texture-css.ts` drawn on a canvas.
@@ -35,17 +35,7 @@ class _TexturePaintFillState extends State<TexturePaintFill> {
     super.initState();
     if (texturePaintKind(widget.texture) == 'grain') {
       final rgb = widget.color.toARGB32() & 0xffffff;
-      final done = Completer<ui.Image>();
-      final px = noiseTilePixels('paint-grain', rgb, widget.color.a, 128, 128);
-      // The engine reads these pixels as premultiplied: unpremultiplied white would saturate to opaque.
-      for (var i = 0; i < px.length; i += 4) {
-        final a = px[i + 3];
-        for (var c = 0; c < 3; c++) {
-          px[i + c] = px[i + c] * a ~/ 255;
-        }
-      }
-      ui.decodeImageFromPixels(px, 128, 128, ui.PixelFormat.rgba8888, done.complete);
-      done.future.then((img) {
+      decodeStraightRgba(noiseTilePixels('paint-grain', rgb, widget.color.a, 128, 128), 128, 128).then((img) {
         if (mounted) setState(() => _grain = img);
       });
     }

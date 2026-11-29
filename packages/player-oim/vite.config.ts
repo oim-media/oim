@@ -126,6 +126,9 @@ export default defineConfig(({ command, mode }) => VENDOR_PARTS[mode] ? {
         { find: /^(\.|\.\.\/runtime|(\.\.\/)+scene\/src\/runtime)\/features-entry\.js$/, replacement: resolve(RUNTIME, 'features-external.ts') },
         { find: /^\.\/generative\/index\.js$/, replacement: resolve(RUNTIME, 'generative-external.ts') },
         { find: /^(\.\/|(\.\.\/)+core\/src\/)patterns\.js$/, replacement: resolve(RUNTIME, 'patterns-external.ts') },
+        // Source files reach core by relative path; the package name would add its dist copy of the same modules.
+        { find: /^@oim-media\/core\/v2$/, replacement: resolve(import.meta.dirname, '../core/src/v2/index.ts') },
+        { find: /^@oim-media\/core$/, replacement: resolve(import.meta.dirname, '../core/src/index.ts') },
       ] }
     : {},
   build: {

@@ -77,4 +77,7 @@
     <string name="update_title">Actualización disponible</string>
     <string name="update_later">Ahora no</string>
     <string name="update_download">Descargar actualización</string>
+    <string name="replay_animations">Reiniciar animaciones</string>
+    <string name="show_layer">Mostrar capa</string>
+    <string name="hide_layer">Ocultar capa</string>
 </resources>

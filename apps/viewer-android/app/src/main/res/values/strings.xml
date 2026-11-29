@@ -79,4 +79,7 @@
     <string name="update_title">Update available</string>
     <string name="update_later">Not now</string>
     <string name="update_download">Download update</string>
+    <string name="replay_animations">Replay animations</string>
+    <string name="show_layer">Show layer</string>
+    <string name="hide_layer">Hide layer</string>
 </resources>

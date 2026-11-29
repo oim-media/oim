@@ -234,11 +234,9 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
           }
         }
       }
-      final pals = (meta['palettes'] as Map?)
-              ?.keys
-              .map((e) => e.toString())
-              .toList() ??
-          const <String>[];
+      final pals =
+          (meta['palettes'] as Map?)?.keys.map((e) => e.toString()).toList() ??
+              const <String>[];
       final defaultPal = meta['defaultPalette']?.toString();
       update(() {
         _bytes = bytes;
@@ -716,6 +714,8 @@ class _Target extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
+      // The InkWell below is excluded, so the tap must be offered here or only TalkBack can press it.
+      onTap: onTap,
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
@@ -786,43 +786,51 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(t('Abre un archivo .oim.png', 'Open a .oim.png file'),
-              style: const TextStyle(
-                  fontSize: kFontHeading,
-                  color: _text,
-                  fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          Text(
-              t('Se lee y se dibuja de forma nativa, sin navegador.',
-                  'Read and drawn natively, no browser.'),
-              style: const TextStyle(fontSize: kFontBody, color: _textMuted)),
-          const SizedBox(height: 18),
-          _Target(
-            label: t('Cargar archivo', 'Load file'),
-            onTap: onOpen,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              decoration: BoxDecoration(
-                  color: Colors.white, borderRadius: BorderRadius.circular(8)),
-              child: Text(t('Cargar archivo', 'Load file'),
-                  style: const TextStyle(
-                      color: _bg,
-                      fontSize: kFontBody,
-                      fontWeight: FontWeight.w700)),
+      // Large text wraps inside a margin instead of running into the screen edge.
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(t('Abre un archivo .oim.png', 'Open a .oim.png file'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: kFontHeading,
+                    color: _text,
+                    fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Text(
+                t('Se lee y se dibuja de forma nativa, sin navegador.',
+                    'Read and drawn natively, no browser.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: kFontBody, color: _textMuted)),
+            const SizedBox(height: 18),
+            _Target(
+              label: t('Cargar archivo', 'Load file'),
+              onTap: onOpen,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8)),
+                child: Text(t('Cargar archivo', 'Load file'),
+                    style: const TextStyle(
+                        color: _bg,
+                        fontSize: kFontBody,
+                        fontWeight: FontWeight.w700)),
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          TextButton(
-              onPressed: onLibrary,
-              child: Text(
-                  t('Explorar la biblioteca pública',
-                      'Browse the public library'),
-                  style: const TextStyle(
-                      color: _textSecondary, fontSize: kFontBody))),
-        ],
+            const SizedBox(height: 10),
+            TextButton(
+                onPressed: onLibrary,
+                child: Text(
+                    t('Explorar la biblioteca pública',
+                        'Browse the public library'),
+                    style: const TextStyle(
+                        color: _textSecondary, fontSize: kFontBody))),
+          ],
+        ),
       ),
     );
   }
@@ -877,8 +885,9 @@ class _InspectorDrawer extends StatelessWidget {
     final h = canvas?['natural_height'] ?? canvas?['height'];
     String fmtDim(Object n) =>
         n is num && n == n.roundToDouble() ? '${n.round()}' : '$n';
-    final dims =
-        (w != null && h != null) ? '${fmtDim(w)} × ${fmtDim(h)} px' : 'Responsive';
+    final dims = (w != null && h != null)
+        ? '${fmtDim(w)} × ${fmtDim(h)} px'
+        : 'Responsive';
     final badge = _badgeFor(status);
     final reedit = '${meta['reedit'] ?? ''}';
     final reeditLabel = reedit == 'public'

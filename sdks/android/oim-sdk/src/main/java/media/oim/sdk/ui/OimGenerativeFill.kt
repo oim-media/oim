@@ -300,6 +300,76 @@ internal fun buildLayerStackPaths(
     }
 }
 
+/** One filled polygon: flat x,y pairs, drawn closed. */
+internal class GenerativeMark(val points: FloatArray, val colorHex: String, val alpha: Float = 1f) {
+    fun toPath(): Path = Path().apply {
+        moveTo(points[0], points[1])
+        for (i in 2 until points.size step 2) lineTo(points[i], points[i + 1])
+        close()
+    }
+}
+
+/** One catalogue layer: its marks plus the `<g>` blend and opacity core wraps them in. */
+internal class GenerativeLayer(val marks: List<GenerativeMark>, val blend: String? = null, val opacity: Float = 1f)
+
+/**
+ * The marks of `malla-suave` (mesh + soft-light radial), sharing one rng as core does.
+ * Other generators return null and keep the layer-stack path.
+ */
+internal fun buildGenerativeLayers(fill: OimGenerativeFill, width: Float, height: Float): List<GenerativeLayer>? {
+    if (fill.generatorId != "malla-suave") return null
+    val rng = OimMulberry32(fill.seed)
+    val ramp = { i: Int, total: Int -> resolveGenerativeColor(fill.colorMode, fill.colorStops, fill.colorDirection, i, total) }
+    // Schema clamps of the catalogue entry (resolution 3..12 default 6, distortion 0..1 default 0.5).
+    val resolution = paramNumber(fill.params, "resolution", 6.0).coerceIn(3.0, 12.0)
+    val distortion = paramNumber(fill.params, "distortion", 0.5).coerceIn(0.0, 1.0)
+    val w = width.toDouble()
+    val h = height.toDouble()
+
+    // primitives/mesh.ts
+    val cols = resolution.coerceIn(3.0, 20.0).toInt()
+    val rows = max(3, (cols * (h / w)).roundToInt())
+    val stepX = w / cols
+    val stepY = h / rows
+    val grid = Array(rows + 1) { r ->
+        Array(cols + 1) { c ->
+            val edge = r == 0 || r == rows || c == 0 || c == cols
+            val jx = if (edge) 0.0 else (rng.next() - 0.5) * stepX * distortion
+            val jy = if (edge) 0.0 else (rng.next() - 0.5) * stepY * distortion
+            floatArrayOf((c * stepX + jx).toFloat(), (r * stepY + jy).toFloat())
+        }
+    }
+    val total = rows * cols * 2
+    var index = 0
+    val mesh = ArrayList<GenerativeMark>(total)
+    for (r in 0 until rows) for (c in 0 until cols) {
+        val p1 = grid[r][c]; val p2 = grid[r][c + 1]; val p3 = grid[r + 1][c]; val p4 = grid[r + 1][c + 1]
+        mesh.add(GenerativeMark(p1 + p2 + p3, ramp(index++, total)))
+        mesh.add(GenerativeMark(p2 + p4 + p3, ramp(index++, total)))
+    }
+
+    // primitives/radial.ts, kind "radial" = rings; count/center default, distortion shared.
+    val count = 16
+    val cx = 0.5 * w
+    val cy = 0.5 * h
+    val maxRadius = kotlin.math.hypot(max(cx, w - cx), max(cy, h - cy))
+    val rings = ArrayList<GenerativeMark>(count)
+    for (i in count downTo 1) {
+        val color = ramp(i, count)
+        val radius = maxRadius * (i.toDouble() / count).pow(1.2)
+        val pts = FloatArray(if (distortion > 0) 24 else 128)
+        val n = pts.size / 2
+        for (p in 0 until n) {
+            val angle = p * (Math.PI * 2 / n)
+            val noise = if (distortion > 0) (rng.next() - 0.5) * radius * distortion * 0.3 else 0.0
+            pts[p * 2] = (cx + kotlin.math.cos(angle) * (radius + noise)).toFloat()
+            pts[p * 2 + 1] = (cy + kotlin.math.sin(angle) * (radius + noise)).toFloat()
+        }
+        rings.add(GenerativeMark(pts, color, 0.85f))
+    }
+    return listOf(GenerativeLayer(mesh), GenerativeLayer(rings, "soft-light", 0.7f))
+}
+
 @Composable
 internal fun OimGenerativeFillCanvas(
     fill: OimGenerativeFill,

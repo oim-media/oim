@@ -5,6 +5,16 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+## 1.36.10
+
+- viewers: the Flutter and Android viewers tell you when GitHub has a newer release, with its notes.
+- viewers: accessibility fixes found with TalkBack (tap actions, security shield label, translated labels).
+- flutter: v2 media filters (contrast, brightness, saturation) paint as factors, per-language font sizes apply, and a backdrop is clipped to its shape.
+- flutter, android: a canvas image fill paints over the whole canvas.
+- scene: a word a little wider than its box runs past it whole instead of breaking.
+- core: a turned box keeps its position off the canvas instead of being clamped.
+- deps: Rust lockfiles and okio updated for security advisories.
+
 ## 1.36.9
 
 - core: an auto-width text compiles to `maxWidth: 100cqw` instead of `"none"`, so players no longer wrap it at 80 % of the canvas.

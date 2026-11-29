@@ -53,7 +53,8 @@ Map<String, dynamic> normalizeV2Metadata(Map<String, dynamic> metadata) {
         bgStyle['fillColorRole'] != null ||
         bgStyle['fillGradient'] != null ||
         bgStyle['fillPatternType'] != null ||
-        bgStyle['fillImage'] != null) {
+        bgStyle['fillImage'] != null ||
+        bgStyle['fillTexture'] != null) {
       slots.add({
         'id': 'v2-canvas-bg',
         'type': 'geo',
@@ -552,6 +553,14 @@ void _applyFills(
         if (fill['flipY'] == true) style['fillImageFlipY'] = true;
         if (fill['filters'] is Map) _applyMediaFilters(fill['filters'] as Map, style);
       }
+    } else if (kind == 'texture' && fill['texture'] is Map && !isText) {
+      // Drawn over the other fills; its opacity is the colour's alpha (core texture-css, default 0.2).
+      final tex = (fill['texture'] as Map).cast<String, dynamic>();
+      style['fillTexture'] = {
+        ...tex,
+        'color': _resolveColorValue(tex['color'], varDefaults) ?? (tex['color'] is String ? tex['color'] : '#ffffff'),
+        'opacity': (fill['opacity'] as num?)?.toDouble() ?? 0.2,
+      };
     } else if (kind == 'generative' && fill['generative'] is Map) {
       style['fillType'] = 'generative';
       style['fillGenerative'] = fill['generative'];

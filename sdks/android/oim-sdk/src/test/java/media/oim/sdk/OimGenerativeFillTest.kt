@@ -9,6 +9,7 @@ import media.oim.sdk.model.OimGenerativeFill
 import media.oim.sdk.parser.OimBinaryCodec
 import media.oim.sdk.ui.OimMulberry32
 import media.oim.sdk.ui.buildLayerStackPaths
+import media.oim.sdk.ui.buildGenerativeLayers
 import media.oim.sdk.ui.interpolateOklabHex
 import media.oim.sdk.ui.resolveGenerativeColor
 import org.json.JSONObject
@@ -103,5 +104,29 @@ class OimGenerativeFillTest {
         assertEquals(7, gen.seed)
         assertEquals("#0f172a", gen.backgroundColorHex)
         assertEquals(listOf("#f59e0b", "#7c3aed"), gen.colorStops)
+    }
+
+    // Expected values come from @oim-media/core renderGenerativeSVG(malla-suave, seed 7, 100x150).
+    @Test
+    fun mallaSuave_matchesCoreMeshAndRadial() {
+        val fill = OimGenerativeFill(generatorId = "malla-suave", seed = 7, colorStops = listOf("#ff0000", "#0000ff"))
+        val layers = buildGenerativeLayers(fill, 100f, 150f)!!
+        assertEquals(2, layers.size)
+        val mesh = layers[0]
+        assertEquals(108, mesh.marks.size)
+        val t1 = mesh.marks[1]
+        assertEquals("#fd0b0f", t1.colorHex)
+        assertEquals(12.597539609608551f, t1.points[2], 1e-3f)
+        assertEquals(13.016318813121568f, t1.points[3], 1e-3f)
+        assertEquals("#0000ff", mesh.marks.last().colorHex)
+        val radial = layers[1]
+        assertEquals("soft-light", radial.blend)
+        assertEquals(0.7f, radial.opacity, 1e-6f)
+        assertEquals(16, radial.marks.size)
+        assertEquals("#0000ff", radial.marks[0].colorHex)
+        assertEquals(143.171117141379f, radial.marks[0].points[0], 1e-3f)
+        assertEquals(53.46842678737489f, radial.marks.last().points[0], 1e-3f)
+        assertEquals("#f02935", radial.marks.last().colorHex)
+        assertEquals(0.85f, radial.marks[0].alpha, 1e-6f)
     }
 }

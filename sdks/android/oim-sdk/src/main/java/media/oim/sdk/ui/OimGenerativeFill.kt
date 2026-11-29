@@ -5,10 +5,14 @@
  */
 package media.oim.sdk.ui
 
+import android.graphics.Bitmap
+import android.graphics.BlendMode
 import android.graphics.Paint
+import android.os.Build
 import android.graphics.Path
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -300,6 +304,76 @@ internal fun buildLayerStackPaths(
     }
 }
 
+/** One filled polygon: flat x,y pairs, drawn closed. */
+internal class GenerativeMark(val points: FloatArray, val colorHex: String, val alpha: Float = 1f) {
+    fun toPath(): Path = Path().apply {
+        moveTo(points[0], points[1])
+        for (i in 2 until points.size step 2) lineTo(points[i], points[i + 1])
+        close()
+    }
+}
+
+/** One catalogue layer: its marks plus the `<g>` blend and opacity core wraps them in. */
+internal class GenerativeLayer(val marks: List<GenerativeMark>, val blend: String? = null, val opacity: Float = 1f)
+
+/**
+ * The marks of `malla-suave` (mesh + soft-light radial), sharing one rng as core does.
+ * Other generators return null and keep the layer-stack path.
+ */
+internal fun buildGenerativeLayers(fill: OimGenerativeFill, width: Float, height: Float): List<GenerativeLayer>? {
+    if (fill.generatorId != "malla-suave") return null
+    val rng = OimMulberry32(fill.seed)
+    val ramp = { i: Int, total: Int -> resolveGenerativeColor(fill.colorMode, fill.colorStops, fill.colorDirection, i, total) }
+    // Schema clamps of the catalogue entry (resolution 3..12 default 6, distortion 0..1 default 0.5).
+    val resolution = paramNumber(fill.params, "resolution", 6.0).coerceIn(3.0, 12.0)
+    val distortion = paramNumber(fill.params, "distortion", 0.5).coerceIn(0.0, 1.0)
+    val w = width.toDouble()
+    val h = height.toDouble()
+
+    // primitives/mesh.ts
+    val cols = resolution.coerceIn(3.0, 20.0).toInt()
+    val rows = max(3, (cols * (h / w)).roundToInt())
+    val stepX = w / cols
+    val stepY = h / rows
+    val grid = Array(rows + 1) { r ->
+        Array(cols + 1) { c ->
+            val edge = r == 0 || r == rows || c == 0 || c == cols
+            val jx = if (edge) 0.0 else (rng.next() - 0.5) * stepX * distortion
+            val jy = if (edge) 0.0 else (rng.next() - 0.5) * stepY * distortion
+            floatArrayOf((c * stepX + jx).toFloat(), (r * stepY + jy).toFloat())
+        }
+    }
+    val total = rows * cols * 2
+    var index = 0
+    val mesh = ArrayList<GenerativeMark>(total)
+    for (r in 0 until rows) for (c in 0 until cols) {
+        val p1 = grid[r][c]; val p2 = grid[r][c + 1]; val p3 = grid[r + 1][c]; val p4 = grid[r + 1][c + 1]
+        mesh.add(GenerativeMark(p1 + p2 + p3, ramp(index++, total)))
+        mesh.add(GenerativeMark(p2 + p4 + p3, ramp(index++, total)))
+    }
+
+    // primitives/radial.ts, kind "radial" = rings; count/center default, distortion shared.
+    val count = 16
+    val cx = 0.5 * w
+    val cy = 0.5 * h
+    val maxRadius = kotlin.math.hypot(max(cx, w - cx), max(cy, h - cy))
+    val rings = ArrayList<GenerativeMark>(count)
+    for (i in count downTo 1) {
+        val color = ramp(i, count)
+        val radius = maxRadius * (i.toDouble() / count).pow(1.2)
+        val pts = FloatArray(if (distortion > 0) 24 else 128)
+        val n = pts.size / 2
+        for (p in 0 until n) {
+            val angle = p * (Math.PI * 2 / n)
+            val noise = if (distortion > 0) (rng.next() - 0.5) * radius * distortion * 0.3 else 0.0
+            pts[p * 2] = (cx + kotlin.math.cos(angle) * (radius + noise)).toFloat()
+            pts[p * 2 + 1] = (cy + kotlin.math.sin(angle) * (radius + noise)).toFloat()
+        }
+        rings.add(GenerativeMark(pts, color, 0.85f))
+    }
+    return listOf(GenerativeLayer(mesh), GenerativeLayer(rings, "soft-light", 0.7f))
+}
+
 @Composable
 internal fun OimGenerativeFillCanvas(
     fill: OimGenerativeFill,
@@ -308,7 +382,20 @@ internal fun OimGenerativeFillCanvas(
     palette: Map<String, String>,
     modifier: Modifier = Modifier
 ) {
+    // Built once per fill and box; the raster is kept per drawn size and palette, so a redraw is one bitmap copy.
+    val composite = remember(fill, boxWidthPx, boxHeightPx) {
+        buildGenerativeLayers(fill, boxWidthPx.coerceAtLeast(1f), boxHeightPx.coerceAtLeast(1f))
+    }
+    val raster = remember(composite, palette) { arrayOfNulls<Bitmap>(1) }
     Canvas(modifier = modifier) {
+        if (composite != null) {
+            val bw = size.width.toInt().coerceAtLeast(1)
+            val bh = size.height.toInt().coerceAtLeast(1)
+            val cached = raster[0]?.takeIf { it.width == bw && it.height == bh }
+                ?: renderGenerativeBitmap(fill, composite, boxWidthPx, boxHeightPx, palette, bw, bh).also { raster[0] = it }
+            drawIntoCanvas { it.nativeCanvas.drawBitmap(cached, 0f, 0f, null) }
+            return@Canvas
+        }
         val safeW = boxWidthPx.coerceAtLeast(1f)
         val safeH = boxHeightPx.coerceAtLeast(1f)
         val bleed = 1f
@@ -352,4 +439,49 @@ internal fun OimGenerativeFillCanvas(
             nativeCanvas.restoreToCount(save)
         }
     }
+}
+
+/** Paints a catalogue composite into a bitmap, scaled to cover it as the web's `xMidYMid slice`. */
+internal fun renderGenerativeBitmap(
+    fill: OimGenerativeFill,
+    layers: List<GenerativeLayer>,
+    boxWidthPx: Float,
+    boxHeightPx: Float,
+    palette: Map<String, String>,
+    width: Int,
+    height: Int
+): Bitmap {
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val safeW = boxWidthPx.coerceAtLeast(1f)
+    val safeH = boxHeightPx.coerceAtLeast(1f)
+    val scale = max(width / safeW, height / safeH)
+    canvas.translate((width - safeW * scale) / 2f, (height - safeH * scale) / 2f)
+    canvas.scale(scale, scale)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    if (fill.backgroundVisible && !fill.backgroundColorHex.isNullOrBlank()) {
+        val bg = parseOimColor(fill.backgroundColorHex, palette, Color.Transparent)
+        if (bg.alpha > 0f) {
+            paint.color = bg.toArgb()
+            canvas.drawRect(0f, 0f, safeW, safeH, paint)
+        }
+    }
+    for (layer in layers) {
+        val grouped = layer.blend != null || layer.opacity < 1f
+        if (grouped) {
+            val groupPaint = Paint().apply {
+                alpha = (layer.opacity * 255).roundToInt()
+                // shortcut: soft-light needs API 29; older devices get the layer at its opacity only.
+                if (layer.blend == "soft-light" && Build.VERSION.SDK_INT >= 29) blendMode = BlendMode.SOFT_LIGHT
+            }
+            canvas.saveLayer(0f, 0f, safeW, safeH, groupPaint)
+        }
+        for (mark in layer.marks) {
+            val c = parseOimColor(mark.colorHex, palette, Color(0xFF3B82F6))
+            paint.color = c.copy(alpha = c.alpha * mark.alpha).toArgb()
+            canvas.drawPath(mark.toPath(), paint)
+        }
+        if (grouped) canvas.restore()
+    }
+    return bitmap
 }

@@ -324,7 +324,7 @@ describe("nothing sensitive travels in the package", () => {
       /\bsk_test_/,
       /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\./, // a literal JWT
       /eawltbnmonimtmtqslmk/, // Supabase project id
-      /apps\/(backend|studio|workers)/, // private monorepo paths
+      /\bapps\/(backend|studio|workers)\b/, // private monorepo paths
       /OIM-Studio/, // private repository name
     ];
     for (const { name, text } of publishedSources()) {

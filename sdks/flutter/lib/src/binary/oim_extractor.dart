@@ -6,7 +6,7 @@
 
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:crypto/crypto.dart';
+import 'package:pointycastle/digests/sha256.dart';
 import 'zlib_decompressor.dart';
 
 const List<int> pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -118,7 +118,7 @@ OimExtractionResult extractOIM(Uint8List pngBytes) {
       allIdat.setRange(at, at + c.length, c);
       at += c.length;
     }
-    imageHash = sha256.convert(allIdat).toString();
+    imageHash = SHA256Digest().process(allIdat).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
   return OimExtractionResult(

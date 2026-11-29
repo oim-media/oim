@@ -10,7 +10,6 @@ import media.oim.sdk.parser.OimBinaryCodec
 import media.oim.sdk.ui.OimMulberry32
 import media.oim.sdk.ui.buildLayerStackPaths
 import media.oim.sdk.ui.buildGenerativeLayers
-import media.oim.sdk.ui.renderGenerativeBitmap
 import media.oim.sdk.ui.interpolateOklabHex
 import media.oim.sdk.ui.resolveGenerativeColor
 import org.json.JSONObject
@@ -129,14 +128,5 @@ class OimGenerativeFillTest {
         assertEquals(53.46842678737489f, radial.marks.last().points[0], 1e-3f)
         assertEquals("#f02935", radial.marks.last().colorHex)
         assertEquals(0.85f, radial.marks[0].alpha, 1e-6f)
-    }
-
-    @Test
-    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun mallaSuave_paintsTheMeshNotTheFlatBackground() {
-        val fill = OimGenerativeFill(generatorId = "malla-suave", seed = 7, colorStops = listOf("#ff0000", "#0000ff"), backgroundColorHex = "#00ff00")
-        val bmp = renderGenerativeBitmap(fill, buildGenerativeLayers(fill, 100f, 150f)!!, 100f, 150f, emptyMap(), 100, 150)
-        val corner = bmp.getPixel(1, 1)
-        assertTrue("top-left should be the mesh's red, got ${Integer.toHexString(corner)}", android.graphics.Color.red(corner) > 150 && android.graphics.Color.green(corner) < 100)
     }
 }

@@ -647,8 +647,8 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       slotWidget = _Texture(
         effect: texture,
         unit: _unit,
-        // Web: text gets the tile clipped to its glyphs; svg and image an overlay masked to their pixels; the rest an overlay on the box.
-        ink: ink || type == 'svg' || type == 'image',
+        // Web: text gets the tile clipped to its glyphs; svg, image and shapes an overlay masked to their pixels; the rest an overlay on the box.
+        ink: ink || type == 'svg' || type == 'image' || type == 'geo',
         overlay: !ink,
         child: slotWidget,
       );

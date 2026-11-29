@@ -7,11 +7,26 @@ verifies its signature and image seal offline, and renders it with the
 
 ## Install
 
+Requirements: Dart 3, Flutter 3.10+. Works on Android, iOS, web and desktop.
+
 ```bash
 flutter pub add oim_flutter
 ```
 
 Or add it directly in `pubspec.yaml` from [pub.dev](https://pub.dev/packages/oim_flutter).
+
+### Dependencies
+
+The SDK is a viewer, like the web player, so it depends on as little as it can:
+
+| Package | Why |
+|---|---|
+| `pointycastle` | ECDSA P-256 signature check and the SHA-256 image seal. |
+| `lottie` | Lottie layers. |
+| `brotli` | Embedded WOFF2 fonts. |
+| `flutter_svg` | SVG paths and pattern tiles. |
+
+It makes no network calls: you load the bytes however you like (`http`, `dio`, an asset, a file picker) and hand them over.
 
 ## Render a file
 
@@ -25,9 +40,23 @@ OimPlayer(
 )
 ```
 
-Other options: `palette`, `prefersDark`, `allowDynamicColors`, `isInteractive`, `showBaseImage`,
-`allowLottie`, `disableAnimations`, and `fontFamily` (the family for text that names
-none, like a browser's default font; embedded fonts and named families still win).
+## Options
+
+| Parameter | Default | What it does |
+|---|---|---|
+| `bytes` | required | The whole `.oim.png`. |
+| `language` | English | Language to show; falls back through the file's languages. |
+| `palette` | file default | Palette name to apply. |
+| `prefersDark` | app theme | Picks the file's dark or light palette when no `palette` is given. |
+| `allowDynamicColors` | `true` | `false` ignores the work's palettes. |
+| `isInteractive` | `true` | `false` turns off taps, hovers and state changes. |
+| `showBaseImage` | `true` | Paint the file's base image under the layers. |
+| `allowLottie` | `true` | `false` skips Lottie layers. |
+| `disableAnimations` | `false` | Show the final frame, with no animation (e.g. behind a modal or under reduced motion). |
+| `fontFamily` | platform | Family for text that names none. Embedded fonts and named families still win. |
+| `errorBuilder` | none | Widget shown when the file cannot be read. |
+
+`OimPlayer` does not check the signature: verify the file first (below) and do not show a refused one.
 
 ## Read and verify without rendering
 
@@ -40,6 +69,7 @@ if (isRefused(status)) {
 final permission = permissionOf(result.metadata); // reedit permission
 ```
 
+`verifyOim` checks against the keys the SDK ships (`oimEmbeddedKeys`); pass `keys:` to use your own list.
 `OimSecurityStatus` uses the same vocabulary as the web player, plus
 `unknownKey`: the SDK never contacts a server, so a `key_version` it does not
 carry is reported instead of fetched. Files written with the legacy Spanish

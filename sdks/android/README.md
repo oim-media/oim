@@ -2,6 +2,99 @@
 
 A native Kotlin, Jetpack Compose and C++17 (Android NDK) framework to browse **OIM (Object Interactive Media)** catalogs, verify ECDSA P-256 signatures and `sha256-idat` fingerprints, and render `.oim` / `.oim.png` documents (OIM 2.x / `2.0.0-draft.1`) with parity against `@oim-media/player-oim` and `oim_flutter`.
 
+## Dependencies
+
+The SDK is a viewer, like the web player, so it depends on as little as it can. What it brings into your app:
+
+| Library | Why |
+|---|---|
+| Compose `ui`, `ui-graphics`, `foundation` | Drawing. No Material: the SDK draws its few labels and icons itself, so your theme never reaches a work's text. |
+| `kotlinx-coroutines` | `Flow` and `suspend` loading. |
+| `lottie-compose` | Lottie layers. |
+| `org.brotli:dec` | Embedded WOFF2 fonts. |
+
+HTTP goes through the platform's `HttpURLConnection`; there is no OkHttp. Your app can still use Material, OkHttp or anything else: the SDK does not need them.
+
+## Install
+
+Requirements: `minSdk 24`, `compileSdk 36`, JDK 17+, Kotlin with Compose.
+
+The SDK is not on Maven yet. Build it from source with a Gradle composite build:
+
+1. Clone this repository next to your project, or add it as a Git submodule.
+2. In your `settings.gradle.kts`:
+
+   ```kotlin
+   includeBuild("../oim/sdks/android")   // path to this folder
+   ```
+
+3. In your app module's `build.gradle.kts`:
+
+   ```kotlin
+   dependencies {
+       implementation("media.oim:oim-sdk")
+   }
+   ```
+
+Gradle swaps `media.oim:oim-sdk` for the `:oim-sdk` project. [`apps/viewer-android`](../../apps/viewer-android) is wired exactly this way.
+
+## Show a file
+
+```kotlin
+val sdk = OimSdk.getInstance(context)
+
+@Composable
+fun Work(url: String) {
+    val state by remember(url) { sdk.loadFromUrl(url) }
+        .collectAsState(initial = OimLoadState.Idle)
+
+    when (val s = state) {
+        is OimLoadState.Success -> OimPlayerView(asset = s.asset, language = "es")
+        is OimLoadState.DegradedFromCache -> OimPlayerView(asset = s.asset, language = "es") // offline copy
+        is OimLoadState.Failure -> Text(s.error.userTitle)
+        else -> CircularProgressIndicator() // Idle or Loading: your own UI
+    }
+}
+```
+
+Loading, error and empty screens are yours to draw with your design system. The sample app's
+[`OimAsyncPlayer`](../../apps/viewer-android/app/src/main/java/media/oim/viewer/ui/OimAsyncPlayer.kt) is one way to do it.
+
+Other sources: `loadFromUri(context, uri)` for a file picked by the user, `loadFromBytes(bytes)` for bytes you already hold, or `load(OimRequest)` for full control. Each takes an optional `priority` (`OimCachePriority`); `loadFromUrl` also takes `forceRefresh`.
+
+## Options
+
+`OimPlayerView`:
+
+| Parameter | Default | What it does |
+|---|---|---|
+| `asset` | required | The loaded file, from `Success` or `DegradedFromCache`. |
+| `language` | required | Language to show; falls back through the file's languages, then `en`, `es`. |
+| `selectedPalette` | `null` | Palette name; `null` uses the file's default. |
+| `parallaxEnabled` | `true` | Gravity-sensor and drag parallax, where the file declares it. |
+| `replayTrigger` | `0` | Change the value to replay the entrance animations. |
+| `cornerRadius` | `20.dp` | Rounding of the frame. |
+| `showFrameBorder` | `true` | Thin outline around the frame. |
+| `externalBlurDp` | `0.dp` | Blur the whole work, e.g. behind a dialog. |
+| `zoomState` | `null` | Pass `rememberOimZoomState(key)` and put `Modifier.oimZoomGestures(zoomState)` on your screen to pinch-zoom from anywhere. `null`: zoom on the canvas only. |
+| `hiddenLayerIds`, `selectedLayerId`, `onSelectLayer`, `showPixelGrid` | | Inspector tools: hide layers, highlight one, pick by tap, show the pixel grid. |
+| `showPerformanceOverlay` | `false` | Frame-rate overlay (see Performance checks). |
+
+`OimSdk.getInstance(context, OimSdkConfig(...))`:
+
+| Field | Default | What it does |
+|---|---|---|
+| `maxMemoryCacheBytes` | 32 MB | RAM cache (L1). |
+| `maxDiskCacheBytes` | 64 MB | Disk cache (L2). |
+| `maxRemotePayloadBytes` | 25 MB | Larger downloads are refused. |
+| `defaultTtlMs` | 6 h | When a cached file is revalidated (ETag / Last-Modified). |
+| `allowStaleCacheOnNetworkError` | `true` | Serve the cached copy as `DegradedFromCache` when the network fails. |
+| `frequencyPromotionThreshold` | `3` | Opens before a file is promoted in the cache. |
+
+Signatures: call `sdk.syncPublicKeys()` once (it fetches `https://api.oim.media/v1/media/keys`) so files are verified against the current keys. A file that fails verification loads with `asset.verification.isRefused = true`; `OimPlayerView` then shows a refusal notice instead of the work.
+
+The public catalog: `sdk.fetchPublicLibrary(limit, category, query, cursor)` reads `https://library.oim.media/v1/showcase`.
+
 ---
 
 ## `:oim-sdk` architecture
@@ -17,6 +110,7 @@ A native Kotlin, Jetpack Compose and C++17 (Android NDK) framework to browse **O
 
 3. **Binary parser and NDK ([`OimBinaryCodec.kt`](oim-sdk/src/main/java/media/oim/sdk/parser/OimBinaryCodec.kt), [`OimNativeBridge.kt`](oim-sdk/src/main/java/media/oim/sdk/ndk/OimNativeBridge.kt), [`oim-sdk/src/main/cpp/`](oim-sdk/src/main/cpp/))**
    - Zero-copy C++17 PNG scanner (`oim_png_scanner.hpp` + `oim_ndk_engine.cpp`), optionally built as `liboim_native.so` (`-O3`, `-march=armv8-a+crc` on `arm64-v8a`), with a transparent Kotlin fallback.
+   - Build it with `-PoimEnableNdk=true` when the Android NDK and CMake `3.22.1` are installed.
    - `decodeAndVerify(pngBytes, label)`: extracts the `OIM_Data` chunk (`tEXt`, `zTXt`, `iTXt`, `oIMd`; *last chunk wins*), inflates raw DEFLATE (RFC 1951) / zlib and runs the cryptographic verification.
    - `parseDocumentJson(...)` / `serializeDocumentToJson(...)`: parses OIM 2.x (`layers`; `groups` flattened to root-canvas coordinates; `palettes`; `variables`; color/gradient/pattern/image `fills`; `strokes`; `shadow`/`glow`/`blur`/`filter` `effects`; `geometry` with `paths` and `corners`; `motion.loop`; `parallax` off unless declared; `animations` / `tracks`; `text.marks` / `runs` / `artistic`; and `states`), and rejects legacy v1 payloads with `OimError.UnsupportedVersion`.
    - Extra utilities: `computeIdatSha256Hash(...)`, `encodeSignedOimPng(...)`, `createTamperedCopy(...)`.
@@ -32,7 +126,7 @@ A native Kotlin, Jetpack Compose and C++17 (Android NDK) framework to browse **O
    - `OimServiceClient` with `ConnectivityManager`, retries with exponential backoff + jitter (`OimRetryPolicy`), `Content-Length` and final `IEND` checks (`hasCompletePngTrailer`), and `OimLoadState.DegradedFromCache` when the network fails.
 
 6. **Rendering, typography and animation**
-   - **[`OimAsyncPlayer.kt`](oim-sdk/src/main/java/media/oim/sdk/ui/OimAsyncPlayer.kt)** and **[`OimPlayerView.kt`](oim-sdk/src/main/java/media/oim/sdk/ui/OimPlayerView.kt)**:
+   - **[`OimPlayerView.kt`](oim-sdk/src/main/java/media/oim/sdk/ui/OimPlayerView.kt)**:
      - Normalized `0..100` projection with `cqw`-scaled type independent of `fontScale`, `.clipToBounds()` clipping under zoom/pan, and optional gravity-sensor and touch-drag parallax.
      - Shared polygon clipping (`buildGeoClipShape` / `buildRegularPolygonPath` / `buildStarPath`) for `circle`, `pill`, `triangle`, `diamond`, `pentagon`, `hexagon`, `octagon`, `star`, rectangles with 4 independent radii and multi-path `svgPaths` (`fillRule`, `opacity`, 6-float `transform`).
      - `OimCroppedImage`: `cover`, `contain`, `scale-down`, `fill`, focal framing (`cropX`, `cropY`, `cropZoom`) and mirroring (`flipX`, `flipY`).
@@ -49,60 +143,12 @@ A native Kotlin, Jetpack Compose and C++17 (Android NDK) framework to browse **O
 
 ## Build and test
 
-Requirements: JDK 17+ and the Android SDK (`compileSdk = 36`, `minSdk = 24`). Add `sdk.dir` to `local.properties` or set `ANDROID_HOME`.
-
 ```bash
 cd sdks/android
 ./gradlew :oim-sdk:testDebugUnitTest
 ```
 
-The sample app lives in [`apps/viewer-android`](../../apps/viewer-android) and builds this SDK from source.
-
-## Quick start
-
-```kotlin
-val sdk = OimSdk.getInstance(context)
-
-// 1. Sync the official JWKs and query the live catalog
-sdk.syncPublicKeys("https://api.oim.media")
-val libraryState = sdk.fetchPublicLibrary(limit = 48)
-
-// 2. Load a remote .oim.png (or from a Uri / ByteArray)
-val flow: Flow<OimLoadState> = sdk.loadFromUrl(
-    url = item.oimUrl,
-    label = item.title,
-    priority = OimCachePriority.HIGH
-)
-```
-
-Rendering in Compose:
-
-```kotlin
-val loadState by flow.collectAsState(initial = OimLoadState.Idle)
-
-OimAsyncPlayer(
-    loadState = loadState,
-    language = "es",
-    selectedPalette = selectedTheme,
-    parallaxEnabled = true,
-    onRetry = { /* reload */ },
-    onOpenLibrary = { /* back to the library */ },
-    onOpenLocalFile = { /* file picker */ }
-)
-```
-
-Two optional parameters of `OimAsyncPlayer`:
-
-- `placeholder`: shown while the file loads and faded out once it paints, e.g. the library's blurred thumbnail instead of a spinner.
-- `zoomState`: pass `rememberOimZoomState(key)` and put `Modifier.oimZoomGestures(zoomState)` on the whole screen, so a pinch that starts outside the canvas (over a zoomed picture's overflow) still zooms. Without it the player handles zoom on its own canvas.
-
-To build with the C++17 native library (`liboim_native.so`) when the Android NDK and CMake `3.22.1` are available:
-
-```bash
-./gradlew :oim-sdk:assembleDebug :app:assembleDebug -PoimEnableNdk=true
-```
-
----
+Add `sdk.dir` to `local.properties` or set `ANDROID_HOME`.
 
 ## Performance checks
 

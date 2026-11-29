@@ -12,6 +12,8 @@ import 'library/library_screen.dart';
 import 'ui/i18n.dart';
 import 'ui/tokens.dart';
 import 'viewer_format.dart';
+import 'update_check.dart';
+import 'update_dialog.dart';
 
 // Tokens shared with the library screen (ui/tokens.dart), mirrored from apps/viewer-desktop.
 const _bg = kBg;
@@ -96,6 +98,11 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
           }
         });
       }
+    }
+    if (!_bench) {
+      checkForUpdate().then((r) {
+        if (r != null && mounted) showUpdateDialog(context, r);
+      });
     }
     if (_bench) {
       WidgetsBinding.instance

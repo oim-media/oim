@@ -16,8 +16,11 @@ android {
     applicationId = "media.oim.viewer"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "0.1.0"
+    // release.yml passes -PappVersion=<x.y.z>; a dev build has no version and checks for none.
+    val appVersion = (findProperty("appVersion") as String?) ?: "0.0.0-dev"
+    val (major, minor, patch) = (Regex("""^(\d+)\.(\d+)\.(\d+)$""").find(appVersion)?.destructured?.toList() ?: listOf("0", "0", "1")).map { it.toInt() }
+    versionCode = major * 10000 + minor * 100 + patch
+    versionName = appVersion
   }
 
   // Release signing comes from CI secrets; without them the release build stays unsigned.

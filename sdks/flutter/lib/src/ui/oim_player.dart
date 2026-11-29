@@ -261,7 +261,8 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     // ancestor that is Flutter's error style (red, 48px monospace, yellow double underline).
     // Artwork text is laid out in design px; the system font size would break the layout.
     return MediaQuery.withNoTextScaling(child: DefaultTextStyle(
-      style: TextStyle(fontFamily: widget.fontFamily, color: const Color(0xFF000000), fontSize: 14, fontWeight: FontWeight.w400, decoration: TextDecoration.none),
+      // Bundled text glyphs for arrows and dingbats: without them Android falls back to colour emoji.
+      style: TextStyle(fontFamily: widget.fontFamily, fontFamilyFallback: const ['packages/oim_flutter/OimArrows', 'packages/oim_flutter/OimSymbols'], color: const Color(0xFF000000), fontSize: 14, fontWeight: FontWeight.w400, decoration: TextDecoration.none),
       child: LayoutBuilder(
         builder: (context, constraints) {
           double containerWidth;

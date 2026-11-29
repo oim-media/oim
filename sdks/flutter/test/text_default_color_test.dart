@@ -56,4 +56,22 @@ void main() {
     final rich = t.widget<RichText>(find.descendant(of: find.text('Hola'), matching: find.byType(RichText)));
     expect(rich.textScaler, TextScaler.noScaling);
   });
+
+  // Android swaps arrows and dingbats the artwork font lacks for colour emoji;
+  // the bundled symbol fonts keep them as text, as the web shows them.
+  testWidgets('symbols fall back to the bundled text fonts, not emoji', (t) async {
+    final meta = {
+      'canvas': {'natural_width': 800, 'natural_height': 600},
+      'slots': [
+        {'id': 'n', 'type': 'text', 'position': [0, 0], 'content': {'en': 'NOTES \u2197'}, 'style': {'width': '50cqw', 'height': '10cqw', 'fontSize': '5cqw', 'fontFamily': 'Courier Prime'}},
+      ],
+    };
+    await t.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false)),
+    ));
+    await t.pump();
+    final rich = t.widget<RichText>(find.descendant(of: find.text('NOTES \u2197'), matching: find.byType(RichText)));
+    expect(rich.text.style?.fontFamilyFallback, containsAll(['packages/oim_flutter/OimArrows', 'packages/oim_flutter/OimSymbols']));
+  });
 }

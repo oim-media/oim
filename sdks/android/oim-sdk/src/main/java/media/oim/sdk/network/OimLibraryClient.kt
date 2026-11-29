@@ -11,14 +11,10 @@ import android.net.NetworkCapabilities
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 /**
  * Network client for official OIM platform endpoints:
@@ -27,11 +23,7 @@ import java.util.concurrent.TimeUnit
  */
 class OimLibraryClient(
     private val context: Context? = null,
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .build()
+    private val transport: OimHttpTransport = OimHttpTransport.platform(connectTimeoutMs = 10_000, readTimeoutMs = 15_000)
 ) {
     companion object {
         const val DEFAULT_API_BASE_URL = "https://api.oim.media"
@@ -59,18 +51,10 @@ class OimLibraryClient(
         val candidates = listOf("$base$PUBLIC_KEYS_PATH", "$base/keys")
         for (url in candidates) {
             try {
-                val req = Request.Builder()
-                    .url(url)
-                    .header("Accept", "application/json")
-                    .header("User-Agent", "OIM-Android-SDK/1.2")
-                    .build()
-                httpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use
-                    val body = resp.body?.string()?.trim().orEmpty()
-                    if (body.isBlank()) return@use
-                    val registered = parseAndRegisterJwks(body)
-                    if (registered > 0) return@withContext registered
-                }
+                val body = getJson(url, etag = null).let { (code, _, text) -> if (code in 200..299) text else "" }
+                if (body.isBlank()) continue
+                val registered = parseAndRegisterJwks(body)
+                if (registered > 0) return@withContext registered
             } catch (_: Exception) {
                 // Try next candidate
             }
@@ -118,27 +102,19 @@ class OimLibraryClient(
             attempted.add(endpoint)
             try {
                 val cached = showcaseCache[endpoint]
-                val reqBuilder = Request.Builder()
-                    .url(endpoint)
-                    .header("Accept", "application/json")
-                    .header("User-Agent", "OIM-Android-SDK/1.2")
-                if (cached?.etag != null) {
-                    reqBuilder.header("If-None-Match", cached.etag)
-                }
-
-                httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                val (code, etag, body) = getJson(endpoint, cached?.etag)
+                run {
                     allNetworkBlocked = false
-                    if (resp.code == 304 && cached != null) {
+                    if (code == 304 && cached != null) {
                         return@withContext cached.state
                     }
-                    if (!resp.isSuccessful) {
-                        diagnostics.add("${endpoint.removePrefix("https://")} -> HTTP ${resp.code}")
-                        return@use
+                    if (code !in 200..299) {
+                        diagnostics.add("${endpoint.removePrefix("https://")} -> HTTP $code")
+                        return@run
                     }
-                    val body = resp.body?.string()?.trim().orEmpty()
                     if (body.isBlank() || (!body.startsWith("{") && !body.startsWith("["))) {
                         diagnostics.add("${endpoint.removePrefix("https://")} -> not JSON")
-                        return@use
+                        return@run
                     }
                     val (parsedItems, nextCursor) = parseShowcaseResponse(body, endpoint)
                     if (parsedItems.isNotEmpty() || nextCursor != null || endpoint.contains(SHOWCASE_PATH)) {
@@ -147,7 +123,7 @@ class OimLibraryClient(
                             sourceEndpoint = endpoint,
                             nextCursor = nextCursor
                         )
-                        showcaseCache[endpoint] = CachedShowcasePage(resp.header("ETag"), loaded)
+                        showcaseCache[endpoint] = CachedShowcasePage(etag, loaded)
                         return@withContext loaded
                     } else {
                         diagnostics.add("${endpoint.removePrefix("https://")} -> empty JSON")
@@ -184,21 +160,26 @@ class OimLibraryClient(
         query: String?,
         cursor: String?
     ): String {
-        val parsed = baseEndpoint.toHttpUrlOrNull() ?: return baseEndpoint
-        val builder = parsed.newBuilder()
-        if (parsed.queryParameter("limit") == null) {
-            builder.addQueryParameter("limit", limit.coerceIn(1, 96).toString())
+        val params = linkedMapOf("limit" to limit.coerceIn(1, 96).toString())
+        if (!category.isNullOrBlank()) params["category"] = category.trim()
+        if (!query.isNullOrBlank()) params["q"] = query.trim()
+        if (!cursor.isNullOrBlank()) params["cursor"] = cursor.trim()
+        return withQuery(baseEndpoint, params, onlyIfAbsent = setOf("limit"))
+    }
+
+    /** GET [url] as JSON: status, ETag and the trimmed body (empty when not 2xx). */
+    private fun getJson(url: String, etag: String?): Triple<Int, String?, String> {
+        val connection = transport.open(url)
+        try {
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("User-Agent", OIM_USER_AGENT)
+            if (etag != null) connection.setRequestProperty("If-None-Match", etag)
+            val code = connection.responseCode
+            val body = if (code in 200..299) connection.inputStream.bufferedReader().use { it.readText() }.trim() else ""
+            return Triple(code, connection.getHeaderField("ETag"), body)
+        } finally {
+            connection.disconnect()
         }
-        if (!category.isNullOrBlank()) {
-            builder.setQueryParameter("category", category.trim())
-        }
-        if (!query.isNullOrBlank()) {
-            builder.setQueryParameter("q", query.trim())
-        }
-        if (!cursor.isNullOrBlank()) {
-            builder.setQueryParameter("cursor", cursor.trim())
-        }
-        return builder.build().toString()
     }
 
     fun parseAndRegisterJwks(jsonText: String): Int {

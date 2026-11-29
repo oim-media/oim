@@ -95,7 +95,7 @@ import media.oim.sdk.cache.OimCachePriority
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
 import media.oim.sdk.model.SecurityStatus
 import media.oim.sdk.network.OimLoadState
-import media.oim.sdk.ui.OimAsyncPlayer
+import media.oim.viewer.ui.OimAsyncPlayer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

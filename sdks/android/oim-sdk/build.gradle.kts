@@ -66,10 +66,8 @@ android {
 }
 
 dependencies {
-  api(libs.okhttp)
   api(libs.kotlinx.coroutines.android)
   api(libs.kotlinx.coroutines.core)
-  implementation(libs.androidx.core.ktx)
   // WOFF2 fonts embedded by the editor are Brotli-compressed (Woff2.kt).
   implementation(libs.brotli.dec)
   implementation(libs.lottie.compose)
@@ -77,10 +75,8 @@ dependencies {
   implementation(platform(libs.androidx.compose.bom))
   api(libs.androidx.compose.ui)
   api(libs.androidx.compose.ui.graphics)
-  api(libs.androidx.compose.material3)
-  implementation(libs.androidx.compose.material.icons.core)
-  implementation(libs.androidx.compose.material.icons.extended)
-  implementation(libs.androidx.compose.ui.tooling.preview)
+  // Foundation only: the SDK draws its own few labels and icons, so no design library reaches the host app.
+  api(libs.androidx.compose.foundation)
 
   testImplementation(libs.junit)
   testImplementation(libs.androidx.junit)

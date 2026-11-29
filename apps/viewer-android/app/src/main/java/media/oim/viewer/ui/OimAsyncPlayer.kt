@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-package media.oim.sdk.ui
+package media.oim.viewer.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -56,6 +56,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import media.oim.sdk.network.OimLoadError
+import media.oim.sdk.ui.OimPlayerView
+import media.oim.sdk.ui.OimZoomState
 import media.oim.sdk.network.OimLoadState
 
 private val OimAmberWarning = Color(0xFFF59E0B)

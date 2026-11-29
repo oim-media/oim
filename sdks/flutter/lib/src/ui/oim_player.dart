@@ -31,6 +31,7 @@ import 'css_gradient.dart';
 import 'grain.dart';
 import 'texture.dart';
 import 'masks.dart';
+import 'texture_paint.dart';
 import 'patterns.dart';
 import 'text_animation.dart';
 import 'text_effects.dart';
@@ -918,6 +919,11 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
         flipX: style['fillImageFlipX'] == true,
         flipY: style['fillImageFlipY'] == true,
       ));
+    }
+    final texture = style['fillTexture'];
+    if (texture is Map && texturePaintKind(texture) != null) {
+      final ink = (resolveColor(null, texture['color'], null) ?? const Color(0xFFFFFFFF)).withValues(alpha: ((texture['opacity'] as num?)?.toDouble() ?? 0.2).clamp(0.0, 1.0));
+      fillLayer = Stack(fit: StackFit.expand, children: [fillLayer ?? ColoredBox(color: fillColor), TexturePaintFill(texture: texture, color: ink, unit: _unit)]);
     }
     if (fillLayer != null) fillColor = Colors.transparent;
     // Only the contract's stroke*: the web ignores border*, so a stroke drawn from them is one it never shows.

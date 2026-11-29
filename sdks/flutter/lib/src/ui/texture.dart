@@ -51,6 +51,8 @@ double? noiseCoverage(String preset, double x, double y) {
       return grainLum(0.02, 0.04, 4, null);
     case 'rough-canvas':
       return grainLum(0.35, 0.35, 3, null);
+    case 'paint-grain': // the texture paint's grain tile (core texture-css grainTileSvg)
+      return grainLum(0.8, 0.8, 3, 128);
     case 'dust-scratches':
       // Two noises with their alpha pushed hard (18a-15, 25a-22), dust merged over scratches.
       List<double> layer(double fx, double fy, int oct, double k, double off) {

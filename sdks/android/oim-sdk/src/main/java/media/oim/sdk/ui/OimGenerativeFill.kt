@@ -5,10 +5,14 @@
  */
 package media.oim.sdk.ui
 
+import android.graphics.Bitmap
+import android.graphics.BlendMode
 import android.graphics.Paint
+import android.os.Build
 import android.graphics.Path
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -378,7 +382,20 @@ internal fun OimGenerativeFillCanvas(
     palette: Map<String, String>,
     modifier: Modifier = Modifier
 ) {
+    // Built once per fill and box; the raster is kept per drawn size and palette, so a redraw is one bitmap copy.
+    val composite = remember(fill, boxWidthPx, boxHeightPx) {
+        buildGenerativeLayers(fill, boxWidthPx.coerceAtLeast(1f), boxHeightPx.coerceAtLeast(1f))
+    }
+    val raster = remember(composite, palette) { arrayOfNulls<Bitmap>(1) }
     Canvas(modifier = modifier) {
+        if (composite != null) {
+            val bw = size.width.toInt().coerceAtLeast(1)
+            val bh = size.height.toInt().coerceAtLeast(1)
+            val cached = raster[0]?.takeIf { it.width == bw && it.height == bh }
+                ?: renderGenerativeBitmap(fill, composite, boxWidthPx, boxHeightPx, palette, bw, bh).also { raster[0] = it }
+            drawIntoCanvas { it.nativeCanvas.drawBitmap(cached, 0f, 0f, null) }
+            return@Canvas
+        }
         val safeW = boxWidthPx.coerceAtLeast(1f)
         val safeH = boxHeightPx.coerceAtLeast(1f)
         val bleed = 1f
@@ -422,4 +439,49 @@ internal fun OimGenerativeFillCanvas(
             nativeCanvas.restoreToCount(save)
         }
     }
+}
+
+/** Paints a catalogue composite into a bitmap, scaled to cover it as the web's `xMidYMid slice`. */
+internal fun renderGenerativeBitmap(
+    fill: OimGenerativeFill,
+    layers: List<GenerativeLayer>,
+    boxWidthPx: Float,
+    boxHeightPx: Float,
+    palette: Map<String, String>,
+    width: Int,
+    height: Int
+): Bitmap {
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val safeW = boxWidthPx.coerceAtLeast(1f)
+    val safeH = boxHeightPx.coerceAtLeast(1f)
+    val scale = max(width / safeW, height / safeH)
+    canvas.translate((width - safeW * scale) / 2f, (height - safeH * scale) / 2f)
+    canvas.scale(scale, scale)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    if (fill.backgroundVisible && !fill.backgroundColorHex.isNullOrBlank()) {
+        val bg = parseOimColor(fill.backgroundColorHex, palette, Color.Transparent)
+        if (bg.alpha > 0f) {
+            paint.color = bg.toArgb()
+            canvas.drawRect(0f, 0f, safeW, safeH, paint)
+        }
+    }
+    for (layer in layers) {
+        val grouped = layer.blend != null || layer.opacity < 1f
+        if (grouped) {
+            val groupPaint = Paint().apply {
+                alpha = (layer.opacity * 255).roundToInt()
+                // shortcut: soft-light needs API 29; older devices get the layer at its opacity only.
+                if (layer.blend == "soft-light" && Build.VERSION.SDK_INT >= 29) blendMode = BlendMode.SOFT_LIGHT
+            }
+            canvas.saveLayer(0f, 0f, safeW, safeH, groupPaint)
+        }
+        for (mark in layer.marks) {
+            val c = parseOimColor(mark.colorHex, palette, Color(0xFF3B82F6))
+            paint.color = c.copy(alpha = c.alpha * mark.alpha).toArgb()
+            canvas.drawPath(mark.toPath(), paint)
+        }
+        if (grouped) canvas.restore()
+    }
+    return bitmap
 }

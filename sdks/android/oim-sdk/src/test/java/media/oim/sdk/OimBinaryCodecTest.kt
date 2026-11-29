@@ -1027,4 +1027,23 @@ class OimBinaryCodecTest {
         }
         out.write(ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(crc.value.toInt()).array())
     }
+
+    @Test
+    fun canvasImageFillFromAResourceIsReadAboveItsColour() {
+        val doc = OimBinaryCodec.parseDocumentJson(
+            org.json.JSONObject(
+                """
+                {
+                  "oim": "2.0",
+                  "canvas": { "width": 1080, "height": 1920,
+                    "fills": [{ "ref": "bg" }, { "kind": "color", "value": "#FFFFFF" }] },
+                  "resources": { "bg": { "kind": "image", "src": "data:image/png;base64,iVBORw==" } },
+                  "layers": []
+                }
+                """.trimIndent()
+            )
+        )
+        assertEquals("data:image/png;base64,iVBORw==", doc.canvas.imageFill?.src)
+        assertEquals("#FFFFFF", doc.canvas.backgroundColorHex)
+    }
 }

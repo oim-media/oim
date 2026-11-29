@@ -461,6 +461,23 @@ fun OimPlayerView(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+                // A picture fill sits above the canvas colour and gradient, as on the web (scene fills.ts).
+                doc.canvas.imageFill?.let { fill ->
+                    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = fill.src) {
+                        value = withContext(Dispatchers.Default) { decodeDataUriBitmap(fill.src) }
+                    }
+                    bitmap?.let {
+                        Box(Modifier.fillMaxSize()) {
+                            OimCroppedImage(
+                                bitmap = it,
+                                fill = fill,
+                                contentDescription = null,
+                                colorFilter = remember(fill.filters) { buildComposeColorFilter(fill.filters) },
+                                blurSigmaPx = (fill.filters?.blurPx ?: 0f) * canvasWidthPx / doc.canvas.width.coerceAtLeast(1)
+                            )
+                        }
+                    }
+                }
                 // A 2.0 poster is not part of the picture: the layers draw everything (ImageEngine's _posterFade).
                 if (doc.pngIsBase) Image(
                     bitmap = imageBitmap,

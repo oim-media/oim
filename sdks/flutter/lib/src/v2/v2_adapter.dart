@@ -305,7 +305,18 @@ bool _appendLayer(
       style['textAlign'] = text['align'];
     }
     if (font['family'] != null) style['fontFamily'] = font['family'];
-    if (font['size'] is num) style['fontSize'] = _cqw(font['size'] as num, canvasW);
+    final size = font['size'];
+    if (size is num) style['fontSize'] = _cqw(size, canvasW);
+    // A size per language: {value, modes: {lang: size}}.
+    if (size is Map && size['value'] is num) {
+      style['fontSize'] = _cqw(size['value'] as num, canvasW);
+      if (size['modes'] is Map) {
+        style['fontSizeModes'] = {
+          for (final e in (size['modes'] as Map).entries)
+            if (e.value is num) e.key.toString(): _cqw(e.value as num, canvasW),
+        };
+      }
+    }
     if (font['weight'] != null) style['fontWeight'] = font['weight'];
     if (font['italic'] == true) style['fontStyle'] = 'italic';
     if (text['lineHeight'] is num) style['lineHeight'] = text['lineHeight'];
@@ -639,11 +650,12 @@ void _applyStrokes(dynamic rawStrokes, Map<String, dynamic> style, Map<String, d
 }
 
 void _applyMediaFilters(Map filters, Map<String, dynamic> style) {
+  // v2 stores factors (1.08); the player reads 1.x percentages (108).
   if (filters['preset'] != null) style['filterPreset'] = filters['preset'];
   if (filters['blur'] != null) style['filterBlur'] = filters['blur'];
-  if (filters['brightness'] != null) style['filterBrightness'] = filters['brightness'];
-  if (filters['contrast'] != null) style['filterContrast'] = filters['contrast'];
-  if (filters['saturate'] != null) style['filterSaturate'] = filters['saturate'];
+  if (filters['brightness'] is num) style['filterBrightness'] = (filters['brightness'] as num) * 100;
+  if (filters['contrast'] is num) style['filterContrast'] = (filters['contrast'] as num) * 100;
+  if (filters['saturate'] is num) style['filterSaturate'] = (filters['saturate'] as num) * 100;
   if (filters['hueRotate'] != null) style['filterHueRotate'] = filters['hueRotate'];
 }
 

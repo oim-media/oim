@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// A pure port of the backend's `/v1/oim/compile` (apps/backend/src/routers/media.py and core/canonizar.py).
+// A pure port of the backend's `/v1/oim/compile` (the private backend).
 // Clients used to POST raw pixel slots there and get 1.x back; now they build the document themselves.
 
 import { CONTRACT_VERSION } from "../compatibility.js";

@@ -112,9 +112,7 @@ Future<ui.Image>? textureTile(String preset, ui.Color color, double opacity, int
   final op = (opacity * color.a).clamp(0.01, 1.0);
   return _cache.putIfAbsent('$preset|$rgb|$op|$px', () {
     if (noiseCoverage(preset, 0, 0) != null) {
-      final done = Completer<ui.Image>();
-      ui.decodeImageFromPixels(noiseTilePixels(preset, rgb, op, px, def.size), px, px, ui.PixelFormat.rgba8888, done.complete);
-      return done.future;
+      return decodeStraightRgba(noiseTilePixels(preset, rgb, op, px, def.size), px, px);
     }
     final rec = ui.PictureRecorder();
     final c = ui.Canvas(rec)..scale(px / def.size);

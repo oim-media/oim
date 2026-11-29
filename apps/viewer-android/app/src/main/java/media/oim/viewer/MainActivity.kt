@@ -43,6 +43,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import media.oim.viewer.update.AppRelease
+import media.oim.viewer.update.UpdateDialog
+import media.oim.viewer.update.checkForUpdate
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -155,6 +161,12 @@ fun OimStudioApp(viewModel: OimStudioViewModel) {
             viewModel.dismissBanner()
         }
     }
+
+    val context = LocalContext.current
+    val current = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    var update by remember { mutableStateOf<AppRelease?>(null) }
+    LaunchedEffect(Unit) { update = checkForUpdate(current) }
+    update?.let { UpdateDialog(it, current) { update = null } }
 
     BackHandler(enabled = state.activeTab != StudioTab.LIBRARY) {
         viewModel.selectTab(StudioTab.LIBRARY)

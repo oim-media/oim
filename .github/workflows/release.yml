@@ -185,10 +185,12 @@ jobs:
           java-version: '17'
       - uses: ./.github/actions/setup-flutter
       - name: Build Android APK with Flutter
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           cd apps/viewer-flutter
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --dart-define=APP_VERSION="${RELEASE_TAG#v}"
       - name: Upload Android APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -231,7 +233,7 @@ jobs:
         run: |
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
           printf %s "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
-          (cd apps/viewer-android && ./gradlew --no-daemon :app:assembleRelease)
+          (cd apps/viewer-android && ./gradlew --no-daemon :app:assembleRelease -PappVersion="${RELEASE_TAG#v}")
           rm -f "$ANDROID_KEYSTORE_PATH"
           tag="$RELEASE_TAG"
           dest="OIM.Viewer_${tag#v}_Native_Android.apk"
@@ -260,7 +262,7 @@ jobs:
           $cleanTag = $tag -replace '^v',''
           Set-Location apps/viewer-flutter
           flutter pub get
-          flutter build windows --release
+          flutter build windows --release --dart-define=APP_VERSION="$($env:RELEASE_TAG -replace '^v','')"
           $dest = "OIM.Viewer_${cleanTag}_Flutter_Windows.zip"
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath $dest -Force
           gh release upload "$tag" $dest --clobber
@@ -277,10 +279,12 @@ jobs:
           ref: ${{ inputs.tag }}
       - uses: ./.github/actions/setup-flutter
       - name: Build unsigned iOS app with Flutter
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           cd apps/viewer-flutter
           flutter pub get
-          flutter build ios --release --no-codesign
+          flutter build ios --release --no-codesign --dart-define=APP_VERSION="${RELEASE_TAG#v}"
       - name: Package unsigned IPA and upload to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

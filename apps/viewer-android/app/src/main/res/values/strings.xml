@@ -76,4 +76,7 @@
     <string name="audit_decode">Decoding</string>
     <string name="local_cache">Local cache</string>
     <string name="recent_cached">Recently cached (%1$d)</string>
+    <string name="update_title">Update available</string>
+    <string name="update_later">Not now</string>
+    <string name="update_download">Download update</string>
 </resources>

@@ -47,7 +47,7 @@ Map<String, dynamic> normalizeV2Metadata(Map<String, dynamic> metadata) {
   final canvasFills = rawCanvas['fills'];
   if (canvasFills is List && canvasFills.isNotEmpty) {
     // Sized by width_px/height_px: the player reads '%' against the width, which squares a tall canvas.
-    final bgStyle = <String, dynamic>{};
+    final bgStyle = <String, dynamic>{'width': _cqw(safeW, safeW), 'height': _cqh(safeH, safeH)};
     _applyFills(canvasFills, bgStyle, resources, palettesInfo.defaults, isText: false);
     if (bgStyle['fillColor'] != null ||
         bgStyle['fillColorRole'] != null ||

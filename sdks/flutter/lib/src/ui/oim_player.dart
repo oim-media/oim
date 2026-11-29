@@ -259,7 +259,8 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
 
     // Like the web component, the work does not inherit the host's text style: without a Material
     // ancestor that is Flutter's error style (red, 48px monospace, yellow double underline).
-    return DefaultTextStyle(
+    // Artwork text is laid out in design px; the system font size would break the layout.
+    return MediaQuery.withNoTextScaling(child: DefaultTextStyle(
       style: TextStyle(fontFamily: widget.fontFamily, color: const Color(0xFF000000), fontSize: 14, fontWeight: FontWeight.w400, decoration: TextDecoration.none),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -333,7 +334,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
           );
         },
       ),
-    );
+    ));
   }
 
   /// A 1.x zone paints its box only: background, corners and backdrop blur. Its flow is not applied

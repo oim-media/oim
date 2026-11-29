@@ -36,4 +36,24 @@ void main() {
     final rich = t.widget<RichText>(find.descendant(of: find.text('Hola'), matching: find.byType(RichText)));
     expect(rich.text.style?.color, const Color(0xFF000000));
   });
+
+  // The artwork is laid out in design px: the system font size must not grow its text.
+  testWidgets('the system text scale does not resize the artwork text', (t) async {
+    final meta = {
+      'canvas': {'natural_width': 800, 'natural_height': 600},
+      'slots': [
+        {'id': 'title', 'type': 'text', 'position': [0, 0], 'content': {'en': 'Hola'}, 'style': {'width': '50cqw', 'height': '10cqw', 'fontSize': '5cqw'}},
+      ],
+    };
+    await t.pumpWidget(MediaQuery(
+      data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false)),
+      ),
+    ));
+    await t.pump();
+    final rich = t.widget<RichText>(find.descendant(of: find.text('Hola'), matching: find.byType(RichText)));
+    expect(rich.textScaler, TextScaler.noScaling);
+  });
 }

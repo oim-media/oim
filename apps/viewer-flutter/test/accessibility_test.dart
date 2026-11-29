@@ -26,4 +26,18 @@ void main() {
     }
     handle.dispose();
   });
+
+  testWidgets('every bar button offers a tap action, so Switch Access and Voice Access can press it', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.625;
+    addTearDown(t.view.reset);
+    final handle = t.ensureSemantics();
+    await t.pumpWidget(const OimViewerApp());
+    await t.pump();
+    for (final label in ['Library', 'Open']) {
+      expect(t.getSemantics(find.bySemanticsLabel(label)), containsSemantics(
+          label: label, isButton: true, hasTapAction: true), reason: label);
+    }
+    handle.dispose();
+  });
 }

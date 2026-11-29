@@ -283,7 +283,7 @@ fun ViewerScreen(
                         ) {
                             Icon(
                                 imageVector = secIcon,
-                                contentDescription = stringResource(R.string.inspector_title),
+                                contentDescription = stringResource(securityLabelRes(asset.verification.status)),
                                 tint = secTint
                             )
                         }
@@ -492,7 +492,7 @@ fun ViewerScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Replay,
-                                    contentDescription = "Reiniciar animaciones",
+                                    contentDescription = stringResource(R.string.replay_animations),
                                     tint = Color.White
                                 )
                             }
@@ -639,7 +639,7 @@ fun ViewerScreen(
                             ) {
                                 Icon(
                                     imageVector = if (isHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                    contentDescription = if (isHidden) "Mostrar capa" else "Ocultar capa",
+                                    contentDescription = stringResource(if (isHidden) R.string.show_layer else R.string.hide_layer),
                                     tint = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -768,6 +768,17 @@ private fun AuditLine(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurface
         )
     }
+}
+
+internal fun securityLabelRes(status: SecurityStatus): Int = when (status) {
+    SecurityStatus.VERIFIED_TRUSTED -> R.string.security_verified_trusted
+    SecurityStatus.VERIFIED_SELF_SIGNED -> R.string.security_verified_self_signed
+    SecurityStatus.IMAGE_UNSEALED -> R.string.security_image_unsealed
+    SecurityStatus.UNSIGNED -> R.string.security_unsigned
+    SecurityStatus.UNKNOWN_KEY -> R.string.security_unknown_key
+    SecurityStatus.EXPIRED_KEY -> R.string.security_expired_key
+    SecurityStatus.INVALID_SIGNATURE -> R.string.security_invalid_signature
+    SecurityStatus.REFUSED_TAMPERED -> R.string.security_refused_tampered
 }
 
 private fun securityIconAndTint(status: SecurityStatus) = when (status) {

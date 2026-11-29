@@ -166,6 +166,84 @@ List<(Path, Color)> layerStackPaths(Map gen, double w, double h, {double bleed =
   ];
 }
 
+
+/// One filled polygon of a catalogue composite.
+class GenerativeMark {
+  const GenerativeMark(this.points, this.color, [this.alpha = 1]);
+  final List<Offset> points;
+  final Color color;
+  final double alpha;
+  Path toPath() => Path()..addPolygon(points, true);
+}
+
+/// One catalogue layer: its marks plus the `<g>` blend and opacity core wraps them in.
+class GenerativeLayer {
+  const GenerativeLayer(this.marks, {this.blend, this.opacity = 1});
+  final List<GenerativeMark> marks;
+  final BlendMode? blend;
+  final double opacity;
+}
+
+/// The marks of `malla-suave` (mesh + soft-light radial), sharing one rng as core does;
+/// null for generators that keep the layer-stack path.
+List<GenerativeLayer>? generativeLayers(Map gen, double w, double h) {
+  if (gen['generatorId'] != 'malla-suave') return null;
+  final p = (gen['params'] as Map?) ?? const {};
+  final colors = (gen['colors'] as Map?) ?? const {};
+  final stops = [for (final s in (colors['stops'] as List?) ?? const []) '$s'];
+  Color ramp(int i, int total) => _layerColor('${colors['mode'] ?? ''}', stops, '${colors['direction'] ?? ''}', i, total);
+  final rng = Mulberry32((gen['seed'] as num?)?.toInt() ?? 0);
+  // Schema clamps of the catalogue entry (resolution 3..12 default 6, distortion 0..1 default 0.5).
+  final cols = _num(p, 'resolution', 6).clamp(3.0, 12.0).toInt();
+  final distortion = _num(p, 'distortion', 0.5).clamp(0.0, 1.0);
+
+  // primitives/mesh.ts
+  final rows = math.max(3, (cols * (h / w)).round());
+  final sx = w / cols, sy = h / rows;
+  final grid = [
+    for (var r = 0; r <= rows; r++)
+      [
+        for (var c = 0; c <= cols; c++)
+          () {
+            final edge = r == 0 || r == rows || c == 0 || c == cols;
+            final jx = edge ? 0.0 : (rng.next() - 0.5) * sx * distortion;
+            final jy = edge ? 0.0 : (rng.next() - 0.5) * sy * distortion;
+            return Offset(c * sx + jx, r * sy + jy);
+          }(),
+      ],
+  ];
+  final total = rows * cols * 2;
+  var index = 0;
+  final mesh = <GenerativeMark>[];
+  for (var r = 0; r < rows; r++) {
+    for (var c = 0; c < cols; c++) {
+      final p1 = grid[r][c], p2 = grid[r][c + 1], p3 = grid[r + 1][c], p4 = grid[r + 1][c + 1];
+      mesh.add(GenerativeMark([p1, p2, p3], ramp(index++, total)));
+      mesh.add(GenerativeMark([p2, p4, p3], ramp(index++, total)));
+    }
+  }
+
+  // primitives/radial.ts, kind "radial" = rings; count/center default, distortion shared.
+  const count = 16;
+  final cx = 0.5 * w, cy = 0.5 * h;
+  final maxR = math.sqrt(math.pow(math.max(cx, w - cx), 2) + math.pow(math.max(cy, h - cy), 2));
+  final n = distortion > 0 ? 12 : 64;
+  final rings = <GenerativeMark>[];
+  for (var i = count; i >= 1; i--) {
+    final color = ramp(i, count);
+    final radius = maxR * math.pow(i / count, 1.2);
+    rings.add(GenerativeMark([
+      for (var k = 0; k < n; k++)
+        () {
+          final a = k * (math.pi * 2 / n);
+          final noise = distortion > 0 ? (rng.next() - 0.5) * radius * distortion * 0.3 : 0.0;
+          return Offset(cx + math.cos(a) * (radius + noise), cy + math.sin(a) * (radius + noise));
+        }(),
+    ], color, 0.85));
+  }
+  return [GenerativeLayer(mesh), GenerativeLayer(rings, blend: BlendMode.softLight, opacity: 0.7)];
+}
+
 /// A shape's generative fill (v2 `fills[].generative`), covering its box as the web's SVG does.
 class GenerativeFillPainter extends CustomPainter {
   GenerativeFillPainter(this.gen, this.unit);
@@ -182,6 +260,21 @@ class GenerativeFillPainter extends CustomPainter {
     final colors = (gen['colors'] as Map?) ?? const {};
     final bg = colors['backgroundVisible'] == true ? parseCssColor(colors['background']) : null;
     if (bg != null) canvas.drawRect(Rect.fromLTWH(0, 0, w, h + bleed), Paint()..color = bg);
+    final composite = generativeLayers(gen, w, h);
+    if (composite != null) {
+      for (final layer in composite) {
+        final grouped = layer.blend != null || layer.opacity < 1;
+        if (grouped) {
+          canvas.saveLayer(Rect.fromLTWH(0, 0, w, h),
+              Paint()..blendMode = layer.blend ?? BlendMode.srcOver..color = Color.fromRGBO(0, 0, 0, layer.opacity));
+        }
+        for (final m in layer.marks) {
+          canvas.drawPath(m.toPath(), Paint()..color = m.color.withValues(alpha: m.color.a * m.alpha));
+        }
+        if (grouped) canvas.restore();
+      }
+      return;
+    }
     for (final (path, color) in layerStackPaths(gen, w, h, bleed: bleed)) {
       canvas.drawPath(path, Paint()..color = color);
       canvas.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 0.5..strokeJoin = StrokeJoin.round);

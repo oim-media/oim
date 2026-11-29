@@ -904,7 +904,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       final g = parseCssGradient(style['fillGradient'], Size(slotWidth, slotHeight));
       if (g != null) fillLayer = DecoratedBox(decoration: BoxDecoration(gradient: g));
     } else if (style['fillType'] == 'generative' && style['fillGenerative'] is Map) {
-      fillLayer = CustomPaint(painter: GenerativeFillPainter(style['fillGenerative'] as Map, _unit));
+      fillLayer = RepaintBoundary(child: CustomPaint(isComplex: true, painter: GenerativeFillPainter(style['fillGenerative'] as Map, _unit)));
     } else if (style['fillType'] == 'pattern' && style['fillPatternType'] != null) {
       fillLayer = OimPatternFill(style: style, palette: activePalette, unit: _unit, disableAnimations: widget.disableAnimations);
     } else if (style['fillType'] == 'image' && style['fillImage'] is String && (style['fillImage'] as String).trim().startsWith('data:image/')) {

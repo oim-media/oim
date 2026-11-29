@@ -188,6 +188,21 @@ Uint8List grainPixels(double frequency, int logical, double ratio) {
   return out;
 }
 
+/// Decodes straight (unpremultiplied) RGBA. The engine stores these bytes as
+/// premultiplied, so they are premultiplied first: a light colour at low alpha
+/// would otherwise be stored brighter than opaque and paint far too light.
+Future<ui.Image> decodeStraightRgba(Uint8List px, int width, int height) {
+  for (var i = 0; i < px.length; i += 4) {
+    final a = px[i + 3];
+    px[i] = px[i] * a ~/ 255;
+    px[i + 1] = px[i + 1] * a ~/ 255;
+    px[i + 2] = px[i + 2] * a ~/ 255;
+  }
+  final done = Completer<ui.Image>();
+  ui.decodeImageFromPixels(px, width, height, ui.PixelFormat.rgba8888, done.complete);
+  return done.future;
+}
+
 const kGrainTile = 128;
 final _cache = <String, Future<ui.Image>>{};
 
@@ -197,9 +212,6 @@ Future<ui.Image> grainTile(num? size, double ratio) {
   final r = ratio.clamp(1, 3).roundToDouble();
   return _cache.putIfAbsent('$f@$r', () {
     final n = (kGrainTile * r).round();
-    final px = grainPixels(f, kGrainTile, r);
-    final done = Completer<ui.Image>();
-    ui.decodeImageFromPixels(px, n, n, ui.PixelFormat.rgba8888, done.complete);
-    return done.future;
+    return decodeStraightRgba(grainPixels(f, kGrainTile, r), n, n);
   });
 }

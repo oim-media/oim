@@ -21,11 +21,11 @@ import media.oim.sdk.network.OimLoadError
 import media.oim.sdk.network.OimLoadState
 import media.oim.sdk.network.OimRequest
 import media.oim.sdk.network.OimRetryPolicy
+import media.oim.sdk.network.OimHttpTransport
 import media.oim.sdk.network.OimServiceClient
 import media.oim.sdk.parser.OimBinaryCodec
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
-import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -119,10 +119,7 @@ class OimCacheAndResilienceTest {
     @Test
     fun resilience_detectsIncompleteStreamAndServesStaleCacheOnNetworkError() = runTest {
         val signedBytes = buildSignedBytes("offline_test.oim.png")
-        val offlineHttpClient = OkHttpClient.Builder()
-            .addInterceptor { throw UnknownHostException("api.oim.media unreachable") }
-            .build()
-        val client = OimServiceClient(context = null, httpClient = offlineHttpClient)
+        val client = OimServiceClient(context = null, transport = OimHttpTransport { throw UnknownHostException("api.oim.media unreachable") })
 
         assertTrue(client.hasCompletePngTrailer(signedBytes))
         assertFalse(client.hasCompletePngTrailer(signedBytes.copyOf(signedBytes.size / 2)))

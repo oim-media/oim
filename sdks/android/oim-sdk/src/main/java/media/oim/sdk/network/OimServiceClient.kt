@@ -11,13 +11,10 @@ import android.net.NetworkCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-import java.util.concurrent.TimeUnit
 
 sealed interface OimNetworkResponse {
     data class Fresh(
@@ -40,16 +37,12 @@ sealed interface OimNetworkResponse {
 }
 
 /**
- * Resilient OkHttp transport client for `:oim-sdk`.
+ * Resilient HTTP client for `:oim-sdk`, on the platform's HttpURLConnection.
  */
 class OimServiceClient(
     private val context: Context? = null,
     private val maxPayloadBytes: Long = 25L * 1024L * 1024L,
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .build()
+    private val transport: OimHttpTransport = OimHttpTransport.platform(connectTimeoutMs = 12_000, readTimeoutMs = 20_000)
 ) {
     fun isNetworkConnected(): Boolean {
         val ctx = context ?: return true
@@ -114,19 +107,18 @@ class OimServiceClient(
         lastModified: String?,
         attempt: Int
     ): OimNetworkResponse {
-        val reqBuilder = Request.Builder()
-            .url(url)
-            .header("Accept", "image/png, application/octet-stream, */*")
-            .header("User-Agent", "OIM-Android-SDK/1.2")
-        if (!eTag.isNullOrBlank()) reqBuilder.header("If-None-Match", eTag)
-        if (!lastModified.isNullOrBlank()) reqBuilder.header("If-Modified-Since", lastModified)
-
         return try {
-            httpClient.newCall(reqBuilder.build()).execute().use { response ->
-                val respETag = response.header("ETag") ?: eTag
-                val respLastMod = response.header("Last-Modified") ?: lastModified
+            val connection = transport.open(url)
+            try {
+                connection.setRequestProperty("Accept", "image/png, application/octet-stream, */*")
+                connection.setRequestProperty("User-Agent", OIM_USER_AGENT)
+                if (!eTag.isNullOrBlank()) connection.setRequestProperty("If-None-Match", eTag)
+                if (!lastModified.isNullOrBlank()) connection.setRequestProperty("If-Modified-Since", lastModified)
+                val code = connection.responseCode
+                val respETag = connection.getHeaderField("ETag") ?: eTag
+                val respLastMod = connection.getHeaderField("Last-Modified") ?: lastModified
 
-                if (response.code == 304) {
+                if (code == 304) {
                     return OimNetworkResponse.NotModified304(
                         eTag = respETag,
                         lastModified = respLastMod,
@@ -134,28 +126,19 @@ class OimServiceClient(
                     )
                 }
 
-                if (!response.isSuccessful) {
-                    val retryable = response.code == 408 || response.code == 429 || response.code in 500..599
+                if (code !in 200..299) {
+                    val retryable = code == 408 || code == 429 || code in 500..599
                     return OimNetworkResponse.Failed(
                         OimLoadError.HttpFailure(
-                            statusCode = response.code,
-                            detail = "Server answered HTTP ${response.code} ${response.message} for $url",
+                            statusCode = code,
+                            detail = "Server answered HTTP $code ${connection.responseMessage.orEmpty()} for $url",
                             canRetry = retryable
                         ),
                         attemptsUsed = attempt
                     )
                 }
 
-                val body = response.body ?: return OimNetworkResponse.Failed(
-                    OimLoadError.IncompleteStream(
-                        expectedBytes = null,
-                        receivedBytes = 0L,
-                        detail = "The server returned an empty HTTP body."
-                    ),
-                    attemptsUsed = attempt
-                )
-
-                val declaredLength = body.contentLength()
+                val declaredLength = connection.contentLengthLong
                 if (declaredLength > maxPayloadBytes) {
                     return OimNetworkResponse.Failed(
                         OimLoadError.PayloadTooLarge(maxPayloadBytes, declaredLength),
@@ -168,7 +151,7 @@ class OimServiceClient(
                     if (declaredLength in 1..maxPayloadBytes) declaredLength.toInt() else 64 * 1024
                 )
                 var totalRead = 0L
-                body.byteStream().use { input ->
+                connection.inputStream.use { input ->
                     while (true) {
                         val read = input.read(buffer)
                         if (read == -1) break
@@ -212,6 +195,8 @@ class OimServiceClient(
                     lastModified = respLastMod,
                     attemptsUsed = attempt
                 )
+            } finally {
+                connection.disconnect()
             }
         } catch (e: SocketTimeoutException) {
             OimNetworkResponse.Failed(

@@ -70,15 +70,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.GppBad
-import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -389,7 +380,7 @@ fun OimPlayerView(
     val frameBorderModifier = if (showFrameBorder) {
         Modifier.border(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+            color = OimFrameOutline.copy(alpha = 0.65f),
             shape = frameShape
         )
     } else {
@@ -745,14 +736,14 @@ fun OimPlayerView(
                             if (titleText.isNotBlank()) {
                                 Text(
                                     text = titleText,
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = OimType.titleSmall,
                                     color = accent
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                             }
                             Text(
                                 text = detailText,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = OimType.bodySmall,
                                 color = Color(0xFFE5E7EB)
                             )
                         }
@@ -763,7 +754,7 @@ fun OimPlayerView(
                                 .testTag("oim_close_detail_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = OimIcons.Close,
                                 contentDescription = "Close layer detail",
                                 tint = Color(0xFF9CA3AF),
                                 modifier = Modifier.size(18.dp)
@@ -791,7 +782,7 @@ fun OimPlayerView(
             ) {
                 Text(
                     text = String.format("%.1fx · 2x tap reset", zoomScale),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = OimType.labelSmall,
                     color = Color.White,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
@@ -1215,7 +1206,7 @@ private fun OimLayerNode(
                                 modifier = Modifier.markHighlights(animatedTextRender.fillText, { chipLayout }, scaleFactor)
                             )
                             Icon(
-                                imageVector = Icons.Default.TouchApp,
+                                imageVector = OimIcons.TouchApp,
                                 contentDescription = null,
                                 tint = if (isSelected) Color(0xFF0E1015) else accentColor,
                                 modifier = Modifier.size(11.dp)
@@ -3016,7 +3007,7 @@ private fun OimRefusedSecurityGate(
                 border = BorderStroke(1.dp, OimCrimsonRefusal.copy(alpha = 0.6f))
             ) {
                 Icon(
-                    imageVector = Icons.Default.GppBad,
+                    imageVector = OimIcons.GppBad,
                     contentDescription = "OIM file refused: it was tampered with",
                     tint = OimCrimsonRefusal,
                     modifier = Modifier
@@ -3026,13 +3017,13 @@ private fun OimRefusedSecurityGate(
             }
             Text(
                 text = "Renderizado Bloqueado (is_refused = true)",
-                style = MaterialTheme.typography.titleMedium,
+                style = OimType.titleMedium,
                 color = Color(0xFFFECDD3),
                 textAlign = TextAlign.Center
             )
             Text(
                 text = reason,
-                style = MaterialTheme.typography.bodySmall,
+                style = OimType.bodySmall,
                 color = Color(0xFFFDA4AF),
                 textAlign = TextAlign.Center
             )
@@ -3044,12 +3035,12 @@ private fun OimRefusedSecurityGate(
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                     Text(
                         text = "Esperado:  ${declaredHash.take(24)}…",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = OimType.labelSmall,
                         color = Color(0xFF94A3B8)
                     )
                     Text(
                         text = "Calculado: ${computedHash.take(24)}…",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = OimType.labelSmall,
                         color = OimCrimsonRefusal
                     )
                 }

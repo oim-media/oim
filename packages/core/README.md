@@ -18,13 +18,17 @@ bundlers can drop what you do not import.
 
 ## What it exports
 
-The root entry (`@oim-media/core`) re-exports everything below. Two subpaths
-exist for code that must stay light: `@oim-media/core/api` (backend routes and
+The root entry (`@oim-media/core`) re-exports everything below except the Zod schemas.
+Two subpaths exist for code that must stay light: `@oim-media/core/api` (backend routes and
 URLs only) and `@oim-media/core/generative` and `@oim-media/core/generative/catalog`.
+
+**Validation is opt-in.** A player only reads the contract, so the runtime entries carry its types,
+not Zod. The schemas live at `@oim-media/core/schema` (1.x) and `@oim-media/core/v2/schema` (2.0);
+importing them needs `zod` installed alongside (an optional peer dependency).
 
 **Contract and validation**
 
-- `OimMetadataSchema`, `OvmMetadataSchema`, `OIMOrOVMMetadata`: Zod schemas of the
+- `OimMetadataSchema`, `OvmMetadataSchema`, `OIMOrOVMMetadata` (from `@oim-media/core/schema`): Zod schemas of the
   metadata. Types `OIMMetadata`, `OVMMetadata`, `Slot`, `TextMark`, `Reveal`, ...
 - `CONTRACT_VERSION`: the contract version this build implements (`"1.36.10"`).
 - `BASE_CONTRACT_VERSION`, `PLAYER_CAPABILITIES`, `VERSION_BY_CAPABILITY`, `minVersionFor`.
@@ -86,14 +90,14 @@ embedded keys (see [`@oim-media/spec`](../spec/README.md#embedded-player-keys)).
 
 ## Format 2.0 (`@oim-media/core/v2`)
 
-Format **2.0** is the active `.oim` image format (the only one painted by players since `1.35.0`). `OimMetadataSchema` at the package root remains for legacy `1.x` files, `upgrade()`, and experimental `.ovm` video.
+Format **2.0** is the active `.oim` image format (the only one painted by players since `1.35.0`). `OimMetadataSchema` (`@oim-media/core/schema`) remains for legacy `1.x` files, `upgrade()`, and experimental `.ovm` video.
 
 2.0 keeps what a file can express and organises how it is written: five layer types (`text`,
 `shape`, `image`, `lottie`, `group`) instead of fifteen, and one block per idea (`fills`, `strokes`,
 `effects`, `text`, `geometry`, `mask`, `animations`, `interactions`) that is the same in every layer
 that admits it. An absent field is its default.
 
-- `documentSchema`, `layerSchema` and the schema of each block: the 2.0 document, in Zod.
+- `documentSchema`, `layerSchema` and the schema of each block (from `@oim-media/core/v2/schema`): the 2.0 document, in Zod.
 - `LAYER_BLOCKS` and `admits(type, block)`: which block each layer type admits.
 - `upgrade(v1)`: reads a 1.x document as 2.0. It returns `{ document, retired, unhandled }`.
   `retired` lists the 1.x keys dropped on purpose; `unhandled` lists the ones nobody converted, and

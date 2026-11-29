@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export * from "./schema.js";
+// Types only: the Zod schemas live at `@oim-media/core/schema`, so a player never loads Zod.
+export type * from "./schema.js";
+export * from "./patterns-v1.js";
+export { MAX_SLOTS } from "./limits.js";
 export * from "./binary.js";
 export * from "./canonical.js";
 export * from "./api.js";

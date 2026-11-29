@@ -21,6 +21,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "default": "./dist/schema.js"
+    },
     "./api": {
       "types": "./dist/api.d.ts",
       "default": "./dist/api.js"
@@ -28,6 +32,10 @@
     "./v2": {
       "types": "./dist/v2/index.d.ts",
       "default": "./dist/v2/index.js"
+    },
+    "./v2/schema": {
+      "types": "./dist/v2/schema.d.ts",
+      "default": "./dist/v2/schema.js"
     },
     "./generative": {
       "types": "./dist/generative/index.d.ts",
@@ -49,14 +57,12 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "zod": "^4.6.6"
-  },
   "devDependencies": {
     "@types/node": "^25.9.12",
     "ajv": "^8.20.0",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.6"
   },
   "publishConfig": {
     "access": "public",
@@ -66,5 +72,13 @@
     "type": "git",
     "url": "https://github.com/oim-media/oim.git",
     "directory": "packages/core"
+  },
+  "peerDependencies": {
+    "zod": "^4.6.6"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
   }
 }

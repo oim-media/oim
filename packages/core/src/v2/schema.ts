@@ -11,6 +11,8 @@
 // The only open map is `extensions`.
 
 import { z } from "zod";
+import { ANCHORS, ANIMATABLE } from "./constants.js";
+export { ANCHORS, ANIMATABLE };
 import {
   cssColorSchema,
   dropCapSchema,
@@ -298,7 +300,6 @@ export const maskSchema = z
 
 // --- animation --------------------------------------------------------------
 
-export const ANIMATABLE = ["opacity", "x", "y", "scale", "rotation", "blur", "trimStart", "trimEnd"] as const;
 
 const track = z
   .object({
@@ -367,7 +368,6 @@ const a11y = z.object({ alt: z.record(z.string(), z.string()).optional(), decora
 // --- layer ------------------------------------------------------------------
 
 /** Which point of the box sits at `x, y`. Absent is the top-left corner. */
-export const ANCHORS = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"] as const;
 
 const boxSchema = z
   .object({

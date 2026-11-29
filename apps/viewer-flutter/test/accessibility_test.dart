@@ -35,7 +35,7 @@ void main() {
     await t.pumpWidget(const OimViewerApp());
     await t.pump();
     for (final label in ['Library', 'Open']) {
-      expect(t.getSemantics(find.bySemanticsLabel(label)), containsSemantics(
+      expect(t.getSemantics(find.bySemanticsLabel(label)), isSemantics(
           label: label, isButton: true, hasTapAction: true), reason: label);
     }
     handle.dispose();

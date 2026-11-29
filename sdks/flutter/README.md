@@ -54,9 +54,14 @@ OimPlayer(
 | `allowLottie` | `true` | `false` skips Lottie layers. |
 | `disableAnimations` | `false` | Show the final frame, with no animation (e.g. behind a modal or under reduced motion). |
 | `fontFamily` | platform | Family for text that names none. Embedded fonts and named families still win. |
-| `errorBuilder` | none | Widget shown when the file cannot be read. |
+| `errorBuilder` | none | Widget shown when the file cannot be read, or is refused (`OimRefusedException`). |
+| `verifySignature` | `true` | Check the signature and image seal before painting. |
+| `keys` | `oimEmbeddedKeys` | Public keys the signature is checked against. |
+| `onSecurityStatus` | none | Called with the file's `OimSecurityStatus`. |
 
-`OimPlayer` does not check the signature: verify the file first (below) and do not show a refused one.
+Like the web player, `OimPlayer` paints the layers only of a verified file (or a valid one without an image
+seal). An unsigned file, or one signed with an unknown or expired key, shows its PNG alone; an altered one is
+refused through `errorBuilder`. Set `verifySignature: false` only for bytes you verified yourself.
 
 ## Read and verify without rendering
 

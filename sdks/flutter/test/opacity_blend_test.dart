@@ -23,7 +23,7 @@ Future<void> _pump(WidgetTester t, Map<String, dynamic> style) async {
   };
   await t.pumpWidget(Directionality(
     textDirection: TextDirection.ltr,
-    child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false)),
+    child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false)),
   ));
   await t.pump();
 }
@@ -52,7 +52,7 @@ void main() {
     };
     await t.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
-      child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false)),
+      child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false)),
     ));
     await t.pump();
     final filled = t.widgetList<Container>(find.byType(Container)).where((c) => c.decoration is BoxDecoration && (c.decoration as BoxDecoration).color == const Color(0xFF1E293B));

@@ -30,7 +30,7 @@ void main() {
   Future<Color?> colorWith(WidgetTester t, {required bool allow}) async {
     await t.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
-      child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false, allowDynamicColors: allow)),
+      child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false, allowDynamicColors: allow)),
     ));
     await t.pump();
     return t.widget<RichText>(find.descendant(of: find.text('Hola'), matching: find.byType(RichText))).text.style?.color;

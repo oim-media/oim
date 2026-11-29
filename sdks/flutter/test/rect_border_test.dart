@@ -28,7 +28,7 @@ void main() {
     };
     await t.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
-      child: Align(alignment: Alignment.topLeft, child: SizedBox(width: 400, height: 400, child: OimPlayer(bytes: _oim(meta), showBaseImage: false))),
+      child: Align(alignment: Alignment.topLeft, child: SizedBox(width: 400, height: 400, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false))),
     ));
     await t.pump();
     final box = find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).border != null);

@@ -172,7 +172,9 @@ data class OimCanvasSpec(
     val backgroundColorHex: String = "#0E1015",
     val gradientFill: OimGradientFill? = null,
     val patternFill: OimPatternFill? = null,
-    val generativeFill: OimGenerativeFill? = null
+    val generativeFill: OimGenerativeFill? = null,
+    /** A picture over the canvas colour, as the web paints it. */
+    val imageFill: OimImageFill? = null
 ) {
     val naturalWidth: Int get() = width
     val naturalHeight: Int get() = height

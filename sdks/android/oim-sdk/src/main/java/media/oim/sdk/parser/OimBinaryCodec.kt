@@ -635,6 +635,7 @@ object OimBinaryCodec {
         val canvasGradient = parseV2GradientFill(canvasFillsArr, v2ResourcesObj, v2VarDefaults)
         val canvasPattern = parseV2PatternFill(canvasFillsArr, v2ResourcesObj, v2VarDefaults)
         val canvasGenerative = parseV2GenerativeFill(canvasFillsArr, v2ResourcesObj, v2VarDefaults)
+        val canvasImage = parseV2ImageFill(canvasFillsArr, v2ResourcesObj)
 
         val canvas = OimCanvasSpec(
             width = canvasWidth,
@@ -642,7 +643,8 @@ object OimBinaryCodec {
             backgroundColorHex = canvasBgHex,
             gradientFill = canvasGradient,
             patternFill = canvasPattern,
-            generativeFill = canvasGenerative
+            generativeFill = canvasGenerative,
+            imageFill = canvasImage
         )
 
         val langArray = root.optJSONArray("lang") ?: root.optJSONArray("languages")
@@ -975,36 +977,7 @@ object OimBinaryCodec {
         val gradientFill = parseV2GradientFill(fillsArr, resources, varDefaults)
         val patternFill = parseV2PatternFill(fillsArr, resources, varDefaults)
         val generativeFill = parseV2GenerativeFill(fillsArr, resources, varDefaults)
-        val imageFill: OimImageFill? = run {
-            var found: OimImageFill? = null
-            if (fillsArr != null) {
-                for (i in 0 until fillsArr.length()) {
-                    // A fill may name a shared resource ({ ref }), as colours and gradients do.
-                    val fObj = fillsArr.optJSONObject(i)
-                        ?.let { if (it.has("ref")) resources?.optJSONObject(it.optString("ref")) else it } ?: continue
-                    if (fObj.optString("kind").equals("image", ignoreCase = true)) {
-                        val src = resolveV2ImageSrc(fObj.opt("src"), resources)
-                        if (!src.isNullOrBlank()) {
-                            val cropObj = fObj.optJSONObject("crop")
-                            val fillFilters = parseV2FilterSpec(fObj.optJSONObject("filters"))
-                            found = OimImageFill(
-                                src = src,
-                                fit = fObj.optString("fit", "cover").ifBlank { "cover" },
-                                cropX = cropObj?.optDouble("x")?.takeIf { !it.isNaN() }?.toFloat(),
-                                cropY = cropObj?.optDouble("y")?.takeIf { !it.isNaN() }?.toFloat(),
-                                cropZoom = cropObj?.optDouble("zoom", 1.0)?.takeIf { !it.isNaN() }?.toFloat() ?: 1f,
-                                flipX = fObj.optBoolean("flipX", false),
-                                flipY = fObj.optBoolean("flipY", false),
-                                opacity = fObj.optDouble("opacity", 1.0).coerceIn(0.0, 1.0).toFloat(),
-                                filters = fillFilters
-                            )
-                            break
-                        }
-                    }
-                }
-            }
-            found
-        }
+        val imageFill = parseV2ImageFill(fillsArr, resources)
         val strokesArr = lObj.optJSONArray("strokes")
         val firstStroke = strokesArr?.optJSONObject(0)
         val strokePair = firstStroke?.opt("paint")?.let { extractV2PaintColorWithRole(it, resources, varDefaults) }
@@ -1684,6 +1657,38 @@ object OimBinaryCodec {
             }
         }
         return paletteMap
+    }
+
+    /** The first image paint in [fillsArr], a `{ ref }` to a shared resource included. */
+    private fun parseV2ImageFill(fillsArr: JSONArray?, resources: JSONObject?): OimImageFill? {
+        var found: OimImageFill? = null
+        if (fillsArr != null) {
+            for (i in 0 until fillsArr.length()) {
+                // A fill may name a shared resource ({ ref }), as colours and gradients do.
+                val fObj = fillsArr.optJSONObject(i)
+                    ?.let { if (it.has("ref")) resources?.optJSONObject(it.optString("ref")) else it } ?: continue
+                if (fObj.optString("kind").equals("image", ignoreCase = true)) {
+                    val src = resolveV2ImageSrc(fObj.opt("src"), resources)
+                    if (!src.isNullOrBlank()) {
+                        val cropObj = fObj.optJSONObject("crop")
+                        val fillFilters = parseV2FilterSpec(fObj.optJSONObject("filters"))
+                        found = OimImageFill(
+                            src = src,
+                            fit = fObj.optString("fit", "cover").ifBlank { "cover" },
+                            cropX = cropObj?.optDouble("x")?.takeIf { !it.isNaN() }?.toFloat(),
+                            cropY = cropObj?.optDouble("y")?.takeIf { !it.isNaN() }?.toFloat(),
+                            cropZoom = cropObj?.optDouble("zoom", 1.0)?.takeIf { !it.isNaN() }?.toFloat() ?: 1f,
+                            flipX = fObj.optBoolean("flipX", false),
+                            flipY = fObj.optBoolean("flipY", false),
+                            opacity = fObj.optDouble("opacity", 1.0).coerceIn(0.0, 1.0).toFloat(),
+                            filters = fillFilters
+                        )
+                        break
+                    }
+                }
+            }
+        }
+        return found
     }
 
     private fun extractV2PrimaryPaintColor(

@@ -688,7 +688,10 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final backdrop = backdropFilterOf(style, _unit);
     if (backdrop != null) {
       // A backdrop filters what lies under the layer's box (web backdrop-filter), then the layer paints on top.
-      slotWidget = ClipRect(child: BackdropFilter(filter: backdrop, child: slotWidget));
+      // Clipped to the layer's own shape (an ellipse lens filters a disc, not its box).
+      final shape = (type == 'geo' || type == 'shape' || type == 'container') ? _shapeClipper(style) : null;
+      final filtered = BackdropFilter(filter: backdrop, child: slotWidget);
+      slotWidget = shape != null ? ClipPath(clipper: shape, child: filtered) : ClipRect(child: filtered);
     }
 
     return Positioned(
@@ -761,7 +764,8 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     // CSS text-transform: applied to the painted text, after the mark tags are read.
     String tx(String s) => switch (style['textTransform']) { 'uppercase' => s.toUpperCase(), 'lowercase' => s.toLowerCase(), _ => s };
 
-    final fontSize = resolveCssUnit(style['fontSize'], containerWidth, containerHeight) ?? 16.0;
+    final modeSize = style['fontSizeModes'] is Map ? (style['fontSizeModes'] as Map)[language] : null;
+    final fontSize = resolveCssUnit(modeSize ?? style['fontSize'], containerWidth, containerHeight) ?? 16.0;
     final color = resolveColor(
           style['colorRole'] ?? style['fillColorRole'],
           style['color'] ?? style['fillColor'],
@@ -870,6 +874,21 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     return (shapeName != null ? geoShapes[shapeName] : shapeDrawing(style['geoShape'])) != null || (svgPath != null && svgPath.isNotEmpty);
   }
 
+  (ShapeDrawing?, String?, Rect) _shapeOf(Map<String, dynamic> style) {
+    final shapeName = style['drawing']?.toString() ?? style['geoDrawing']?.toString() ?? style['shape']?.toString();
+    final ShapeDrawing? drawing = shapeName != null ? geoShapes[shapeName] : shapeDrawing(style['geoShape']);
+    final svgPath = style['svgPath']?.toString() ?? style['path']?.toString();
+    // core frameSilhouette: only a custom path (no catalogue shape) is drawn in its own svgViewBox.
+    final viewBox = drawing == null ? _viewBoxOf(style['svgViewBox']) : const Rect.fromLTWH(0, 0, 100, 100);
+    return (drawing, svgPath, viewBox);
+  }
+
+  GeoShapeClipper? _shapeClipper(Map<String, dynamic> style) {
+    final (drawing, svgPath, viewBox) = _shapeOf(style);
+    if (drawing == null && (svgPath == null || svgPath.isEmpty)) return null;
+    return GeoShapeClipper(drawing: drawing, svgPath: svgPath, viewBox: viewBox);
+  }
+
   Widget _buildGeoSlot(
     Map<String, dynamic> style,
     OimPalette? activePalette,
@@ -903,11 +922,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final borderWidth = _strokeWidth(style, containerWidth, containerHeight);
     final borderRadius = parseBorderRadius(style['borderRadius'], containerWidth, containerHeight);
 
-    final shapeName = style['drawing']?.toString() ?? style['geoDrawing']?.toString() ?? style['shape']?.toString();
-    final ShapeDrawing? drawing = shapeName != null ? geoShapes[shapeName] : shapeDrawing(style['geoShape']);
-    final svgPath = style['svgPath']?.toString() ?? style['path']?.toString();
-    // core frameSilhouette: only a custom path (no catalogue shape) is drawn in its own svgViewBox.
-    final viewBox = drawing == null ? _viewBoxOf(style['svgViewBox']) : const Rect.fromLTWH(0, 0, 100, 100);
+    final (drawing, svgPath, viewBox) = _shapeOf(style);
     final borderStyle = style['strokeStyle']?.toString();
     final isDashed = borderStyle == 'dashed';
     final isDotted = borderStyle == 'dotted';

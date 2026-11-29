@@ -190,7 +190,9 @@ jobs:
         run: |
           cd apps/viewer-flutter
           flutter pub get
-          flutter build apk --release --dart-define=APP_VERSION="${RELEASE_TAG#v}"
+          # Same versionCode as the native viewer (major*10000 + minor*100 + patch), so Android installs it over an older one.
+          V="${RELEASE_TAG#v}"; IFS=. read -r MA MI PA <<< "$V"
+          flutter build apk --release --build-name="$V" --build-number=$((MA * 10000 + MI * 100 + PA)) --dart-define=APP_VERSION="$V"
       - name: Upload Android APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

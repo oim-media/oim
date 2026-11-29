@@ -27,6 +27,13 @@ const paint = (layer: Layer, lang = "es", canvasWidth = 800) => {
 };
 
 describe("applyText", () => {
+  it("a word a little wider than its box runs past it whole, as the design tools draw it, instead of breaking", () => {
+    const style = paint(textLayer({})).style;
+    expect(style.whiteSpace).toBe("pre-wrap");
+    expect(style.overflowWrap).not.toBe("break-word");
+    expect(style.wordBreak).not.toBe("break-word");
+  });
+
   it("a language the text lacks shows what 1.x showed: the English, else the Spanish, else the first words", () => {
     expect(paint(textLayer({ content: { es: "09:00" } }), "en").textContent).toBe("09:00");
     expect(paint(textLayer({ content: { es: "Hola", en: "Hi", fr: "" } }), "fr").textContent).toBe("Hi");

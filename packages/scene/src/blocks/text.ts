@@ -50,8 +50,6 @@ export function applyText(el: HTMLElement, layer: Pick<Layer, "text">, ctx: Text
   const css = typographyCss(layer, ctx.lang) ?? {};
   const style = el.style;
   style.whiteSpace = "pre-wrap";
-  style.overflowWrap = "break-word";
-  style.wordBreak = "break-word";
   style.padding = "0 0.25em 0 0";
   // The italic room sits outside the box, as the player shifts it back: the lines centre on the box itself.
   style.boxSizing = "content-box";

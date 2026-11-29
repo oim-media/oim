@@ -205,7 +205,8 @@ fun ViewerScreen(
                 OimAsyncPlayer(
                     loadState = state.loadState,
                     language = state.selectedLanguage,
-                    selectedPalette = state.selectedPalette,
+                    // Original = the palette the file was saved with, not the system light/dark.
+                    selectedPalette = state.selectedPalette ?: doc?.defaultPalette,
                     hiddenLayerIds = state.hiddenLayerIds,
                     selectedLayerId = state.selectedLayerId,
                     showPixelGrid = state.showPixelGrid,
@@ -448,7 +449,7 @@ fun ViewerScreen(
                                     ViewerSelectorPill(
                                         icon = Icons.Outlined.Palette,
                                         iconContentDescription = stringResource(R.string.theme),
-                                        label = state.selectedPalette ?: stringResource(R.string.theme),
+                                        label = state.selectedPalette ?: stringResource(R.string.theme_original),
                                         onClick = { showPaletteMenu = true },
                                         modifier = Modifier.testTag("viewer_palette_selector")
                                     )
@@ -457,7 +458,7 @@ fun ViewerScreen(
                                         onDismissRequest = { showPaletteMenu = false }
                                     ) {
                                         DropdownMenuItem(
-                                            text = { Text("Auto") },
+                                            text = { Text(stringResource(R.string.theme_original)) },
                                             onClick = {
                                                 showPaletteMenu = false
                                                 onSelectPalette(null)

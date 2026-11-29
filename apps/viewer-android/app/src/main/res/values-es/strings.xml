@@ -60,6 +60,7 @@
     <string name="unpin_offline">Quitar fijado offline</string>
     <string name="pin_offline">Fijar en caché offline</string>
     <string name="language">Idioma</string>
+    <string name="theme_original">Original</string>
     <string name="theme">Tema</string>
     <string name="audit_verification">Verificación</string>
     <string name="audit_seal">Sello sha256-idat</string>

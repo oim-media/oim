@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-package media.oim.viewer
+package media.oim.sdk
 
 import media.oim.sdk.OimSdk
 import media.oim.sdk.cache.OimCacheManager
@@ -16,7 +16,6 @@ import media.oim.sdk.model.OimCanvasSpec
 import media.oim.sdk.model.OimDocument
 import media.oim.sdk.model.OimLoadedAsset
 import media.oim.sdk.model.OimSecurityBlock
-import media.oim.sdk.network.OimLibraryClient
 import media.oim.sdk.network.OimLoadError
 import media.oim.sdk.network.OimLoadState
 import media.oim.sdk.network.OimRequest
@@ -158,32 +157,6 @@ class OimCacheAndResilienceTest {
         val degraded = lastState as OimLoadState.DegradedFromCache
         assertEquals(OimCacheSource.MEMORY_L1, degraded.cacheSource)
         assertTrue(degraded.networkError is OimLoadError.NetworkUnavailable)
-    }
-
-    @Test
-    fun libraryClient_parsesRealOimCatalogShapes() {
-        val client = OimLibraryClient()
-        val sampleCatalogJson = """
-            {
-              "items": [
-                {
-                  "id": "banner-01",
-                  "title": {"es": "Cartel Interactivo", "en": "Interactive Banner"},
-                  "description": "Demo oficial",
-                  "author": {"name": "OIM Team"},
-                  "category": "Templates",
-                  "media_url": "/media/banner-01.oim.png",
-                  "languages": ["es", "en"]
-                }
-              ]
-            }
-        """.trimIndent()
-        val (parsed, _) = client.parseShowcaseResponse(sampleCatalogJson, "https://library.oim.media/v1/showcase")
-        assertEquals(1, parsed.size)
-        assertEquals("banner-01", parsed[0].id)
-        assertEquals("Cartel Interactivo", parsed[0].title)
-        assertEquals("https://library.oim.media/media/banner-01.oim.png", parsed[0].oimUrl)
-        assertEquals(listOf("es", "en"), parsed[0].languages)
     }
 
     private fun buildSignedAsset(name: String): OimLoadedAsset {

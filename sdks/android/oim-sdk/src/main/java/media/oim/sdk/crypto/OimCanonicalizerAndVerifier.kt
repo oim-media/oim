@@ -100,7 +100,7 @@ object OimCanonicalizerAndVerifier {
         pair
     }
 
-    fun getLocalAuthorityKeyPair(): Pair<String, KeyPair> {
+    internal fun getLocalAuthorityKeyPair(): Pair<String, KeyPair> {
         val kp = localAuthorityKeyPair
         return "oim-local-test-key" to kp
     }
@@ -304,7 +304,7 @@ object OimCanonicalizerAndVerifier {
         sb.append('"')
     }
 
-    fun signCanonicalPayload(canonicalJson: String, keyPair: KeyPair): String {
+    internal fun signCanonicalPayload(canonicalJson: String, keyPair: KeyPair): String {
         val sig = Signature.getInstance("SHA256withECDSA")
         sig.initSign(keyPair.private)
         sig.update(canonicalJson.toByteArray(Charsets.UTF_8))

@@ -342,7 +342,7 @@ object OimBinaryCodec {
     /**
      * Encodes a PNG + OimDocument into a canonical signed `.oim.png` matching `@oim-media/core`.
      */
-    fun encodeSignedOimPng(
+    internal fun encodeSignedOimPng(
         basePngBytes: ByteArray,
         document: OimDocument,
         keyId: String,
@@ -386,7 +386,7 @@ object OimBinaryCodec {
      * Produces a tampered copy of an `.oim.png` by flipping 1 bit inside `IDAT` and updating
      * the PNG chunk CRC-32 so only OIM's `sha256-idat` seal detects the silent pixel alteration.
      */
-    fun createTamperedCopy(originalBytes: ByteArray): ByteArray {
+    internal fun createTamperedCopy(originalBytes: ByteArray): ByteArray {
         val copy = originalBytes.copyOf()
         var cursor = 8
         while (cursor + 12 <= copy.size) {
@@ -2035,7 +2035,7 @@ object OimBinaryCodec {
         }
     }
 
-    fun serializeDocumentToJson(doc: OimDocument): JSONObject {
+    internal fun serializeDocumentToJson(doc: OimDocument): JSONObject {
         return JSONObject().apply {
             put("oim", doc.contractVersion)
             put("oim_id", doc.id)

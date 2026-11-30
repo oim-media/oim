@@ -91,8 +91,8 @@ import media.oim.viewer.R
 import media.oim.viewer.ui.OimStudioUiState
 import media.oim.viewer.ui.components.OimBrandMark
 import media.oim.viewer.ui.theme.AmberPrism
-import media.oim.sdk.network.OimLibraryItem
-import media.oim.sdk.network.OimLibraryLoadState
+import media.oim.viewer.library.OimLibraryItem
+import media.oim.viewer.library.OimLibraryLoadState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

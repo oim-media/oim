@@ -3,12 +3,12 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-package media.oim.sdk.network
+package media.oim.viewer.library
 
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
+import media.oim.sdk.network.OimHttpTransport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -17,9 +17,8 @@ import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Network client for official OIM platform endpoints:
- * - Public Showcase Library: `GET https://library.oim.media/v1/showcase` (`limit`, `category`, `q`, `cursor`, ETag `If-None-Match`)
- * - Public ECDSA P-256 JWKs: `GET https://api.oim.media/v1/media/keys`
+ * The viewer app's client for the public showcase: `GET https://library.oim.media/v1/showcase`
+ * (`limit`, `category`, `q`, `cursor`, ETag `If-None-Match`). It is app code, not SDK code.
  */
 class OimLibraryClient(
     private val context: Context? = null,
@@ -30,7 +29,6 @@ class OimLibraryClient(
         const val DEFAULT_LIBRARY_BASE_URL = "https://library.oim.media"
         const val DEFAULT_SITE_BASE_URL = "https://oim.media"
         const val SHOWCASE_PATH = "/v1/showcase"
-        const val PUBLIC_KEYS_PATH = "/v1/media/keys"
         const val DEFAULT_LIMIT = 48
     }
 
@@ -40,27 +38,6 @@ class OimLibraryClient(
     )
 
     private val showcaseCache = ConcurrentHashMap<String, CachedShowcasePage>()
-
-    /**
-     * Fetches active ECDSA P-256 JWKs from `{apiBaseUrl}/v1/media/keys` (falling back to `/keys`
-     * for custom backend mirrors) and registers them in [OimCanonicalizerAndVerifier].
-     */
-    suspend fun syncPublicKeys(apiBaseUrl: String = DEFAULT_API_BASE_URL): Int = withContext(Dispatchers.IO) {
-        if (!isNetworkConnected()) return@withContext 0
-        val base = apiBaseUrl.trim().trimEnd('/').ifBlank { DEFAULT_API_BASE_URL }
-        val candidates = listOf("$base$PUBLIC_KEYS_PATH", "$base/keys")
-        for (url in candidates) {
-            try {
-                val body = getJson(url, etag = null).let { (code, _, text) -> if (code in 200..299) text else "" }
-                if (body.isBlank()) continue
-                val registered = parseAndRegisterJwks(body)
-                if (registered > 0) return@withContext registered
-            } catch (_: Exception) {
-                // Try next candidate
-            }
-        }
-        0
-    }
 
     /**
      * Fetches the real OIM public showcase catalog from `https://library.oim.media/v1/showcase`
@@ -172,7 +149,7 @@ class OimLibraryClient(
         val connection = transport.open(url)
         try {
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", OIM_USER_AGENT)
+            connection.setRequestProperty("User-Agent", USER_AGENT)
             if (etag != null) connection.setRequestProperty("If-None-Match", etag)
             val code = connection.responseCode
             val body = if (code in 200..299) connection.inputStream.bufferedReader().use { it.readText() }.trim() else ""
@@ -180,34 +157,6 @@ class OimLibraryClient(
         } finally {
             connection.disconnect()
         }
-    }
-
-    fun parseAndRegisterJwks(jsonText: String): Int {
-        var count = 0
-        val keysArray: JSONArray = if (jsonText.startsWith("[")) {
-            JSONArray(jsonText)
-        } else {
-            val root = JSONObject(jsonText)
-            root.optJSONArray("keys") ?: root.optJSONArray("data") ?: JSONArray()
-        }
-        for (i in 0 until keysArray.length()) {
-            val k = keysArray.optJSONObject(i) ?: continue
-            val kty = k.optString("kty", "EC")
-            val crv = k.optString("crv", "P-256")
-            if (!kty.equals("EC", ignoreCase = true) || !crv.equals("P-256", ignoreCase = true)) continue
-            val kid = k.optString("kid", k.optString("id", ""))
-            val x = k.optString("x", "")
-            val y = k.optString("y", "")
-            val exp = if (k.has("exp") && !k.isNull("exp")) k.optLong("exp") else null
-            val notAfter = k.optString("not_after", "").ifBlank { null }
-            val verifyUntil = k.optString("verify_until", "").ifBlank { null }
-            if (kid.isNotBlank() && x.isNotBlank() && y.isNotBlank()) {
-                if (OimCanonicalizerAndVerifier.registerTrustedJwk(kid, x, y, exp, notAfter, verifyUntil)) {
-                    count++
-                }
-            }
-        }
-        return count
     }
 
     fun parseShowcaseResponse(jsonText: String, sourceEndpoint: String): Pair<List<OimLibraryItem>, String?> {
@@ -355,3 +304,29 @@ class OimLibraryClient(
         }
     }
 }
+
+private const val USER_AGENT = "OIM-Android-Viewer"
+
+/** Sets [params] on [url]'s query: replaced when present, appended otherwise; keys in [onlyIfAbsent] are never replaced. */
+internal fun withQuery(url: String, params: Map<String, String>, onlyIfAbsent: Set<String> = emptySet()): String {
+    val hashAt = url.indexOf('#')
+    val noFragment = if (hashAt >= 0) url.substring(0, hashAt) else url
+    val qAt = noFragment.indexOf('?')
+    val base = if (qAt >= 0) noFragment.substring(0, qAt) else noFragment
+    val pairs = LinkedHashMap<String, String>()
+    if (qAt >= 0) {
+        noFragment.substring(qAt + 1).split('&').filter { it.isNotEmpty() }.forEach { pair ->
+            val eq = pair.indexOf('=')
+            if (eq < 0) pairs[pair] = "" else pairs[pair.substring(0, eq)] = pair.substring(eq + 1)
+        }
+    }
+    params.forEach { (key, value) ->
+        val k = encode(key)
+        if (key in onlyIfAbsent && pairs.containsKey(k)) return@forEach
+        pairs[k] = encode(value)
+    }
+    if (pairs.isEmpty()) return base
+    return base + "?" + pairs.entries.joinToString("&") { (k, v) -> if (v.isEmpty()) k else "$k=$v" }
+}
+
+private fun encode(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")

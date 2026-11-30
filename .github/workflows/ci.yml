@@ -61,6 +61,13 @@ jobs:
             apps/viewer-android/**/*.gradle*
       - name: Test Android SDK & Conformance
         run: cd sdks/android && ./gradlew --no-daemon :oim-sdk:testDebugUnitTest
+      # The published AAR stays small: a dependency or asset that grows it past 1 MB fails here (751 KB at 1.36.10).
+      - name: Android SDK AAR under 1 MB
+        run: |
+          cd sdks/android && ./gradlew --no-daemon :oim-sdk:assembleRelease
+          size=$(stat -c %s oim-sdk/build/outputs/aar/oim-sdk-release.aar)
+          echo "oim-sdk-release.aar: $size bytes"
+          test "$size" -le 1048576
       - name: Test and build the Android viewer
         run: cd apps/viewer-android && ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
       # Visual conformance (CANONICAL_SPEC.md 9.1) against the 2.0 goldens; known gaps are in

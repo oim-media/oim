@@ -6,10 +6,46 @@
 plugins {
   alias(libs.plugins.android.library)
   alias(libs.plugins.kotlin.compose)
+  alias(libs.plugins.maven.publish)
 }
 
+// One version for every OIM package: the contract's (packages/core/src/compatibility.ts).
+val contractVersion = Regex("""CONTRACT_VERSION = "([\d.]+)"""")
+  .find(rootDir.resolve("../../packages/core/src/compatibility.ts").readText())!!.groupValues[1]
+
 group = "media.oim"
-version = "0.1.0"
+version = contractVersion
+
+mavenPublishing {
+  publishToMavenCentral()
+  // Signs only when a key is given (ORG_GRADLE_PROJECT_signingInMemoryKey): local publishes stay unsigned.
+  if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
+  coordinates("media.oim", "oim-sdk", contractVersion)
+  pom {
+    name.set("OIM Android SDK")
+    description.set("Show, verify and cache .oim files in Jetpack Compose.")
+    inceptionYear.set("2026")
+    url.set("https://oim.media/docs/players/android")
+    licenses {
+      license {
+        name.set("Apache-2.0")
+        url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+      }
+    }
+    developers {
+      developer {
+        id.set("xue-studios")
+        name.set("Xue Studios LLC")
+        url.set("https://oim.media")
+      }
+    }
+    scm {
+      url.set("https://github.com/oim-media/oim")
+      connection.set("scm:git:https://github.com/oim-media/oim.git")
+      developerConnection.set("scm:git:ssh://git@github.com/oim-media/oim.git")
+    }
+  }
+}
 
 // The spec package in this repository: the tests read its vectors in place.
 val specDir = rootDir.resolve("../../packages/spec").canonicalFile

@@ -548,3 +548,19 @@ describe("cutout mask", () => {
   });
 });
 
+
+describe("length bindings", () => {
+  const text = (size: unknown, width: unknown): Layer =>
+    ({ id: "t", type: "text", box: { x: 0, y: 0 }, text: { content: { es: "Hola" }, font: { size }, maxWidth: width } }) as never;
+  const style = (layer: Layer, variables?: unknown) => {
+    return mount(document.createElement("div"), { ...doc([layer]), variables } as OimDocument).elementOf("t")!.outerHTML;
+  };
+
+  it("a font size and a maxWidth bound to variables paint as their literals", () => {
+    const literal = style(text(40, 300));
+    // jsdom drops a cqw font-size; the maxWidth shows the binding reached the text, the core test covers the size.
+    expect(literal).toMatch(/max-width: 30cqw/);
+    expect(style(text({ var: "s" }, { var: "w" }), { values: { s: 40, w: 300 } })).toEqual(literal);
+    expect(style(text({ var: "s", fallback: 40 }, { var: "w", fallback: 300 }))).toEqual(literal);
+  });
+});

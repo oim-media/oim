@@ -33,6 +33,7 @@ import { bindInteractions, resolveActions, type StateAction } from "./blocks/int
 import { applyLoop } from "./blocks/motion.js";
 import { REVEAL_DEFAULT, revealFrames } from "../../core/src/reveal.js";
 import { unsupportedUse } from "./coverage.js";
+import { resolveLengthBindings } from "../../core/src/v2/length-bindings.js";
 
 export type SceneOptions = {
   language?: string;
@@ -80,7 +81,8 @@ function languageOf(languages: string[], reader: string | undefined): string {
     ?? languages[0];
 }
 
-export function mount(container: HTMLElement, document: OimDocument, _options: SceneOptions = {}): Scene {
+export function mount(container: HTMLElement, input: OimDocument, _options: SceneOptions = {}): Scene {
+  const document = resolveLengthBindings(input);
   const { width, height } = document.canvas;
   // The canvas keeps its ratio inside its container and sits in the middle of it, as the player letterboxes it.
   const letterbox = container.ownerDocument.createElement("div");

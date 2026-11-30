@@ -589,6 +589,16 @@ object OimBinaryCodec {
         root: JSONObject,
         fallbackWidth: Int = 1200,
         fallbackHeight: Int = 900
+    ): OimDocument = parseResolvedDocument(
+        if (root.has("layers")) OimLengthBindings.resolveAll(root) else root,
+        fallbackWidth,
+        fallbackHeight,
+    )
+
+    private fun parseResolvedDocument(
+        root: JSONObject,
+        fallbackWidth: Int,
+        fallbackHeight: Int,
     ): OimDocument {
         val id = root.optString("oim_id")
             .ifBlank { root.optString("id") }

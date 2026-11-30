@@ -1,0 +1,26 @@
+[
+  { "name": "a number value", "variables": { "values": { "h": 24 } }, "binding": { "var": "h" }, "expected": 24 },
+  { "name": "a numeric string value", "variables": { "values": { "h": "24.5" } }, "binding": { "var": "h" }, "expected": 24.5 },
+  { "name": "no value: the fallback", "variables": {}, "binding": { "var": "h", "fallback": 12 }, "expected": 12 },
+  { "name": "no value and no fallback: removed", "variables": {}, "binding": { "var": "h" }, "expected": null },
+  { "name": "a non-numeric value: the fallback", "variables": { "values": { "h": "big" } }, "binding": { "var": "h", "fallback": 9 }, "expected": 9 },
+  {
+    "name": "per mode, the default mode is the value",
+    "variables": { "modes": { "language": ["es", "en"] }, "defaults": { "language": "en" }, "values": { "h": { "es": 30, "en": 24 } } },
+    "binding": { "var": "h", "fallback": 10 },
+    "expected": { "value": 24, "modes": { "es": 30, "en": 24 } }
+  },
+  {
+    "name": "per mode, no default: the fallback is the value",
+    "variables": { "values": { "h": { "es": 30, "en": 24 } } },
+    "binding": { "var": "h", "fallback": 10 },
+    "expected": { "value": 10, "modes": { "es": 30, "en": 24 } }
+  },
+  {
+    "name": "per mode, no default and no fallback: the first mode",
+    "variables": { "values": { "h": { "es": 30, "en": 24 } } },
+    "binding": { "var": "h" },
+    "expected": { "value": 30, "modes": { "es": 30, "en": 24 } }
+  },
+  { "name": "an inherited name is not a variable", "variables": { "values": {} }, "binding": { "var": "constructor", "fallback": 7 }, "expected": 7 }
+]

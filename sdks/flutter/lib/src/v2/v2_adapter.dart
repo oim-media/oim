@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Xue Studios LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'length_bindings.dart';
 import '../ui/dynamic_colors.dart';
 
 /// Whether [metadata] is an OIM 2.0 document (`oim: "2.*"` or `layers` without `slots`).
@@ -12,8 +13,9 @@ bool isV2Document(Map<String, dynamic> metadata) {
 
 /// Normalizes an OIM 2.0 document into the slot-based map structure consumed by
 /// `OimPlayer` and the existing rendering helpers. Returns `1.x` metadata unchanged.
-Map<String, dynamic> normalizeV2Metadata(Map<String, dynamic> metadata) {
-  if (!isV2Document(metadata)) return metadata;
+Map<String, dynamic> normalizeV2Metadata(Map<String, dynamic> input) {
+  if (!isV2Document(input)) return input;
+  final metadata = resolveLengthBindings(input);
 
   final out = Map<String, dynamic>.from(metadata);
   final rawCanvas = metadata['canvas'] is Map ? (metadata['canvas'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
@@ -324,7 +326,10 @@ bool _appendLayer(
     if (text['letterSpacing'] is num) style['letterSpacing'] = '${text['letterSpacing']}em';
     if (text['transform'] != null) style['textTransform'] = text['transform'];
     if (text['decoration'] != null) style['textDecoration'] = text['decoration'];
-    if (text['maxWidth'] is num) style['maxWidth'] = _cqw(text['maxWidth'] as num, canvasW);
+    final maxWidth = text['maxWidth'];
+    // shortcut: a maxWidth per language takes its value in every language; add modes if a file needs them.
+    final maxWidthPx = maxWidth is num ? maxWidth : maxWidth is Map && maxWidth['value'] is num ? maxWidth['value'] as num : null;
+    if (maxWidthPx != null) style['maxWidth'] = _cqw(maxWidthPx, canvasW);
     if (text['marks'] is Map) style['marks'] = text['marks'];
     if (text['highlight'] is Map) style['textHighlight'] = text['highlight'];
     if (text['dropCap'] is Map) style['dropCap'] = text['dropCap'];

@@ -235,7 +235,7 @@ A **paint** is one of the following objects. `opacity` is a number 0..1 on every
 | `kind` | Fields |
 |---|---|
 | `color` | `value`: a colour (3.5). |
-| `gradient` | `gradient` or `preset` (exactly one). `gradient`: `type` (`linear` \| `radial` \| `conic`), `angle` (number), `stops` (2..32 of `{ color, at }`, `at` 0..1). `preset`: a name ≤64. |
+| `gradient` | `gradient` or `preset` (exactly one). `gradient`: `type` (`linear` \| `radial` \| `conic`), `angle` (number), `stops` (2..32 of `{ color, at }`, `at` 0..1). `preset`: a name ≤64, one of `sunset-gold`, `metallic-chrome` or `neon-glow` (their stops are in `gradient-presets.json`); a reader paints an unknown preset as nothing. |
 | `image` | `src` (string; a `data:image/` URI), `fit` (`contain` \| `cover` \| `fill` \| `none` \| `scale-down`), `crop` (`{ x: 0..100, y: 0..100, zoom: 1..10 }`), `flipX`, `flipY`, `filters` (3.8). |
 | `pattern` | `pattern`: `preset` (name ≤64), `colors` (≤16 colours), `bg` (colour), `scale`, `sizes`/`counts`/`dispersions` (numbers, ≤16), `svgs` (strings, ≤16), `fit` (≤32), `motion` (`direction`: `right` \| `left` \| `up` \| `down` \| `zoom-in` \| `zoom-out` \| `pulse`; `period` >0; `speed`), `tile`: `{ viewBox: number[4], paths: pathEntry[1..64] }` (a stored drawing; with it `preset` and `svgs` are ignored). |
 | `generative` | `generative`: `generatorId` (`^[a-z0-9-]+$`, ≤64), `seed` (number), `params` (map of ≤64-char keys to number, string ≤256 or boolean), `colors` (`mode`: `monochrome` \| `palette`; `stops`: ≤16 colours; `direction`: `forward` \| `reverse` \| `radial`; `background`: colour; `backgroundVisible`: boolean). |
@@ -779,9 +779,6 @@ A writer is checked by validating its documents against `schema/oim2.schema.json
 Checked against the working tree that follows release 1.36.10. A reader that does not draw one of these is still
 conforming to the schema; a writer SHOULD NOT rely on them being painted.
 
-- A gradient paint with `preset` and no `gradient`: the reference painter reads the preset only for an artistic
-  text (`text.artistic`), where it names the gradient type. On any other fill it draws nothing; writers SHOULD
-  give an explicit `gradient`. (Kept in the schema because a signed vector, `artistic-text`, uses it.)
 - Length bindings `{ var }` for `font.size`, `maxWidth` and a stroke's `width` are not resolved; literals and
   `{ value, modes }` are. Nothing in this repository writes them. Readers MAY ignore them; colour bindings are
   resolved.
@@ -795,6 +792,6 @@ conforming to the schema; a writer SHOULD NOT rely on them being painted.
 - A feathered cutout edge is drawn hard.
 - The reference player does not check the per-layer schema limits (fills, strokes, effects, animations, interactions, actions, tracks, keyframes, gradient stops, paths and the like); only 150 per list, 1000 total, depth 32 and 10 MiB.
 
-Painted since the draft of this appendix: `geometry.trim` and the `trimStart` / `trimEnd` tracks, an animation
+Painted since the draft of this appendix: a gradient `preset` on any fill, `geometry.trim` and the `trimStart` / `trimEnd` tracks, an animation
 `on: "press"`, `animation.stagger`, a layer's own `languages`, `extensionsRequired` (refusal), and a cutout mask
 inside a group. The root `timestamp` is part of the schema (section 1.2).

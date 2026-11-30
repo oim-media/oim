@@ -7,6 +7,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 - flutter: `OimPlayer` checks the signature by default (`verifySignature`), like the web player: an unsigned file shows its PNG alone and an altered one is refused through `errorBuilder`.
 - spec: the retired `OIM_Seal` chunk is gone from the `filter-shape` and `mask-frame-fill` vectors.
+- core, scene, android, flutter: a gradient paint's `preset` paints on any fill (and on a drawing's stroke on the web), not only on artistic text; the three presets live in `GRADIENT_PRESETS`, copied to `@oim-media/spec/gradient-presets.json`.
 
 ## 1.36.10
 

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import media.oim.sdk.parser.OimBinaryCodec
 import media.oim.sdk.ui.OimPlayerView
+import media.oim.sdk.ui.imageDecodeDispatcher
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +67,7 @@ class VisualParityTest(private val name: String) {
         val height = Math.round(WIDTH.toDouble() * header.getInt(20) / header.getInt(16)).toInt()
         val asset = OimBinaryCodec.decodeAndVerify(bytes, name)
 
+        imageDecodeDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         compose.mainClock.autoAdvance = false
         compose.setContent {
             Box(Modifier.size(WIDTH.dp, height.dp).background(Color.White)) {

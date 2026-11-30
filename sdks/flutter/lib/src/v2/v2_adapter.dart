@@ -540,7 +540,7 @@ void _applyFills(
       if (isText && fill['preset'] is String) {
         style['textGradientType'] ??= fill['preset'];
       }
-      final grad = fill['gradient'];
+      final grad = fill['gradient'] ?? oimGradientPresets[fill['preset']];
       if (grad is Map) {
         final css = _gradientToCss(grad, varDefaults);
         if (css != null) {
@@ -837,3 +837,37 @@ Map<String, dynamic>? _buildStates(List interactions) {
     if (hoverActions.isNotEmpty) 'hover': {'actions': hoverActions},
   };
 }
+
+/// The named gradients a gradient paint may give as `preset`. Mirrors `GRADIENT_PRESETS` in
+/// `@oim-media/core`; the test compares it with `packages/spec/gradient-presets.json`.
+const Map<String, Map<String, Object>> oimGradientPresets = {
+  'sunset-gold': {
+    'type': 'linear',
+    'angle': 180,
+    'stops': [
+      {'color': '#FDE047', 'at': 0},
+      {'color': '#F97316', 'at': 0.5},
+      {'color': '#BE185D', 'at': 1},
+    ],
+  },
+  'metallic-chrome': {
+    'type': 'linear',
+    'angle': 180,
+    'stops': [
+      {'color': '#FFFFFF', 'at': 0},
+      {'color': '#E2E8F0', 'at': 0.35},
+      {'color': '#64748B', 'at': 0.5},
+      {'color': '#0F172A', 'at': 0.51},
+      {'color': '#94A3B8', 'at': 0.75},
+      {'color': '#FFFFFF', 'at': 1},
+    ],
+  },
+  'neon-glow': {
+    'type': 'linear',
+    'angle': 90,
+    'stops': [
+      {'color': '#67E8F9', 'at': 0},
+      {'color': '#A5F3FC', 'at': 1},
+    ],
+  },
+};

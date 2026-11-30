@@ -12,6 +12,7 @@
 import { getFillCss, type CSSProperties } from "../fill.js";
 import type { Paint } from "./schema.js";
 import { textureCss } from "./texture-css.js";
+import { paintGradient } from "./gradient-presets.js";
 import type { Gradient } from "./upgrade/gradient.js";
 
 /** How a renderer turns a 2.0 colour value into something it can paint. */
@@ -107,7 +108,8 @@ export function paintCss(paint: Paint, target: PaintTarget, depth = 0): CSSPrope
     case "color":
       return withOpacity(flat(colors.css(paint.value)), paint.opacity);
     case "gradient": {
-      const css = paint.gradient ? gradientCss(paint.gradient as never, colors) : undefined;
+      const gradient = paintGradient(paint as never);
+      const css = gradient ? gradientCss(gradient as never, colors) : undefined;
       if (!css) return {};
       const out = { backgroundImage: css };
       return withOpacity(isText ? clipToText(out) : out, paint.opacity);

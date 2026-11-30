@@ -18,6 +18,13 @@ describe('drawingLink and drawingSvg', () => {
     expect(drawingLink(layer([color('#f00')]), lit)).toEqual({ fill: '#f00', stroke: '#f00' });
   });
 
+  it('a preset gradient stroke paints its named gradient', async () => {
+    const { drawingLink } = await import('./drawing');
+    const link = drawingLink(layer(undefined, [{ paint: { kind: 'gradient', preset: 'neon-glow' }, width: 0 }]), lit);
+    expect(link.strokeGradient?.angle).toBe(90);
+    expect(link.strokeGradient?.stops.map((s) => s.color)).toEqual(['#67E8F9', '#A5F3FC']);
+  });
+
   it('a gradient stroke paints every path with one gradient across the viewBox, as the editor', async () => {
     const { drawingLink, drawingSvg } = await import('./drawing');
     const gradient = { type: 'linear', angle: 180, stops: [{ color: '#7D03FC', at: 0 }, { color: '#2563EB', at: 1 }] };

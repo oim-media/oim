@@ -22,6 +22,7 @@
     "README.md",
     "marks-cases.json",
     "length-binding-cases.json",
+    "gradient-presets.json",
     "canonical-cases.json",
     "keyframe-cases.json",
     "action-cases.json",

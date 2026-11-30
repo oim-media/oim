@@ -269,7 +269,24 @@ export async function verifyMetadataSignature(metadata: any, origin?: string): P
 
 import { permissionOf, signatureStamp } from '../../../core/src/reeditPermission.js';
 // The format limit, not a copied literal: `limits.js` does not pull in zod.
-import { MAX_SLOTS, MAX_TOTAL_LAYERS, MAX_LAYER_DEPTH } from '../../../core/src/limits.js';
+import { MAX_SLOTS, MAX_TOTAL_LAYERS, MAX_LAYER_DEPTH, LAYER_LIST_LIMITS as L } from '../../../core/src/limits.js';
+
+const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+
+/** The first list of [layer] longer than the schema allows, as an error, or null. */
+export function layerListError(layer: any): string | null {
+  const over = (v: unknown, max: number, what: string) => (Array.isArray(v) && v.length > max ? `layer ${String(layer.id)}: max ${max} ${what}` : null);
+  const paints = [...list(layer.fills), ...list(layer.strokes).map((s) => s?.paint)];
+  const animations = list(layer.animations);
+  const tracks = animations.flatMap((a) => list(a?.tracks));
+  return over(layer.fills, L.fills, 'fills') ?? over(layer.strokes, L.strokes, 'strokes') ?? over(layer.effects, L.effects, 'effects')
+    ?? over(layer.animations, L.animations, 'animations') ?? over(layer.interactions, L.interactions, 'interactions')
+    ?? animations.reduce<string | null>((e, a) => e ?? over(a?.tracks, L.tracks, 'tracks'), null)
+    ?? tracks.reduce<string | null>((e, t) => e ?? over(t?.keyframes, L.keyframes, 'keyframes'), null)
+    ?? list(layer.interactions).reduce<string | null>((e, i) => e ?? over(i?.actions, L.actions, 'actions'), null)
+    ?? paints.reduce<string | null>((e, p) => e ?? over(p?.gradient?.stops, L.stops, 'gradient stops') ?? over(p?.pattern?.tile?.paths, L.tilePaths, 'pattern tile paths'), null)
+    ?? over(layer.geometry?.paths, L.paths, 'paths');
+}
 
 /**
  * What the player can say about a file, from strongest to weakest claim.
@@ -376,6 +393,8 @@ export function validateOimMetadata(json: any): string[] {
         const { node, depth } = stack.pop()!;
         if (depth > MAX_LAYER_DEPTH) { fail(`layer nesting deeper than ${MAX_LAYER_DEPTH}`); break; }
         if (typeof node !== 'object' || node === null || Array.isArray(node)) { fail('layer must be object'); break; }
+        const tooLong = layerListError(node);
+        if (tooLong) { fail(tooLong); break; }
         if (node.children === undefined) continue;
         if (!Array.isArray(node.children)) { fail('layer children must be array'); break; }
         if (!discover(node.children, depth + 1)) break;

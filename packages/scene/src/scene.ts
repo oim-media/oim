@@ -239,9 +239,12 @@ export function mount(container: HTMLElement, document: OimDocument, _options: S
     const box = frames.length ? animate(el, frames, timing) : undefined;
     if (box) runs.push(box);
     const trim = a.tracks ? trimFrames(a.tracks, layer.geometry?.trim) : [];
-    const outline = trim.length ? el.querySelector<HTMLElement>(":scope > svg[data-oim-figure] > *") : null;
-    const own = outline && animate(outline, trim, timing);
-    if (own) runs.push(own);
+    // Every outline of the figure: one path, a trimmed rectangle's, or each path of a drawing.
+    const outlines = trim.length ? el.querySelectorAll<SVGElement>(':scope > svg[data-oim-figure] path[pathLength="1"]') : [];
+    for (const outline of outlines) {
+      const own = animate(outline as never, trim, timing);
+      if (own) runs.push(own);
+    }
     return runs;
   };
   const animationsOf = (layer: Layer, on: string) => (layer.animations ?? []).filter((a) => a.on === on && canAnimate(a));

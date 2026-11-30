@@ -196,6 +196,9 @@ data class OimKeyframe(
     val x: Double? = null,
     val y: Double? = null,
     val b: Double? = null,
+    /** `trimStart` / `trimEnd` tracks, 0..1 of the outline. */
+    val ts: Double? = null,
+    val te: Double? = null,
     val easingKeyword: String? = null,
     val cubicBezier: List<Double>? = null
 )
@@ -340,6 +343,11 @@ data class OimLayerStyle(
     val svgPath: String? = null,
     val svgPaths: List<OimSvgPathItem> = emptyList(),
     val svgViewBox: String? = null,
+    /** `geometry.trim`: the share of the outline the stroke draws, 0..1. */
+    val trimStart: Float = 0f,
+    val trimEnd: Float = 1f,
+    /** `style` of the first stroke: solid, dashed or dotted. */
+    val strokeStyle: String? = null,
     /** `mask.mode` of a v2 layer (`window` or `cutout`); null when the layer is not a mask. */
     val maskMode: String? = null,
     /** `preset` of the layer's first `backdrop` effect: duotone or a FILTER_PRESET_CSS name. */

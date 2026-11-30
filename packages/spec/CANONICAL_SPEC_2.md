@@ -283,8 +283,9 @@ Effects apply in array order to the whole layer.
 ### 3.7. Geometry and corners
 
 `geometry` (required on `shape`) is discriminated by `kind`. Every kind may carry `trim`
-(`{ start?: 0..1, end?: 0..1 }`, how much of the outline is drawn). The reference painter draws it on a figure
-it draws as an SVG outline (a preset, a line, an ellipse, a single path); a plain rectangle is not trimmed.
+(`{ start?: 0..1, end?: 0..1 }`, how much of the outline's stroke is drawn, as a share of its total length).
+A rectangle's outline is inset by half the stroke, rounded by its first corner, and starts after its top-left
+corner; a drawing trims each of its paths. A dashed or dotted stroke keeps its dashes inside the trim.
 
 | `kind` | Fields |
 |---|---|
@@ -785,8 +786,6 @@ conforming to the schema; a writer SHOULD NOT rely on them being painted.
 - A `{ ref }` chain through several resources beyond four steps: not drawn.
 - Text marks in 2.0 are not limited by the schema to the 1.x pattern `^[a-z][a-z0-9-]{0,23}$` and 8 per
   layer; writers SHOULD respect them because the shared parser of `{name}…{/name}` does.
-- A trim is not drawn on a rectangle (a box, no outline) or on a drawing of several paths.
-- A trimmed stroke drops a dashed or dotted style; the trim replaces it.
 - A figure's stroke width is in layer pixels and scales with the figure, like the rest of the layer (no
   `vector-effect: non-scaling-stroke`); at any display size it keeps the same share of the figure.
 - A feathered cutout edge is drawn hard.

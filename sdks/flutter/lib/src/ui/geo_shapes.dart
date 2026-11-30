@@ -5,7 +5,7 @@
  */
 
 import 'dart:math' as math;
-import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'svg_path.dart';
 
 sealed class ShapeDrawing {
@@ -269,6 +269,8 @@ class GeoShapePainter extends CustomPainter {
   final StrokeJoin strokeJoin;
   /// A `blur` effect drawn by the paint itself; Impeller turns a blurred layer of a disc into a diamond.
   final double blurSigma;
+  /// The share of the outline the stroke draws (`geometry.trim`).
+  final double trimStart, trimEnd;
 
   const GeoShapePainter({
     this.drawing,
@@ -281,6 +283,8 @@ class GeoShapePainter extends CustomPainter {
     this.isDotted = false,
     this.strokeJoin = StrokeJoin.miter,
     this.blurSigma = 0,
+    this.trimStart = 0,
+    this.trimEnd = 1,
   });
 
   @override
@@ -316,21 +320,14 @@ class GeoShapePainter extends CustomPainter {
         ..strokeJoin = strokeJoin;
       if (blurSigma > 0) strokePaint.maskFilter = MaskFilter.blur(BlurStyle.normal, blurSigma);
 
-      if (isDashed || isDotted) {
-        final dash = isDotted ? borderWidth : borderWidth * 3;
-        final gap = borderWidth * 2;
-        for (final metric in path.computeMetrics()) {
-          var distance = 0.0;
-          while (distance < metric.length) {
-            canvas.drawPath(
-              metric.extractPath(distance, math.min(distance + dash, metric.length)),
-              strokePaint,
-            );
-            distance += dash + gap;
-          }
-        }
-      } else {
+      final dashed = isDashed || isDotted;
+      if (!dashed && trimStart <= 0 && trimEnd >= 1) {
         canvas.drawPath(path, strokePaint);
+      } else {
+        for (final piece in strokePieces(path,
+            start: trimStart, end: trimEnd, dash: dashed ? (isDotted ? borderWidth : borderWidth * 3) : null, gap: borderWidth * 2)) {
+          canvas.drawPath(piece, strokePaint);
+        }
       }
     }
   }
@@ -345,5 +342,44 @@ class GeoShapePainter extends CustomPainter {
       oldDelegate.borderColor != borderColor ||
       oldDelegate.borderWidth != borderWidth ||
       oldDelegate.isDashed != isDashed ||
-      oldDelegate.isDotted != isDotted;
+      oldDelegate.isDotted != isDotted ||
+      oldDelegate.trimStart != trimStart ||
+      oldDelegate.trimEnd != trimEnd;
+}
+
+/// The pieces of [path] a stroke draws: the share [start]..[end] of its total length (SVG `pathLength` 1,
+/// as the web trims), cut into [dash]/[gap] dashes when given. Dashes restart on each contour, as before.
+List<Path> strokePieces(Path path, {double start = 0, double end = 1, double? dash, double gap = 0}) {
+  final metrics = path.computeMetrics().toList();
+  final total = metrics.fold<double>(0, (a, m) => a + m.length);
+  final from = start.clamp(0.0, 1.0) * total, to = end.clamp(0.0, 1.0) * total;
+  final pieces = <Path>[];
+  if (to <= from) return pieces;
+  var offset = 0.0;
+  for (final m in metrics) {
+    void keep(double a, double b) {
+      final lo = math.max(a, from - offset), hi = math.min(b, to - offset);
+      if (hi > lo) pieces.add(m.extractPath(lo, hi));
+    }
+    if (dash == null) {
+      keep(0, m.length);
+    } else {
+      for (var d = 0.0; d < m.length; d += dash + gap) {
+        keep(d, math.min(d + dash, m.length));
+      }
+    }
+    offset += m.length;
+  }
+  return pieces;
+}
+
+/// A trim a `trimStart` / `trimEnd` track sets while it plays; the painters below read it over their own.
+class OimTrimScope extends InheritedWidget {
+  final double? start, end;
+  const OimTrimScope({super.key, this.start, this.end, required super.child});
+
+  static OimTrimScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<OimTrimScope>();
+
+  @override
+  bool updateShouldNotify(OimTrimScope old) => old.start != start || old.end != end;
 }

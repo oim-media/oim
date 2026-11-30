@@ -92,6 +92,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -107,6 +108,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -603,7 +605,9 @@ fun OimPlayerView(
                                             playTrigger = layerPlayCount,
                                             onTap = { dispatchSlotInteraction(layer) },
                                             dropShadow = dropShadow,
-                                            layerBlurSigmaPx = layerBlurSigmaPx
+                                            layerBlurSigmaPx = layerBlurSigmaPx,
+                                            trimStart = kfState.ts ?: layer.style.trimStart,
+                                            trimEnd = kfState.te ?: layer.style.trimEnd
                                         )
                                     }
                                 }
@@ -982,7 +986,10 @@ private fun OimLayerNode(
     onTap: () -> Unit,
     /** false: paint without the drop shadow (a loop's second pass, see the motion loop). */
     dropShadow: Boolean = true,
-    layerBlurSigmaPx: Float = 0f
+    layerBlurSigmaPx: Float = 0f,
+    /** The share of the outline the stroke draws: `geometry.trim`, or its tracks while they play. */
+    trimStart: Float = 0f,
+    trimEnd: Float = 1f
 ) {
     val density = LocalDensity.current
     val fontSizePx = remember(canvasWidthPx, layer.style.fontSizeDim, layer.style.fontSizeRatio) {
@@ -1262,6 +1269,7 @@ private fun OimLayerNode(
                     if (layer.style.svgPaths.isNotEmpty()) {
                         drawGeoShape(
                             geoShape = geoKindStr,
+                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle,
                             svgPath = layer.style.svgPath,
                             svgPaths = layer.style.svgPaths,
                             svgViewBox = layer.style.svgViewBox,
@@ -1279,6 +1287,7 @@ private fun OimLayerNode(
                         val silhouetteStrokeW = if (isStrokeOnly) strokePx.coerceAtLeast(1f) else strokePx
                         drawGeoShape(
                             geoShape = geoKindStr,
+                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle,
                             svgPath = layer.style.svgPath,
                             svgPaths = emptyList(),
                             svgViewBox = layer.style.svgViewBox,
@@ -1337,6 +1346,7 @@ private fun OimLayerNode(
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 drawGeoShape(
                                     geoShape = geoKindStr,
+                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle,
                                     svgPath = layer.style.svgPath,
                                     svgPaths = emptyList(),
                                     svgViewBox = layer.style.svgViewBox,
@@ -1404,6 +1414,7 @@ private fun OimLayerNode(
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 drawGeoShape(
                                     geoShape = geoKindStr,
+                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle,
                                     svgPath = layer.style.svgPath,
                                     svgPaths = emptyList(),
                                     svgViewBox = layer.style.svgViewBox,
@@ -1427,6 +1438,7 @@ private fun OimLayerNode(
                     ) {
                         drawGeoShape(
                             geoShape = geoKindStr,
+                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle,
                             svgPath = layer.style.svgPath,
                             svgPaths = layer.style.svgPaths,
                             svgViewBox = layer.style.svgViewBox,
@@ -2360,8 +2372,20 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
     cornerRadiusPx: Float,
     cornerRadiiPx: FloatArray? = null,
     tintOverride: Color? = null,
-    blurSigmaPx: Float = 0f
+    blurSigmaPx: Float = 0f,
+    trimStart: Float = 0f,
+    trimEnd: Float = 1f,
+    strokeStyle: String? = null
 ) {
+    // shortcut: a blurred copy (shadow, glow) keeps the whole outline; trim it too if a file shows the halo.
+    if (svgPaths.isEmpty() && blurSigmaPx <= 0.1f && isStyledStroke(trimStart, trimEnd, strokeStyle)) {
+        drawGeoShape(geoShape, svgPath, svgPaths, svgViewBox, palette, fillColor, Color.Transparent, 0f, cornerRadiusPx, cornerRadiiPx, tintOverride)
+        if (strokeColor.alpha > 0f && strokeWidthPx > 0f) {
+            val outline = geoOutline(geoShape, svgPath, svgViewBox, size, strokeWidthPx, cornerRadiiPx?.firstOrNull() ?: cornerRadiusPx)
+            drawStrokePieces(outline, strokeColor, strokeWidthPx, trimStart, trimEnd, strokeStyle)
+        }
+        return
+    }
     val vbParts = svgViewBox?.trim()?.split(Regex("[\\s,]+"))?.mapNotNull { it.toFloatOrNull() }
     val minX = vbParts?.getOrNull(0) ?: 0f
     val minY = vbParts?.getOrNull(1) ?: 0f
@@ -2473,11 +2497,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
                         "bevel" -> StrokeJoin.Bevel
                         else -> StrokeJoin.Miter
                     }
-                    drawPath(
-                        path = parsed,
-                        color = resolvedStroke,
-                        style = Stroke(width = pathStrokePx, cap = cap, join = join)
-                    )
+                    drawStrokePieces(parsed, resolvedStroke, pathStrokePx, trimStart, trimEnd, null, cap, join)
                 }
             }
         }
@@ -2656,6 +2676,41 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
                 }
             }
         }
+    }
+}
+
+/**
+ * The outline a trimmed or dashed stroke follows. A rectangle is drawn as a path inset by half the
+ * stroke that starts after its top-left corner, as the web's (scene boxOutline).
+ */
+private fun geoOutline(geoShape: String, svgPath: String?, svgViewBox: String?, size: Size, strokeWidthPx: Float, cornerPx: Float): Path {
+    val w = size.width
+    val h = size.height
+    if (!svgPath.isNullOrBlank()) {
+        runCatching { parsedCopy(svgPath) }.getOrNull()?.let { parsed ->
+            val vb = svgViewBox?.trim()?.split(Regex("[\\s,]+"))?.mapNotNull { it.toFloatOrNull() }
+            val vbW = vb?.getOrNull(2)?.takeIf { it > 0f } ?: 100f
+            val vbH = vb?.getOrNull(3)?.takeIf { it > 0f } ?: 100f
+            val m = AndroidMatrix().apply {
+                setTranslate(-(vb?.getOrNull(0) ?: 0f), -(vb?.getOrNull(1) ?: 0f))
+                postScale(w / vbW, h / vbH)
+            }
+            return parsed.asAndroidPath().apply { transform(m) }.asComposePath()
+        }
+    }
+    presetSilhouette(geoShape.lowercase(), w, h)?.let { return it }
+    return when (geoShape.lowercase()) {
+        "circle" -> Path().apply { addOval(Rect(0f, 0f, w, h)) }
+        "pill" -> Path().apply { val r = minOf(w, h) / 2f; addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(r, r))) }
+        "triangle" -> Path().apply { moveTo(w / 2f, 0f); lineTo(w, h); lineTo(0f, h); close() }
+        "diamond" -> Path().apply { moveTo(w / 2f, 0f); lineTo(w, h / 2f); lineTo(w / 2f, h); lineTo(0f, h / 2f); close() }
+        "pentagon" -> buildRegularPolygonPath(5, w, h)
+        "hexagon" -> buildRegularPolygonPath(6, w, h)
+        "octagon" -> buildRegularPolygonPath(8, w, h)
+        "star" -> buildStarPath(5, w, h)
+        "line" -> Path().apply { moveTo(0f, h / 2f); lineTo(w, h / 2f) }
+        // shortcut: one radius (corners[0]) for all four corners, as the web's trimmed outline.
+        else -> rectOutline(w, h, strokeWidthPx / 2f, cornerPx)
     }
 }
 

@@ -24,7 +24,73 @@ export function strokeInset(layer: Pick<Layer, "strokes">, colors: PaintColors):
   return Number(colorStrokeOf({ strokes: (layer.strokes ?? []).filter((s) => !s.align) }, colors)?.width ?? 0) / 2;
 }
 
-export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "fills" | "strokes" | "box" | "animations">, ctx: { colors: PaintColors }): Outline {
+/** The trim dash of a layer: its `geometry.trim`, or a full dash a trim track animates; undefined when untrimmed. */
+function trimOf(layer: Pick<Layer, "geometry" | "animations">): { dasharray: string; dashoffset: number } | undefined {
+  // A trim track animates the dash too, so the outline is prepared even when nothing is trimmed at rest.
+  const tracksTrim = layer.animations?.some((a) => a.tracks?.some((t) => t.property === "trimStart" || t.property === "trimEnd"));
+  return trimDash(layer.geometry?.trim) ?? (tracksTrim ? { dasharray: "1 2", dashoffset: 0 } : undefined);
+}
+
+let maskIds = 0;
+
+/**
+ * A trim is a dash over an outline of length 1. A dashed or dotted stroke keeps its dashes: it is
+ * cut by a mask that draws the trimmed share of the same outline. The trimmed path (the one a trim
+ * track animates) is the one with `pathLength` 1.
+ */
+function setTrim(path: Element, dash: { dasharray: string; dashoffset: number }): void {
+  const trimmed = path.hasAttribute("stroke-dasharray") ? maskOf(path) : path;
+  trimmed.setAttribute("pathLength", "1");
+  trimmed.setAttribute("stroke-dasharray", dash.dasharray);
+  trimmed.setAttribute("stroke-dashoffset", String(dash.dashoffset));
+}
+
+function maskOf(path: Element): Element {
+  const doc = path.ownerDocument;
+  const mask = doc.createElementNS(SVG, "mask");
+  const id = `oim-trim-${++maskIds}`;
+  mask.setAttribute("id", id);
+  mask.setAttribute("maskUnits", "userSpaceOnUse");
+  for (const [k, v] of Object.entries({ x: "-50%", y: "-50%", width: "200%", height: "200%" })) mask.setAttribute(k, v);
+  const cut = doc.createElementNS(SVG, "path");
+  cut.setAttribute("d", path.getAttribute("d") ?? "");
+  if (path.getAttribute("transform")) cut.setAttribute("transform", path.getAttribute("transform")!);
+  cut.setAttribute("fill", "none");
+  cut.setAttribute("stroke", "#fff");
+  // Wider than the stroke, so the mask never thins it; round caps so a dash at the cut is not clipped square.
+  cut.setAttribute("stroke-width", String(Number(path.getAttribute("stroke-width") ?? 1) * 2 + 2));
+  cut.setAttribute("stroke-linecap", "butt");
+  mask.appendChild(cut);
+  path.parentNode!.insertBefore(mask, path);
+  path.setAttribute("mask", `url(#${id})`);
+  return cut;
+}
+
+/** A rectangle's outline as a path, so a trim can draw part of it: inset by half the stroke, rounded by its corners. */
+function boxOutline(el: HTMLElement, layer: Pick<Layer, "box" | "corners">, stroke: { color: string; width?: unknown; style?: string }): SVGSVGElement {
+  const w = layer.box.width ?? 0, h = layer.box.height ?? 0, half = Number(stroke.width) / 2;
+  // shortcut: four different corners round with the first; add per-corner arcs if a file needs them.
+  const r = Math.max(0, Math.min([layer.corners ?? 0].flat()[0] ?? 0, w / 2, h / 2) - half);
+  const [x0, y0, x1, y1] = [half, half, w - half, h - half];
+  const d = r > 0
+    ? `M${x0 + r} ${y0}H${x1 - r}A${r} ${r} 0 0 1 ${x1} ${y0 + r}V${y1 - r}A${r} ${r} 0 0 1 ${x1 - r} ${y1}H${x0 + r}A${r} ${r} 0 0 1 ${x0} ${y1 - r}V${y0 + r}A${r} ${r} 0 0 1 ${x0 + r} ${y0}Z`
+    : `M${x0} ${y0}H${x1}V${y1}H${x0}Z`;
+  const svg = el.ownerDocument.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  Object.assign(svg.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", display: "block", overflow: "visible" });
+  const path = el.ownerDocument.createElementNS(SVG, "path");
+  path.setAttribute("d", d);
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", stroke.color);
+  path.setAttribute("stroke-width", String(Number(stroke.width)));
+  path.setAttribute("stroke-linejoin", "round");
+  path.setAttribute("stroke-linecap", "round");
+  svg.appendChild(path);
+  return svg;
+}
+
+export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "fills" | "strokes" | "box" | "animations" | "corners">, ctx: { colors: PaintColors }): Outline {
   el.querySelectorAll(":scope > svg[data-oim-figure]").forEach((node) => node.remove());
   // A picture clipped earlier goes back to the layer before the figure is drawn again.
   el.querySelectorAll(":scope > [data-oim-figure-clip]").forEach((box) => box.replaceWith(...box.querySelectorAll(":scope > img")));
@@ -36,6 +102,15 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
   const rich = paintedByFillLayer(layer as Layer) && !(layer as Layer).mask;
   if (outline.round && !outline.silhouette) el.style.borderRadius = "50%";
   const figure = outline.silhouette;
+  const dash = trimOf(layer);
+  // A trimmed rectangle draws its stroke as a path (the CSS border cannot be cut); the box keeps its fill.
+  if (!figure && dash && stroke && (!layer.geometry || layer.geometry.kind === "rect")) {
+    const svg = boxOutline(el, layer, stroke);
+    setTrim(svg.firstElementChild!, dash);
+    svg.dataset.oimFigure = "";
+    el.appendChild(svg);
+    return outline;
+  }
   if (!figure) {
     // Paths that paint themselves (an icon, an SVG) are no silhouette: each path brings its own colours.
     if (layer.geometry?.kind === "paths" && !outline.path) {
@@ -46,6 +121,8 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
         el.style.backgroundImage = "";
       }
       const svg = drawingElement(el.ownerDocument, layer.geometry, rich ? { ...link, fill: "none" } : link);
+      // Each path of a drawing is trimmed by the same share of its own length.
+      if (dash) svg.querySelectorAll("path").forEach((path) => setTrim(path, dash));
       svg.dataset.oimFigure = "";
       el.appendChild(svg);
     }
@@ -66,6 +143,7 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
   svg.setAttribute("preserveAspectRatio", "none");
   Object.assign(svg.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", display: "block", overflow: "visible" });
   const shape = el.ownerDocument.createElementNS(SVG, "path");
+  svg.appendChild(shape);
   shape.setAttribute("d", figure.d!);
   shape.setAttribute("fill", fill ?? "none");
   if (stroke) {
@@ -80,17 +158,8 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
     shape.setAttribute("stroke-linecap", "round");
     if (stroke.style === "dashed") shape.setAttribute("stroke-dasharray", "6,4");
     else if (stroke.style === "dotted") shape.setAttribute("stroke-dasharray", "2,3");
-    // A trim is a dash over an outline of length 1; it replaces a dashed or dotted style.
-    // A trim track animates the dash too, so the outline is prepared even when nothing is trimmed at rest.
-    const tracksTrim = layer.animations?.some((a) => a.tracks?.some((t) => t.property === "trimStart" || t.property === "trimEnd"));
-    const dash = trimDash(layer.geometry?.trim) ?? (tracksTrim ? { dasharray: "1 2", dashoffset: 0 } : undefined);
-    if (dash) {
-      shape.setAttribute("pathLength", "1");
-      shape.setAttribute("stroke-dasharray", dash.dasharray);
-      shape.setAttribute("stroke-dashoffset", String(dash.dashoffset));
-    }
+    if (dash) setTrim(shape, dash);
   }
-  svg.appendChild(shape);
   el.appendChild(svg);
   clipPictures(el, figure);
   return outline;

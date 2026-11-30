@@ -12,7 +12,10 @@ class KeyframeState {
 
   /// Unclamped (the format allows up to 2); the painter clamps to 1.
   final double o;
-  const KeyframeState({this.x = 0, this.y = 0, this.r = 0, this.s = 1, this.o = 1, this.b = 0});
+
+  /// The trim a `trimStart` / `trimEnd` track sets, or null when no frame declares it.
+  final double? ts, te;
+  const KeyframeState({this.x = 0, this.y = 0, this.r = 0, this.s = 1, this.o = 1, this.b = 0, this.ts, this.te});
 
   Map<String, double> toMap() => {'x': x, 'y': y, 'r': r, 's': s, 'o': o, 'b': b};
 }
@@ -86,6 +89,11 @@ KeyframeState sampleKeyframes(List<Map<String, dynamic>> keyframes, double durat
   final opacity = [for (final kf in keyframes) if (_num(kf['o']) != null) _Frame(offset(kf), [_num(kf['o'])!], kf['e'])];
   final blur = [for (final kf in keyframes) if (_num(kf['b']) != null) _Frame(offset(kf), [_num(kf['b'])!], kf['e'])];
   final t = _sample(transform, const [0, 0, 0, 1], p);
+  // shortcut: a trim track without a 0 or 1 frame fills from 0 / 1, not from the static trim; pass it in if a file needs it.
+  double? track(String key, double base) {
+    final frames = [for (final kf in keyframes) if (_num(kf[key]) != null) _Frame(offset(kf), [_num(kf[key])!], kf['e'])];
+    return frames.isEmpty ? null : _sample(frames, [base], p)[0];
+  }
   return KeyframeState(
     x: t[0],
     y: t[1],
@@ -93,5 +101,7 @@ KeyframeState sampleKeyframes(List<Map<String, dynamic>> keyframes, double durat
     s: t[3],
     o: _sample(opacity, const [1], p)[0],
     b: math.max(0, _sample(blur, const [0], p)[0]),
+    ts: track('ts', 0),
+    te: track('te', 1),
   );
 }

@@ -72,7 +72,7 @@ void main() {
 
   testWidgets('the vector paints its text in the embedded font', (t) async {
     await t.runAsync(() async {
-      await t.pumpWidget(MaterialApp(home: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _vector, showBaseImage: false))));
+      await t.pumpWidget(MaterialApp(home: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _vector, showBaseImage: false))));
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await t.pump();

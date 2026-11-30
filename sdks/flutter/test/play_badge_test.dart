@@ -60,7 +60,7 @@ Future<ByteData> _pixels(WidgetTester t, Map<String, dynamic> meta) async {
     home: Center(
       child: RepaintBoundary(
         key: key,
-        child: SizedBox(width: 200, height: 200, child: OimPlayer(bytes: _oim(meta), showBaseImage: false)),
+        child: SizedBox(width: 200, height: 200, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false)),
       ),
     ),
   ));

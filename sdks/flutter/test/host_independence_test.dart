@@ -17,7 +17,7 @@ void main() {
     final name = p.basename(f.path);
     testWidgets('$name: no text inherits the host fallback style', (t) async {
       await t.pumpWidget(MaterialApp(
-        home: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: f.readAsBytesSync(), showBaseImage: false, disableAnimations: true)),
+        home: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: f.readAsBytesSync(), showBaseImage: false, disableAnimations: true)),
       ));
       await t.pump(const Duration(milliseconds: 100));
       for (final rt in t.widgetList<RichText>(find.byType(RichText))) {
@@ -35,7 +35,7 @@ void main() {
     // Like CSS font-family set on the web element: the work's own families still win.
     final bytes = File(p.join(_vectors.path, 'extreme-aspect-ratios.oim.png')).readAsBytesSync();
     await t.pumpWidget(MaterialApp(
-      home: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: bytes, showBaseImage: false, fontFamily: 'HostSans')),
+      home: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: bytes, showBaseImage: false, fontFamily: 'HostSans')),
     ));
     await t.pump(const Duration(milliseconds: 100));
     final rt = t.widget<RichText>(find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('Panor')));

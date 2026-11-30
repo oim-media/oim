@@ -119,7 +119,7 @@ void main() {
 
   testWidgets('shapes filled with a picture paint it, not the fallback colour (image-fill vector)', (t) async {
     final bytes = File(p.join(_spec, 'vectors', 'image-fill.oim.png')).readAsBytesSync();
-    await t.pumpWidget(MaterialApp(home: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: bytes, showBaseImage: false))));
+    await t.pumpWidget(MaterialApp(home: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: bytes, showBaseImage: false))));
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await t.pump();
     // The circle and the star.
@@ -128,7 +128,7 @@ void main() {
 
   testWidgets('an image layer whose content is a language map shows its picture (crop vector)', (t) async {
     final bytes = File(p.join(_spec, 'vectors', 'crop.oim.png')).readAsBytesSync();
-    await t.pumpWidget(MaterialApp(home: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: bytes, showBaseImage: false))));
+    await t.pumpWidget(MaterialApp(home: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: bytes, showBaseImage: false))));
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await t.pump();
     final fills = t.widgetList<OimImageFillWidget>(find.byType(OimImageFillWidget));
@@ -139,7 +139,7 @@ void main() {
   testWidgets('vectors paint their grain and patterns', (t) async {
     for (final name in ['layer-grain', 'pattern-color-roles']) {
       final bytes = File(p.join(_spec, 'vectors', '$name.oim.png')).readAsBytesSync();
-      await t.pumpWidget(MaterialApp(home: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: bytes, showBaseImage: false))));
+      await t.pumpWidget(MaterialApp(home: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: bytes, showBaseImage: false))));
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await t.pump();
       // layer-grain: the title and the circle, each with its noise cut to its own alpha.

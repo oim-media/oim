@@ -12,7 +12,7 @@ final _bytes = File(p.join(Directory.current.path, '..', '..', 'packages', 'spec
 Widget _app(String lang, {bool reduceMotion = false}) => MaterialApp(
       home: MediaQuery(
         data: MediaQueryData(disableAnimations: reduceMotion),
-        child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _bytes, language: lang, showBaseImage: false)),
+        child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _bytes, language: lang, showBaseImage: false)),
       ),
     );
 

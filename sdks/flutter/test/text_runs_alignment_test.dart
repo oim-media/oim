@@ -39,7 +39,7 @@ void main() {
       ],
     };
     await t.pumpWidget(MaterialApp(
-      home: Align(alignment: Alignment.topLeft, child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false))),
+      home: Align(alignment: Alignment.topLeft, child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false))),
     ));
     await t.pump();
     expect(find.text('EST. 94'), findsOneWidget);
@@ -63,7 +63,7 @@ void main() {
       ],
     };
     await t.pumpWidget(MaterialApp(
-      home: Align(alignment: Alignment.topLeft, child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false))),
+      home: Align(alignment: Alignment.topLeft, child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false))),
     ));
     await t.pump();
     // Box 400 x 160 at the origin. The paragraph is centred, and only as tall as its line.
@@ -94,7 +94,7 @@ void main() {
         ],
       };
       await t.pumpWidget(MaterialApp(
-        home: Align(alignment: Alignment.topLeft, child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false))),
+        home: Align(alignment: Alignment.topLeft, child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false))),
       ));
       await t.pump();
       final para = t.renderObject<RenderBox>(find.descendant(of: find.text('Hola'), matching: find.byType(RichText)));
@@ -123,7 +123,7 @@ void main() {
       ],
     };
     await t.pumpWidget(MaterialApp(
-      home: Align(alignment: Alignment.topLeft, child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false))),
+      home: Align(alignment: Alignment.topLeft, child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false))),
     ));
     await t.pump();
     final rich = t.widget<RichText>(find.descendant(of: find.text('Hola'), matching: find.byType(RichText)));

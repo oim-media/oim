@@ -29,7 +29,7 @@ void main() {
       textDirection: TextDirection.ltr,
       child: DefaultTextStyle(
         style: const TextStyle(color: host),
-        child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false)),
+        child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false)),
       ),
     ));
     await t.pump();
@@ -49,7 +49,7 @@ void main() {
       data: const MediaQueryData(textScaler: TextScaler.linear(2)),
       child: Directionality(
         textDirection: TextDirection.ltr,
-        child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false)),
+        child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false)),
       ),
     ));
     await t.pump();
@@ -68,7 +68,7 @@ void main() {
     };
     await t.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
-      child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false)),
+      child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false)),
     ));
     await t.pump();
     final rich = t.widget<RichText>(find.descendant(of: find.text('NOTES \u2197'), matching: find.byType(RichText)));

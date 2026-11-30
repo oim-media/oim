@@ -28,7 +28,7 @@ void main() {
     };
     final key = GlobalKey();
     await t.binding.setSurfaceSize(const Size(800, 600));
-    await t.pumpWidget(Directionality(textDirection: TextDirection.ltr, child: RepaintBoundary(key: key, child: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false)))));
+    await t.pumpWidget(Directionality(textDirection: TextDirection.ltr, child: RepaintBoundary(key: key, child: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false)))));
     await t.pump();
     await t.runAsync(() async {
       final img = await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage();

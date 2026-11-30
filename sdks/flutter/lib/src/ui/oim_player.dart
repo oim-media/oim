@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../binary/oim_extractor.dart';
+import '../security/keys.dart';
+import '../security/verify.dart';
 import 'embedded_fonts.dart';
 import 'color_util.dart';
 import 'generative_fill.dart';
@@ -54,6 +56,13 @@ class OimPlayer extends StatefulWidget {
   final String? fontFamily;
   final Widget Function(BuildContext, Object)? errorBuilder;
 
+  /// Checks the signature before painting, like the web player: an unsigned file, or one signed
+  /// with an unknown or expired key, shows only its PNG; an altered one is refused through
+  /// [errorBuilder] with an [OimRefusedException]. Turn off only for bytes verified elsewhere.
+  final bool verifySignature;
+  final List<OimPublicKey> keys;
+  final void Function(OimSecurityStatus)? onSecurityStatus;
+
   const OimPlayer({
     super.key,
     required this.bytes,
@@ -67,6 +76,9 @@ class OimPlayer extends StatefulWidget {
     this.disableAnimations = false,
     this.fontFamily,
     this.errorBuilder,
+    this.verifySignature = true,
+    this.keys = oimEmbeddedKeys,
+    this.onSecurityStatus,
   });
 
   @override
@@ -77,6 +89,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
   OimExtractionResult? _extractionResult;
   Map<String, dynamic>? _renderMetadata;
   Object? _error;
+  bool _posterOnly = false;
 
   // What the file's actions changed, keyed by slot id (web: the slot elements' inline state).
   final _visible = <String, bool>{};
@@ -97,6 +110,9 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    // Created now, not on first use: dispose() must not create them once the tree is unmounting.
+    _blur;
+    _fade;
     _parseOim();
   }
 
@@ -157,12 +173,20 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
   void _parseOim() {
     try {
       final res = extractOIM(widget.bytes);
+      var posterOnly = false;
+      if (widget.verifySignature) {
+        final status = verifyOim(res, keys: widget.keys);
+        widget.onSecurityStatus?.call(status);
+        if (isRefused(status)) throw OimRefusedException(status);
+        posterOnly = !_paintsLayers.contains(status);
+      }
       final renderMeta = normalizeV2Metadata(res.metadata);
       setState(() {
         _resetInteraction(renderMeta);
         _extractionResult = res;
         _renderMetadata = renderMeta;
         _error = null;
+        _posterOnly = posterOnly;
       });
       // Text repaints in the embedded fonts once FontLoader has them.
       loadEmbeddedFonts(renderMeta['fonts'] as List<dynamic>?).then((_) {
@@ -248,6 +272,9 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final naturalWidth = (canvas?['natural_width'] as num?)?.toDouble() ?? 800.0;
     final naturalHeight = (canvas?['natural_height'] as num?)?.toDouble() ?? 600.0;
     final aspectRatio = naturalWidth / naturalHeight;
+    if (_posterOnly) {
+      return AspectRatio(aspectRatio: aspectRatio, child: Image.memory(widget.bytes, fit: BoxFit.contain, gaplessPlayback: true));
+    }
 
     final currentLang = _lang;
 
@@ -1392,4 +1419,18 @@ class _DashedBorderPainter extends BoxPainter {
       }
     }
   }
+}
+
+const _paintsLayers = {
+  OimSecurityStatus.verified,
+  OimSecurityStatus.verifiedAuthorless,
+  OimSecurityStatus.imageUnsealed,
+};
+
+/// Thrown into [OimPlayer.errorBuilder] when a file fails its signature or seal.
+class OimRefusedException implements Exception {
+  final OimSecurityStatus status;
+  const OimRefusedException(this.status);
+  @override
+  String toString() => 'OIM file refused: ${status.name}';
 }

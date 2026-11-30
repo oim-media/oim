@@ -24,7 +24,7 @@ void main() {
          'geometry': {'kind': 'ellipse'}, 'effects': [{'kind': 'backdrop', 'preset': 'vintage'}]},
       ],
     };
-    await t.pumpWidget(MaterialApp(home: SizedBox(width: 800, height: 600, child: OimPlayer(bytes: _oim(meta), showBaseImage: false))));
+    await t.pumpWidget(MaterialApp(home: SizedBox(width: 800, height: 600, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false))));
     await t.pump();
     final backdrop = find.byType(BackdropFilter);
     expect(backdrop, findsOneWidget);

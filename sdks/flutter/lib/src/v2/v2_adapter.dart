@@ -600,8 +600,29 @@ void _applyFills(
       if (pat['scale'] != null) style['fillPatternScale'] = pat['scale'];
       if (pat['count'] != null) style['fillPatternCount'] = pat['count'];
       if (pat['dispersion'] != null) style['fillPatternDispersion'] = pat['dispersion'];
+      // The tile the file carries is what the web paints; without it the preset is regenerated with another layout.
+      final tileSvg = _tileToSvg(pat['tile']);
+      if (tileSvg != null) style['svgRawXml'] = tileSvg;
     }
   }
+}
+
+/// A 2.0 pattern `tile` ({viewBox, paths}) as the SVG markup `storedPatternTile` paints.
+String? _tileToSvg(dynamic tile) {
+  if (tile is! Map || tile['paths'] is! List || tile['viewBox'] is! List) return null;
+  final vb = (tile['viewBox'] as List).join(' ');
+  final paths = StringBuffer();
+  for (final p in tile['paths'] as List) {
+    if (p is! Map || p['d'] is! String) continue;
+    paths.write('<path d="${p['d']}"');
+    const attrs = {'fill': 'fill', 'fillRule': 'fill-rule', 'stroke': 'stroke', 'strokeWidth': 'stroke-width', 'cap': 'stroke-linecap', 'join': 'stroke-linejoin', 'opacity': 'opacity'};
+    attrs.forEach((key, attr) {
+      if (p[key] != null) paths.write(' $attr="${p[key]}"');
+    });
+    if (p['transform'] is List) paths.write(' transform="matrix(${(p['transform'] as List).join(' ')})"');
+    paths.write('/>');
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="$vb">$paths</svg>';
 }
 
 String? _gradientToCss(Map grad, Map<String, dynamic> varDefaults) {

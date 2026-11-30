@@ -1,5 +1,6 @@
-# Publishes the packages to npm (@oim-media/*) and crates.io
-# (oim-media) with trusted publishing (OIDC, no stored token), and builds + attaches
+# Publishes the packages to npm (@oim-media/*), crates.io
+# (oim-media) with trusted publishing (OIDC, no stored token), Maven Central (media.oim:oim-sdk) with a
+# Central Portal token, and builds + attaches
 # the Windows desktop viewer installers (.exe / .msi) and the Android Flutter APK to the GitHub Release when
 # a tag vX.Y.Z is pushed (or when triggered via workflow_dispatch).
 # The tag must name CONTRACT_VERSION. A package version that already exists
@@ -21,6 +22,10 @@ on:
         default: false
       crates:
         description: 'Publish oim-media to crates.io'
+        type: boolean
+        default: false
+      maven:
+        description: 'Publish media.oim:oim-sdk (Android) to Maven Central'
         type: boolean
         default: false
       apps:
@@ -101,6 +106,34 @@ jobs:
           cargo publish
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  # Maven Central has no OIDC publishing: a Central Portal user token and an in-memory GPG key, as secrets.
+  publish-maven:
+    if: inputs.maven
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: node tools/versions.mjs "$RELEASE_TAG"
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+      - run: |
+          cd sdks/android
+          ./gradlew --no-daemon :oim-sdk:testDebugUnitTest
+          ./gradlew --no-daemon :oim-sdk:publishAndReleaseToMavenCentral
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.MAVEN_SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.MAVEN_SIGNING_KEY_PASSWORD }}
 
   # The binary jobs upload to the release; it exists before any of them ends
   # (v1.27.0: Android, iOS and Windows-Flutter finished before Tauri created it).

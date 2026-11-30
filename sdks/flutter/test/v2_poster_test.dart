@@ -16,7 +16,7 @@ Uint8List _oim(Map<String, dynamic> meta) {
 
 Future<int> _pngs(WidgetTester t, List<Map<String, dynamic>> layers) async {
   final meta = {'oim': '2.0', 'canvas': {'width': 200, 'height': 200}, 'layers': layers};
-  await t.pumpWidget(Directionality(textDirection: TextDirection.ltr, child: SizedBox(width: 200, height: 200, child: OimPlayer(bytes: _oim(meta)))));
+  await t.pumpWidget(Directionality(textDirection: TextDirection.ltr, child: SizedBox(width: 200, height: 200, child: OimPlayer(verifySignature: false, bytes: _oim(meta)))));
   await t.pump();
   final n = find.byType(Image).evaluate().length;
   t.takeException(); // the stub PNG has no pixels to decode

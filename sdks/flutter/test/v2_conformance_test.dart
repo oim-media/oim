@@ -243,7 +243,7 @@ void main() {
          'box': {'x': 0, 'y': 0, 'width': 110, 'height': 110}, 'effects': [{'kind': 'blur', 'radius': 12}]},
       ],
     });
-    await tester.pumpWidget(MaterialApp(home: SizedBox(width: 1200, height: 900, child: OimPlayer(bytes: _oim(n), showBaseImage: false))));
+    await tester.pumpWidget(MaterialApp(home: SizedBox(width: 1200, height: 900, child: OimPlayer(verifySignature: false, bytes: _oim(n), showBaseImage: false))));
     await tester.pump();
     final geo = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is GeoShapePainter);
     expect((tester.widget<CustomPaint>(geo).painter as GeoShapePainter).blurSigma, greaterThan(0));

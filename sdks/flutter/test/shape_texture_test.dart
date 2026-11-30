@@ -30,7 +30,7 @@ void main() {
       ],
     };
     final key = GlobalKey();
-    await t.pumpWidget(MaterialApp(home: Center(child: RepaintBoundary(key: key, child: SizedBox(width: 200, height: 200, child: OimPlayer(bytes: _oim(meta), showBaseImage: false))))));
+    await t.pumpWidget(MaterialApp(home: Center(child: RepaintBoundary(key: key, child: SizedBox(width: 200, height: 200, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false))))));
     await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
     await t.pumpAndSettle();
     final image = await t.runAsync(() => (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage());

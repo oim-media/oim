@@ -26,7 +26,7 @@ Future<int Function(int, int)> _render(WidgetTester t, Map<String, dynamic> text
     'layers': [if (!onCanvas) {'id': 's', 'type': 'shape', 'box': {'x': 0, 'y': 0, 'width': 200, 'height': 200}, 'geometry': {'kind': 'rect'}, 'fills': fills}],
   };
   final key = GlobalKey();
-  await t.runAsync(() => t.pumpWidget(MaterialApp(home: Center(child: RepaintBoundary(key: key, child: SizedBox(width: 200, height: 200, child: OimPlayer(bytes: _oim(meta), showBaseImage: false)))))));
+  await t.runAsync(() => t.pumpWidget(MaterialApp(home: Center(child: RepaintBoundary(key: key, child: SizedBox(width: 200, height: 200, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false)))))));
   await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
   await t.pumpAndSettle();
   await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));

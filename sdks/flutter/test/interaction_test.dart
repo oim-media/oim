@@ -19,7 +19,7 @@ Future<void> _pump(WidgetTester t, String name, {bool interactive = true}) async
     home: SizedBox(
       width: 800,
       height: 600,
-      child: OimPlayer(bytes: _vector(name), isInteractive: interactive, showBaseImage: false),
+      child: OimPlayer(verifySignature: false, bytes: _vector(name), isInteractive: interactive, showBaseImage: false),
     ),
   ));
   await t.pump();

@@ -5,6 +5,9 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- flutter: `OimPlayer` checks the signature by default (`verifySignature`), like the web player: an unsigned file shows its PNG alone and an altered one is refused through `errorBuilder`.
+- spec: the retired `OIM_Seal` chunk is gone from the `filter-shape` and `mask-frame-fill` vectors.
+
 ## 1.36.10
 
 - viewers: the Flutter and Android viewers tell you when GitHub has a newer release, with its notes.

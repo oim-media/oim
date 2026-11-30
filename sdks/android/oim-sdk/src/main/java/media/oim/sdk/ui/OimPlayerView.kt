@@ -3163,6 +3163,8 @@ private fun OimWindowMask(
 
 /** Shows outside the mask's box and inside its figure, the player's evenodd clip path. */
 private fun cutoutShape(mask: OimLayer, naturalWidth: Int, naturalHeight: Int) = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    // addPath keeps the segments, not the fill rule: set evenodd on the shape's own path too.
+    fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
     addPath(cutoutPath(mask, size, naturalWidth, naturalHeight))
 }
 

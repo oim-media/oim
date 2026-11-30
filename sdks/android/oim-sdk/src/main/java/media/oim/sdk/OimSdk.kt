@@ -14,8 +14,7 @@ import media.oim.sdk.cache.OimCacheStats
 import media.oim.sdk.cache.OimSdkConfig
 import media.oim.sdk.model.OimError
 import media.oim.sdk.model.OimLoadedAsset
-import media.oim.sdk.network.OimLibraryClient
-import media.oim.sdk.network.OimLibraryLoadState
+import media.oim.sdk.network.OimKeysClient
 import media.oim.sdk.network.OimLoadError
 import media.oim.sdk.network.OimLoadStage
 import media.oim.sdk.network.OimLoadState
@@ -36,17 +35,17 @@ import kotlinx.coroutines.withContext
  * Primary public entry point for `:oim-sdk` (Native Android OIM Framework).
  *
  * Orchestrates:
- * 1. Official showcase library (`https://library.oim.media/v1/showcase`) & public JWKs (`https://api.oim.media/v1/media/keys`)
+ * 1. Public JWKs (`https://api.oim.media/v1/media/keys`)
  * 2. Two-tier L1 RAM + L2 Disk priority-weighted LRU cache (`OimCacheManager`)
  * 3. Resilient OkHttp fetching with exponential backoff + HTTP 304 ETag revalidation (`OimServiceClient`)
  * 4. Zero-copy NDK/DirectBuffer PNG chunk parsing, `sha256-idat` verification & ECDSA P-256 verification (`OimBinaryCodec`)
- * 5. Convenience helpers: `loadFromUrl`, `loadFromBytes`, `loadFromUri`, `fetchPublicLibrary`, `syncPublicKeys`
+ * 5. Convenience helpers: `loadFromUrl`, `loadFromBytes`, `loadFromUri`, `syncPublicKeys`
  */
 class OimSdk(
     val config: OimSdkConfig,
     val cacheManager: OimCacheManager,
     val serviceClient: OimServiceClient,
-    val libraryClient: OimLibraryClient = OimLibraryClient()
+    val keysClient: OimKeysClient = OimKeysClient()
 ) {
     companion object {
         @Volatile
@@ -70,32 +69,14 @@ class OimSdk(
                         context = appCtx,
                         maxPayloadBytes = config.maxRemotePayloadBytes
                     ),
-                    libraryClient = OimLibraryClient(context = appCtx)
+                    keysClient = OimKeysClient(context = appCtx)
                 ).also { sharedInstance = it }
             }
         }
     }
 
-    suspend fun syncPublicKeys(apiBaseUrl: String = OimLibraryClient.DEFAULT_API_BASE_URL): Int {
-        return libraryClient.syncPublicKeys(apiBaseUrl)
-    }
-
-    suspend fun fetchPublicLibrary(
-        apiBaseUrl: String = OimLibraryClient.DEFAULT_API_BASE_URL,
-        customCatalogUrl: String? = null,
-        limit: Int = OimLibraryClient.DEFAULT_LIMIT,
-        category: String? = null,
-        query: String? = null,
-        cursor: String? = null
-    ): OimLibraryLoadState {
-        return libraryClient.fetchPublicLibrary(
-            apiBaseUrl = apiBaseUrl,
-            customCatalogUrl = customCatalogUrl,
-            limit = limit,
-            category = category,
-            query = query,
-            cursor = cursor
-        )
+    suspend fun syncPublicKeys(apiBaseUrl: String = OimKeysClient.DEFAULT_API_BASE_URL): Int {
+        return keysClient.syncPublicKeys(apiBaseUrl)
     }
 
     fun loadFromUrl(

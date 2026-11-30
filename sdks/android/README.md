@@ -93,7 +93,7 @@ Other sources: `loadFromUri(context, uri)` for a file picked by the user, `loadF
 
 Signatures: call `sdk.syncPublicKeys()` once (it fetches `https://api.oim.media/v1/media/keys`) so files are verified against the current keys. A file that fails verification loads with `asset.verification.isRefused = true`; `OimPlayerView` then shows a refusal notice instead of the work.
 
-The public catalog: `sdk.fetchPublicLibrary(limit, category, query, cursor)` reads `https://library.oim.media/v1/showcase`.
+The SDK only shows `.oim` files: it has no gallery or catalog. The viewer app's `library.oim.media` browser lives in the app (`apps/viewer-android`).
 
 ---
 
@@ -102,11 +102,10 @@ The public catalog: `sdk.fetchPublicLibrary(limit, category, query, cursor)` rea
 1. **Entry point ([`OimSdk.kt`](oim-sdk/src/main/java/media/oim/sdk/OimSdk.kt))**
    - Singleton entry point (`OimSdk.init(context, config)` / `OimSdk.getInstance(context, config)`).
    - Reactive `Flow<OimLoadState>` streams: `load(request)`, `loadFromUrl(...)`, `loadFromUri(...)`, `loadFromBytes(...)`.
-   - Lifecycle and prefetching: `prefetch(...)`, `syncPublicKeys(...)`, `fetchPublicLibrary(...)`, `pinAsCritical(...)`, `setPriority(...)`, `invalidate(...)`, `purgeExpired()`, `trimMemory(...)`, `clearAllCaches()` and `getCacheStats()`.
+   - Lifecycle and prefetching: `prefetch(...)`, `syncPublicKeys(...)`, `pinAsCritical(...)`, `setPriority(...)`, `invalidate(...)`, `purgeExpired()`, `trimMemory(...)`, `clearAllCaches()` and `getCacheStats()`.
 
-2. **Library and public keys ([`OimLibraryClient.kt`](oim-sdk/src/main/java/media/oim/sdk/network/OimLibraryClient.kt))**
+2. **Public keys ([`OimKeysClient.kt`](oim-sdk/src/main/java/media/oim/sdk/network/OimKeysClient.kt))**
    - `syncPublicKeys(apiBaseUrl)`: calls `GET https://api.oim.media/v1/media/keys` (falling back to `/keys`) and registers the ECDSA P-256 public keys (JWK) in `OimCanonicalizerAndVerifier`.
-   - `fetchPublicLibrary(...)`: calls `GET https://library.oim.media/v1/showcase` (or `customCatalogUrl`) with `limit`, `category`, `query`, `cursor` pagination and conditional revalidation by `ETag` (`If-None-Match` → HTTP `304`).
 
 3. **Binary parser and NDK ([`OimBinaryCodec.kt`](oim-sdk/src/main/java/media/oim/sdk/parser/OimBinaryCodec.kt), [`OimNativeBridge.kt`](oim-sdk/src/main/java/media/oim/sdk/ndk/OimNativeBridge.kt), [`oim-sdk/src/main/cpp/`](oim-sdk/src/main/cpp/))**
    - Zero-copy C++17 PNG scanner (`oim_png_scanner.hpp` + `oim_ndk_engine.cpp`), optionally built as `liboim_native.so` (`-O3`, `-march=armv8-a+crc` on `arm64-v8a`), with a transparent Kotlin fallback.

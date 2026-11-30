@@ -16,9 +16,9 @@ import media.oim.sdk.cache.OimCacheSource
 import media.oim.sdk.cache.OimCacheStats
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
 import media.oim.sdk.model.OimLoadedAsset
-import media.oim.sdk.network.OimLibraryClient
-import media.oim.sdk.network.OimLibraryItem
-import media.oim.sdk.network.OimLibraryLoadState
+import media.oim.viewer.library.OimLibraryClient
+import media.oim.viewer.library.OimLibraryItem
+import media.oim.viewer.library.OimLibraryLoadState
 import media.oim.sdk.network.OimLoadState
 import media.oim.sdk.network.OimRequest
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +66,7 @@ data class OimStudioUiState(
 class OimStudioViewModel(application: Application) : AndroidViewModel(application) {
 
     private val sdk: OimSdk = OimSdk.getInstance(application.applicationContext)
+    private val libraryClient = OimLibraryClient(context = application.applicationContext)
     private var activeLoadJob: Job? = null
     private var lastRequest: OimRequest? = null
 
@@ -114,7 +115,7 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update { it.copy(libraryState = OimLibraryLoadState.Loading) }
             val state = _uiState.value
             sdk.syncPublicKeys(state.apiBaseUrl)
-            val result = sdk.fetchPublicLibrary(
+            val result = libraryClient.fetchPublicLibrary(
                 apiBaseUrl = state.apiBaseUrl,
                 customCatalogUrl = state.customCatalogUrl.ifBlank { null }
             )
@@ -136,7 +137,7 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             _uiState.update { it.copy(libraryState = current.copy(isLoadingMore = true)) }
             val state = _uiState.value
-            val nextPage = sdk.fetchPublicLibrary(
+            val nextPage = libraryClient.fetchPublicLibrary(
                 apiBaseUrl = state.apiBaseUrl,
                 customCatalogUrl = state.customCatalogUrl.ifBlank { null },
                 cursor = cursor

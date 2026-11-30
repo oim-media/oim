@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-package media.oim.viewer
+package media.oim.sdk
 
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
 import media.oim.sdk.model.OimAuthor

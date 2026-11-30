@@ -5,6 +5,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- android: the SDK only shows `.oim` files. `fetchPublicLibrary`, `OimLibraryClient`, `OimLibraryItem` and `OimLibraryLoadState` move to the viewer app; key sync stays as `OimKeysClient`. The test helpers `signCanonicalPayload`, `getLocalAuthorityKeyPair`, `encodeSignedOimPng`, `createTamperedCopy` and `serializeDocumentToJson` are no longer public.
 - android: the SDK is ready for Maven Central as `media.oim:oim-sdk`, with the shared version, sources, javadoc and a signed POM; `release.yml` publishes it on demand (`maven`). CI keeps the AAR under 1 MB.
 - flutter: a drawing of several paths paints every path, each with its own colour, stroke and transform, as the web does (it painted the first path only).
 - flutter: a 2.0 pattern paints the `tile` the file carries, as the web does, instead of regenerating the preset with another layout; the canvas fill stays under the background pattern layer instead of covering it.

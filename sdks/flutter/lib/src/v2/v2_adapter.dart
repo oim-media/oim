@@ -378,6 +378,11 @@ bool _appendLayer(
     _applyFills(layer['fills'], style, resources, varDefaults, isText: false);
     _applyStrokes(layer['strokes'], style, varDefaults);
     _applyPathStroke(layer['geometry'], layer['box'], style);
+    final drawing = _drawingSvg(layer['geometry'], style);
+    if (drawing != null) {
+      slot['type'] = 'svg';
+      style['svgRawXml'] = drawing;
+    }
     if (id == 'background-pattern-slot' && style['fillType'] == 'pattern') {
       slot['is_background_pattern'] = true;
       style['backgroundType'] = 'pattern';
@@ -608,21 +613,37 @@ void _applyFills(
 }
 
 /// A 2.0 pattern `tile` ({viewBox, paths}) as the SVG markup `storedPatternTile` paints.
-String? _tileToSvg(dynamic tile) {
-  if (tile is! Map || tile['paths'] is! List || tile['viewBox'] is! List) return null;
-  final vb = (tile['viewBox'] as List).join(' ');
-  final paths = StringBuffer();
-  for (final p in tile['paths'] as List) {
+String? _tileToSvg(dynamic tile) => tile is Map ? _pathsToSvg(tile) : null;
+
+/// A drawing of several paths (web `drawingSvg`) as SVG markup; null for one path, a trim or a
+/// fill that is not a flat colour, which the shape route paints.
+// shortcut: colours are baked from the default palette, so a palette switch does not recolour it; read roles if a drawing ever needs one.
+String? _drawingSvg(dynamic geo, Map<String, dynamic> style) {
+  if (geo is! Map || geo['kind'] != 'paths' || geo['trim'] != null) return null;
+  if (geo['paths'] is! List || (geo['paths'] as List).length < 2 || style['fillType'] != null) return null;
+  final fill = style['fillColor']?.toString();
+  final stroke = style['strokeColor']?.toString();
+  return _pathsToSvg(geo, fill: fill ?? stroke, stroke: stroke ?? fill);
+}
+
+/// `{viewBox, paths}` as SVG; a path's `currentColor` takes [fill] or [stroke] when given.
+String? _pathsToSvg(Map geo, {String? fill, String? stroke}) {
+  if (geo['paths'] is! List || geo['viewBox'] is! List) return null;
+  String? colour(dynamic v, String? current) => v == 'currentColor' ? (current ?? 'currentColor') : v?.toString();
+  final out = StringBuffer('<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(geo['viewBox'] as List).join(' ')}">');
+  for (final p in geo['paths'] as List) {
     if (p is! Map || p['d'] is! String) continue;
-    paths.write('<path d="${p['d']}"');
-    const attrs = {'fill': 'fill', 'fillRule': 'fill-rule', 'stroke': 'stroke', 'strokeWidth': 'stroke-width', 'cap': 'stroke-linecap', 'join': 'stroke-linejoin', 'opacity': 'opacity'};
+    out.write('<path d="${p['d']}" fill="${colour(p['fill'], fill) ?? 'none'}"');
+    final s = colour(p['stroke'], stroke);
+    if (s != null) out.write(' stroke="$s"');
+    const attrs = {'strokeWidth': 'stroke-width', 'fillRule': 'fill-rule', 'cap': 'stroke-linecap', 'join': 'stroke-linejoin', 'opacity': 'opacity'};
     attrs.forEach((key, attr) {
-      if (p[key] != null) paths.write(' $attr="${p[key]}"');
+      if (p[key] != null) out.write(' $attr="${p[key]}"');
     });
-    if (p['transform'] is List) paths.write(' transform="matrix(${(p['transform'] as List).join(' ')})"');
-    paths.write('/>');
+    if (p['transform'] is List) out.write(' transform="matrix(${(p['transform'] as List).join(' ')})"');
+    out.write('/>');
   }
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="$vb">$paths</svg>';
+  return '$out</svg>';
 }
 
 String? _gradientToCss(Map grad, Map<String, dynamic> varDefaults) {

@@ -53,10 +53,11 @@ Path maskSilhouettes(Map<String, dynamic> style, Rect box, double unit) {
   return out;
 }
 
-/// What a cutout leaves visible: canvas, minus the box, plus the silhouettes (even-odd).
-Path cutoutPath(Map<String, dynamic> style, Rect box, Size canvas, double unit) => Path()
+/// What a cutout leaves visible: canvas, minus the box, plus the silhouettes (even-odd). [pad] grows the
+/// canvas rectangle so a feathered edge keeps the canvas edge opaque (scene featheredMaskSvg).
+Path cutoutPath(Map<String, dynamic> style, Rect box, Size canvas, double unit, {double pad = 0}) => Path()
   ..fillType = PathFillType.evenOdd
-  ..addRect(Offset.zero & canvas)
+  ..addRect((Offset.zero & canvas).inflate(pad))
   ..addRect(box)
   ..addPath(maskSilhouettes(style, box, unit), Offset.zero);
 

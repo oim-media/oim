@@ -69,4 +69,9 @@ void main() {
       expect(find.byType(feather == 0 ? ClipPath : ShaderMask), findsOneWidget);
     }
   });
+
+  test('a padded cutout reaches past the canvas, for a feathered edge', () {
+    final b = cutoutPath({}, const Rect.fromLTWH(10, 10, 20, 20), const Size(100, 80), 1, pad: 18).getBounds();
+    expect(b, const Rect.fromLTRB(-18, -18, 118, 98));
+  });
 }

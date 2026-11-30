@@ -8,6 +8,7 @@
 import type { Geometry, Layer } from '../../../core/src/v2/schema.js';
 import { svgGradientAttrs } from '../../../core/src/v2/svg-gradient.js';
 import type { Gradient } from '../../../core/src/v2/upgrade/gradient.js';
+import { paintGradient } from '../../../core/src/v2/gradient-presets.js';
 
 type Paths = Extract<Geometry, { kind: 'paths' }>;
 
@@ -92,10 +93,11 @@ export type DrawingLink = { fill?: string; stroke?: string; strokeGradient?: Gra
 export function drawingLink(layer: Layer, color: (v: unknown) => string | undefined): DrawingLink {
   const flat = (paint: unknown) => (paint && typeof paint === 'object' && (paint as { kind?: unknown }).kind === 'color' ? color((paint as { value: unknown }).value) : undefined);
   const fill = flat(layer.fills?.[0]);
-  const paint = layer.strokes?.[0]?.paint as { kind?: string; gradient?: Gradient } | undefined;
+  const paint = layer.strokes?.[0]?.paint as { kind?: string; gradient?: Gradient; preset?: string } | undefined;
   const stroke = flat(paint);
   // shortcut: a conic stroke falls back to the flat colour, add it if an editor ever offers one.
-  const g = paint?.kind === 'gradient' && paint.gradient?.type !== 'conic' ? paint.gradient : undefined;
+  const resolved = paint?.kind === 'gradient' ? paintGradient(paint) : undefined;
+  const g = resolved?.type !== 'conic' ? resolved : undefined;
   const strokeGradient = g && { ...g, stops: g.stops.map((s) => ({ ...s, color: color(s.color) ?? s.color })) };
   return { fill: fill ?? stroke, stroke: stroke ?? fill, ...(strokeGradient && { strokeGradient }) };
 }

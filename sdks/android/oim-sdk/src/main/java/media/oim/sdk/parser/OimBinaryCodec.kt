@@ -1749,7 +1749,7 @@ object OimBinaryCodec {
                 obj = resources?.optJSONObject(obj.optString("ref")) ?: continue
             }
             if (obj.optString("kind").equals("gradient", ignoreCase = true)) {
-                val gradObj = obj.optJSONObject("gradient") ?: obj
+                val gradObj = obj.optJSONObject("gradient") ?: OIM_GRADIENT_PRESETS.optJSONObject(obj.optString("preset")) ?: obj
                 val stopsArr = gradObj.optJSONArray("stops") ?: continue
                 val stops = buildList {
                     for (j in 0 until stopsArr.length()) {

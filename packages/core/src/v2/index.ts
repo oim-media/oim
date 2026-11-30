@@ -15,6 +15,7 @@ export * from "./upgrade.js";
 export { canonizeStyle, compileRaw, rawToDocument, type CompileInput, type RawSlot } from "./compile.js";
 export type { UpgradeContext } from "./upgrade/context.js";
 export * from "./paint-css.js";
+export * from "./gradient-presets.js";
 export * from "./texture-css.js";
 export * from "./resources.js";
 // The shared outline of a shape and the test for a document that shows its base picture.

@@ -424,8 +424,9 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final widgets = <Widget>[];
 
     // Web: the canvas background has z-index 0 and every other layer 1, so it is behind them all
-    // even when listed last.
-    bool isBackground(dynamic s) => s is Map && (s['is_background_pattern'] == true || s['id'] == 'background-pattern-slot');
+    // even when listed last. A 2.0 canvas fill (`v2-canvas-bg`, listed first) stays under it.
+    bool isBackground(dynamic s) =>
+        s is Map && (s['is_background_pattern'] == true || s['id'] == 'background-pattern-slot' || s['id'] == 'v2-canvas-bg');
     final ordered = [...rawSlots.where(isBackground), ...rawSlots.where((s) => !isBackground(s))];
 
     // 1.x zones sit under every layer except the canvas background, as on the web (Decision 14 Nov).

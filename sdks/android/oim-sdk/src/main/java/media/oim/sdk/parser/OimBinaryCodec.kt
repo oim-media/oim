@@ -1294,6 +1294,7 @@ object OimBinaryCodec {
                     trimEnd = trimObj?.optDouble("end", 1.0)?.toFloat() ?: 1f,
                     strokeStyle = firstStroke?.optString("style", "")?.ifBlank { null },
                     maskMode = lObj.optJSONObject("mask")?.optString("mode", "window")?.ifBlank { "window" },
+                    maskFeather = lObj.optJSONObject("mask")?.optDouble("feather", 0.0)?.toFloat()?.takeIf { it.isFinite() && it > 0f } ?: 0f,
                     blendMode = lObj.optString("blend", "").ifBlank { null },
                     backdropPreset = lObj.optJSONArray("effects")?.let { fx ->
                         (0 until fx.length()).mapNotNull { fx.optJSONObject(it) }

@@ -350,6 +350,8 @@ data class OimLayerStyle(
     val strokeStyle: String? = null,
     /** `mask.mode` of a v2 layer (`window` or `cutout`); null when the layer is not a mask. */
     val maskMode: String? = null,
+    /** `mask.feather` of a cutout: the edge's blur, a standard deviation in design px. */
+    val maskFeather: Float = 0f,
     /** `preset` of the layer's first `backdrop` effect: duotone or a FILTER_PRESET_CSS name. */
     val backdropPreset: String? = null,
     /** `blur` of that backdrop effect, in design px. */

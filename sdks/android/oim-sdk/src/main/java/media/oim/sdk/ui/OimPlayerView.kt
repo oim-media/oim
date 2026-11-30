@@ -663,7 +663,11 @@ fun OimPlayerView(
                 val cut = visibleLayers.indexOfLast { it.style.maskMode == "cutout" }
                 if (cut >= 0) {
                     val cutShape = remember(visibleLayers[cut], doc.canvas.width, doc.canvas.height) { cutoutShape(visibleLayers[cut], doc.canvas.width, doc.canvas.height) }
-                    Box(Modifier.fillMaxSize().clip(cutShape)) {
+                    val featherPx = visibleLayers[cut].style.maskFeather * canvasWidthPx / doc.canvas.width.coerceAtLeast(1)
+                    val cutModifier = if (featherPx > 0f) {
+                        Modifier.featheredCutout(visibleLayers[cut], doc.canvas.width, doc.canvas.height, featherPx)
+                    } else Modifier.clip(cutShape)
+                    Box(Modifier.fillMaxSize().then(cutModifier)) {
                         visibleLayers.take(cut).forEach { paintLayer(it) }
                     }
                 }
@@ -3159,16 +3163,39 @@ private fun OimWindowMask(
 
 /** Shows outside the mask's box and inside its figure, the player's evenodd clip path. */
 private fun cutoutShape(mask: OimLayer, naturalWidth: Int, naturalHeight: Int) = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    // addPath keeps the segments, not the fill rule: set evenodd on the shape's own path too.
+    fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+    addPath(cutoutPath(mask, size, naturalWidth, naturalHeight))
+}
+
+/** The cutout's evenodd outline; [pad] grows the canvas rectangle so a blur of it keeps the canvas edge opaque. */
+internal fun cutoutPath(mask: OimLayer, size: Size, naturalWidth: Int, naturalHeight: Int, pad: Float = 0f) = Path().apply {
     val left = (mask.x / 100.0 * size.width).toFloat()
     val top = (mask.y / 100.0 * size.height).toFloat()
     val w = mask.widthDim?.resolvePx(size.width, size.height, naturalWidth, isHorizontal = true) ?: 0f
     val h = mask.heightDim?.resolvePx(size.width, size.height, naturalHeight, isHorizontal = false) ?: 0f
     val box = androidx.compose.ui.geometry.Rect(left, top, left + w, top + h)
     fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-    addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+    addRect(androidx.compose.ui.geometry.Rect(-pad, -pad, size.width + pad, size.height + pad))
     addRect(box)
     addPath(maskSilhouette(mask.style.geoShape, box))
 }
+
+/**
+ * A feathered cutout: the layers before it keep only where its outline, blurred by [featherPx] (a CSS standard
+ * deviation), covers them, as the web's blurred mask image (scene applyCutoutMask).
+ */
+private fun Modifier.featheredCutout(mask: OimLayer, naturalWidth: Int, naturalHeight: Int, featherPx: Float) =
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+                maskFilter = android.graphics.BlurMaskFilter(cssSigmaToBlurRadius(featherPx), android.graphics.BlurMaskFilter.Blur.NORMAL)
+            }
+            val outline = cutoutPath(mask, size, naturalWidth, naturalHeight, pad = featherPx * 3)
+            drawIntoCanvas { it.nativeCanvas.drawPath(outline.asAndroidPath(), paint) }
+        }
 
 /**
  * A single unpainted path is a custom frame (geometryOutline in @oim-media/core): its

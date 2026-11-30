@@ -452,7 +452,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
             ..replaceRange(0, widgets.length, [
               Positioned.fill(
                 child: cutoutMask(
-                  path: cutoutPath(style, box, canvas, _unit),
+                  path: cutoutPath(style, box, canvas, _unit, pad: feather * _unit * 3),
                   canvas: canvas,
                   feather: feather * _unit,
                   child: Stack(fit: StackFit.expand, children: List.of(widgets)),

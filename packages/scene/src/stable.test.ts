@@ -8,6 +8,7 @@
 // a layer's own languages, a press animation, a text stagger, a trim, a cutout inside a group.
 import type { Layer, OimDocument } from "@oim-media/core/v2";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { featheredMaskSvg } from "./blocks/mask.js";
 import { mount } from "./index.js";
 
 const shape = (o: Partial<Layer> = {}): Layer =>
@@ -286,6 +287,19 @@ describe("a cutout mask inside a group", () => {
     const d = host.querySelector(`${wrapper.style.clipPath.slice(4, -1).replace(/"/g, "")} path`)!.getAttribute("d")!;
     // Boxes are canvas units: the cutout at (150, 90) lies at (50, 40) inside the group at (100, 50).
     expect(d.startsWith("M0 0H400V300H0Z M50 40H250V240H50Z")).toBe(true); // the group, the box, then the figure
+  });
+
+  it("a feathered cutout masks with its outline blurred, past a padded canvas edge", () => {
+    const g = group();
+    (g.children![1] as Layer).mask = { mode: "cutout", feather: 6 };
+    const host = document.createElement("div");
+    mount(host, doc([g]));
+    const wrapper = host.querySelector<HTMLElement>('[data-oim-cutout="cut"]')!;
+    expect(wrapper.style.clipPath).toBe("");
+    const svg = featheredMaskSvg("M0 0H400V300H0Z M50 40H250V240H50Z", { width: 400, height: 300 }, 6);
+    expect(svg).toContain('stdDeviation="6"');
+    expect(svg).toContain('d="M-18 -18H418V318H-18Z M50 40H250V240H50Z"');
+    expect(svg).toContain('fill-rule="evenodd"');
   });
 
   it("a cutout with nothing before it in the group paints nothing and does not throw", () => {

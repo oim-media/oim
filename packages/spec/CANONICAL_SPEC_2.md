@@ -791,9 +791,8 @@ conforming to the schema; a writer SHOULD NOT rely on them being painted.
   layer; writers SHOULD respect them because the shared parser of `{name}…{/name}` does.
 - A figure's stroke width is in layer pixels and scales with the figure, like the rest of the layer (no
   `vector-effect: non-scaling-stroke`); at any display size it keeps the same share of the figure.
-- A feathered cutout edge is drawn hard.
 - The reference player does not check the per-layer schema limits (fills, strokes, effects, animations, interactions, actions, tracks, keyframes, gradient stops, paths and the like); only 150 per list, 1000 total, depth 32 and 10 MiB.
 
-Painted since the draft of this appendix: length bindings `{ var }`, a gradient `preset` on any fill, `geometry.trim` and the `trimStart` / `trimEnd` tracks, an animation
+Painted since the draft of this appendix: a cutout's `feather` (its edge blurred by that standard deviation), length bindings `{ var }`, a gradient `preset` on any fill, `geometry.trim` and the `trimStart` / `trimEnd` tracks, an animation
 `on: "press"`, `animation.stagger`, a layer's own `languages`, `extensionsRequired` (refusal), and a cutout mask
 inside a group. The root `timestamp` is part of the schema (section 1.2).

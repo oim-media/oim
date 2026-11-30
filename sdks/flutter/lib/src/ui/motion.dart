@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
+import 'geo_shapes.dart';
 import 'keyframes.dart';
 
 /// The loop presets as keyframes, with the web's default durations.
@@ -136,7 +137,7 @@ class _OimMotionState extends State<OimMotion> with SingleTickerProviderStateMix
   double get _time => (_controller?.value ?? 0) * _duration;
 
   Widget _paint(KeyframeState s, Widget child) {
-    var w = child;
+    var w = s.ts == null && s.te == null ? child : OimTrimScope(start: s.ts, end: s.te, child: child);
     if (s.b > 0) {
       w = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: s.b, sigmaY: s.b, tileMode: TileMode.decal), child: w);
     }

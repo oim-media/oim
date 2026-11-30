@@ -6,7 +6,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 ## Unreleased
 
 - core, scene, android, flutter: length bindings `{ var }` on a font size, a text's `maxWidth` and a stroke's width are resolved from the document's variables (`resolveLengthBindings`; cases in `@oim-media/spec/length-binding-cases.json`).
-
+- trim: a rectangle and every path of a drawing are trimmed in the scene, Flutter and Android, and a dashed or dotted stroke keeps its dashes inside the trim. Android draws `geometry.trim`, the `trimStart` / `trimEnd` tracks and dashed and dotted strokes for the first time; Flutter now plays 2.0 tracks (it read the old `prop` / `frames` names).
 - flutter: `OimPlayer` checks the signature by default (`verifySignature`), like the web player: an unsigned file shows its PNG alone and an altered one is refused through `errorBuilder`.
 - spec: the retired `OIM_Seal` chunk is gone from the `filter-shape` and `mask-frame-fill` vectors.
 - core, scene, android, flutter: a gradient paint's `preset` paints on any fill (and on a drawing's stroke on the web), not only on artistic text; the three presets live in `GRADIENT_PRESETS`, copied to `@oim-media/spec/gradient-presets.json`.

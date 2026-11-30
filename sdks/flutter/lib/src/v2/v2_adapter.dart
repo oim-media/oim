@@ -474,6 +474,11 @@ void _applyPathStroke(dynamic rawGeo, dynamic box, Map<String, dynamic> style) {
 void _applyGeometry(dynamic rawGeo, Map<String, dynamic> style, {bool isMask = false}) {
   if (rawGeo is! Map) return;
   final kind = rawGeo['kind']?.toString();
+  final trim = rawGeo['trim'];
+  if (!isMask && trim is Map) {
+    if (trim['start'] is num) style['trimStart'] = trim['start'];
+    if (trim['end'] is num) style['trimEnd'] = trim['end'];
+  }
   switch (kind) {
     case 'ellipse':
       _setPresetPath('circle', style, isMask: isMask);
@@ -791,11 +796,14 @@ List<Map<String, dynamic>> _tracksToKeyframes(List tracks, double durationSec) {
     'scale': 's',
     'opacity': 'o',
     'blur': 'b',
+    'trimStart': 'ts',
+    'trimEnd': 'te',
   };
   for (final tr in tracks) {
     if (tr is! Map) continue;
-    final prop = propMap[tr['prop']?.toString()];
-    final frames = tr['frames'];
+    // The schema names them property and keyframes; prop and frames were a draft's.
+    final prop = propMap[(tr['property'] ?? tr['prop'])?.toString()];
+    final frames = tr['keyframes'] ?? tr['frames'];
     if (prop == null || frames is! List) continue;
     for (final f in frames) {
       if (f is! Map || f['t'] is! num || f['v'] is! num) continue;

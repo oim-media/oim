@@ -962,23 +962,31 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final borderStyle = style['strokeStyle']?.toString();
     final isDashed = borderStyle == 'dashed';
     final isDotted = borderStyle == 'dotted';
+    final trimStart = (style['trimStart'] as num?)?.toDouble() ?? 0;
+    final trimEnd = (style['trimEnd'] as num?)?.toDouble() ?? 1;
 
     if (drawing != null || (svgPath != null && svgPath.isNotEmpty)) {
-      Widget geo = CustomPaint(
-        size: Size(slotWidth, slotHeight),
-        painter: GeoShapePainter(
-          drawing: drawing,
-          svgPath: svgPath,
-          viewBox: viewBox,
-          fillColor: fillColor,
-          borderColor: borderColor,
-          borderWidth: borderWidth,
-          isDashed: isDashed,
-          isDotted: isDotted,
-          strokeJoin: style['strokeJoin'] == 'round' ? StrokeJoin.round : style['strokeJoin'] == 'bevel' ? StrokeJoin.bevel : StrokeJoin.miter,
-          blurSigma: _blurInPaint(style) ? effectsBlur(style) * _unit : 0,
-        ),
-      );
+      // A Builder, so a playing trim track (OimTrimScope above it) repaints the stroke.
+      Widget geo = Builder(builder: (context) {
+        final animated = OimTrimScope.maybeOf(context);
+        return CustomPaint(
+          size: Size(slotWidth, slotHeight),
+          painter: GeoShapePainter(
+            drawing: drawing,
+            svgPath: svgPath,
+            viewBox: viewBox,
+            fillColor: fillColor,
+            borderColor: borderColor,
+            borderWidth: borderWidth,
+            isDashed: isDashed,
+            isDotted: isDotted,
+            strokeJoin: style['strokeJoin'] == 'round' ? StrokeJoin.round : style['strokeJoin'] == 'bevel' ? StrokeJoin.bevel : StrokeJoin.miter,
+            blurSigma: _blurInPaint(style) ? effectsBlur(style) * _unit : 0,
+            trimStart: animated?.start ?? trimStart,
+            trimEnd: animated?.end ?? trimEnd,
+          ),
+        );
+      });
 
       Widget? castShadow;
       final shadow = shadowOf(style, unit: _unit);
@@ -1012,10 +1020,30 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       ]);
     }
 
-    // Default rectangle
-    final dashed = isDashed || isDotted;
+    // Default rectangle. A dashed, dotted or trimmed stroke is drawn as a path (a Border cannot be cut);
+    // a trim track makes it one even while untrimmed at rest, as the web prepares the outline.
+    final tracksTrim = style['animation'] is Map &&
+        ((style['animation'] as Map)['keyframes'] as List?)?.any((k) => k is Map && (k['ts'] != null || k['te'] != null)) == true;
+    final dashed = isDashed || isDotted || trimStart > 0 || trimEnd < 1 || tracksTrim;
+    final outline = dashed && borderWidth > 0 && borderColor != null
+        ? Builder(builder: (context) {
+            final animated = OimTrimScope.maybeOf(context);
+            return IgnorePointer(
+              child: CustomPaint(
+                painter: _OutlinePainter(
+                  color: borderColor,
+                  width: borderWidth,
+                  radius: borderRadius,
+                  dashed: isDashed || isDotted,
+                  dotted: isDotted,
+                  start: animated?.start ?? trimStart,
+                  end: animated?.end ?? trimEnd,
+                ),
+              ),
+            );
+          })
+        : null;
     final rect = Container(
-      foregroundDecoration: dashed && borderWidth > 0 && borderColor != null ? _DashedBorder(color: borderColor, width: borderWidth, radius: borderRadius, dotted: isDotted) : null,
       decoration: BoxDecoration(
         color: fillColor,
         borderRadius: borderRadius,
@@ -1023,10 +1051,11 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
         border: borderWidth > 0 && borderColor != null && !dashed ? Border.all(color: borderColor, width: borderWidth) : null,
       ),
     );
-    if (fillLayer == null) return rect;
+    if (fillLayer == null && outline == null) return rect;
     return Stack(fit: StackFit.expand, children: [
       rect,
-      ClipRRect(borderRadius: borderRadius, child: fillLayer),
+      if (fillLayer != null) ClipRRect(borderRadius: borderRadius, child: fillLayer),
+      if (outline != null) outline,
       if (borderWidth > 0 && borderColor != null && !dashed)
         DecoratedBox(
           decoration: BoxDecoration(borderRadius: borderRadius, border: Border.all(color: borderColor, width: borderWidth)),
@@ -1380,45 +1409,46 @@ class _RenderBlendMask extends RenderProxyBox {
   }
 }
 
-/// A dashed or dotted outline that follows the rounded corners.
-class _DashedBorder extends Decoration {
-  const _DashedBorder({required this.color, required this.width, required this.radius, required this.dotted});
+/// A box's stroke as a path that follows the rounded corners: dashed or dotted, and trimmed to a share
+/// of its length (the web's pathLength 1), from the top-left corner's end, clockwise.
+class _OutlinePainter extends CustomPainter {
+  const _OutlinePainter({required this.color, required this.width, required this.radius, required this.dashed, required this.dotted, this.start = 0, this.end = 1});
 
   final Color color;
   final double width;
   final BorderRadius radius;
-  final bool dotted;
+  final bool dashed, dotted;
+  final double start, end;
 
   @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _DashedBorderPainter(this);
-}
-
-class _DashedBorderPainter extends BoxPainter {
-  _DashedBorderPainter(this.d);
-
-  final _DashedBorder d;
-
-  @override
-  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
-    final size = configuration.size;
-    if (size == null) return;
-    final rect = (offset & size).deflate(d.width / 2);
-    final path = Path()..addRRect(d.radius.toRRect(rect));
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(width / 2);
+    final rr = radius.toRRect(rect);
+    // Starts after the top-left corner, as the web's path (M x0+r y0 H …), so a trim begins at the same point.
+    final path = Path()
+      ..moveTo(rr.left + rr.tlRadiusX, rr.top)
+      ..lineTo(rr.right - rr.trRadiusX, rr.top)
+      ..arcToPoint(Offset(rr.right, rr.top + rr.trRadiusY), radius: Radius.elliptical(rr.trRadiusX, rr.trRadiusY))
+      ..lineTo(rr.right, rr.bottom - rr.brRadiusY)
+      ..arcToPoint(Offset(rr.right - rr.brRadiusX, rr.bottom), radius: Radius.elliptical(rr.brRadiusX, rr.brRadiusY))
+      ..lineTo(rr.left + rr.blRadiusX, rr.bottom)
+      ..arcToPoint(Offset(rr.left, rr.bottom - rr.blRadiusY), radius: Radius.elliptical(rr.blRadiusX, rr.blRadiusY))
+      ..lineTo(rr.left, rr.top + rr.tlRadiusY)
+      ..arcToPoint(Offset(rr.left + rr.tlRadiusX, rr.top), radius: Radius.elliptical(rr.tlRadiusX, rr.tlRadiusY))
+      ..close();
     final paint = Paint()
-      ..color = d.color
+      ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = d.width
-      ..strokeCap = d.dotted ? StrokeCap.round : StrokeCap.butt;
-    final dash = d.dotted ? d.width : d.width * 3;
-    final gap = d.dotted ? d.width * 2 : d.width * 2;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        canvas.drawPath(metric.extractPath(distance, math.min(distance + dash, metric.length)), paint);
-        distance += dash + gap;
-      }
+      ..strokeWidth = width
+      ..strokeCap = dotted ? StrokeCap.round : StrokeCap.butt;
+    for (final piece in strokePieces(path, start: start, end: end, dash: dashed ? (dotted ? width : width * 3) : null, gap: width * 2)) {
+      canvas.drawPath(piece, paint);
     }
   }
+
+  @override
+  bool shouldRepaint(_OutlinePainter old) =>
+      old.color != color || old.width != width || old.radius != radius || old.dashed != dashed || old.dotted != dotted || old.start != start || old.end != end;
 }
 
 const _paintsLayers = {

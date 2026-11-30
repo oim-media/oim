@@ -1184,6 +1184,9 @@ object OimBinaryCodec {
             if (svgPaths.size == 1 && svgPaths[0].fill == null && svgPaths[0].stroke == null) svgPaths.clear()
         }
 
+        // A mask's outline is a clip, not a stroke: it is never trimmed (as the web and Flutter).
+        val trimObj = geoObj?.optJSONObject("trim")?.takeIf { !lObj.has("mask") }
+
         val cornersAny = lObj.opt("corners")
         val cornerRadii = when (cornersAny) {
             is Number -> OimDimension.Px(cornersAny.toDouble()).let { OimCornerRadii(it, it, it, it) }
@@ -1287,6 +1290,9 @@ object OimBinaryCodec {
                     svgPath = svgPath,
                     svgPaths = svgPaths,
                     svgViewBox = svgViewBox,
+                    trimStart = trimObj?.optDouble("start", 0.0)?.toFloat() ?: 0f,
+                    trimEnd = trimObj?.optDouble("end", 1.0)?.toFloat() ?: 1f,
+                    strokeStyle = firstStroke?.optString("style", "")?.ifBlank { null },
                     maskMode = lObj.optJSONObject("mask")?.optString("mode", "window")?.ifBlank { "window" },
                     blendMode = lObj.optString("blend", "").ifBlank { null },
                     backdropPreset = lObj.optJSONArray("effects")?.let { fx ->
@@ -1543,6 +1549,8 @@ object OimBinaryCodec {
             var tx: Double? = null
             var ty: Double? = null
             var blur: Double? = null
+            var trimS: Double? = null
+            var trimE: Double? = null
             var easingKw: String? = null
             var cubicBezier: List<Double>? = null
             tracks.forEach { tr ->
@@ -1554,6 +1562,8 @@ object OimBinaryCodec {
                     "x" -> tx = v
                     "y" -> ty = v
                     "blur" -> blur = v
+                    "trimstart" -> trimS = v
+                    "trimend" -> trimE = v
                 }
                 val exactPt = tr.points.firstOrNull { kotlin.math.abs(it.t - tNorm) < 1e-6 }
                 if (exactPt != null) {
@@ -1569,6 +1579,8 @@ object OimBinaryCodec {
                 x = tx,
                 y = ty,
                 b = blur,
+                ts = trimS,
+                te = trimE,
                 easingKeyword = easingKw ?: defaultEasingKw,
                 cubicBezier = cubicBezier ?: defaultCubicBezier
             )

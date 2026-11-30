@@ -164,9 +164,34 @@ describe("geometry.trim", () => {
     }
   });
 
-  it("a trimmed stroke drops a dashed or dotted style", () => {
-    const path = figure(mount(document.createElement("div"), doc([star({ strokes: [{ paint: { kind: "color", value: "#f00" }, width: 4, style: "dashed" }] } as Partial<Layer>)])));
+  it("a trimmed dashed stroke keeps its dashes, cut by a mask that draws the trimmed share", () => {
+    const svg = mount(document.createElement("div"), doc([star({ strokes: [{ paint: { kind: "color", value: "#f00" }, width: 4, style: "dashed" }] } as Partial<Layer>)])).elementOf("s")!.querySelector("svg[data-oim-figure]")!;
+    const stroke = svg.querySelector(":scope > path")!;
+    expect(stroke.getAttribute("stroke-dasharray")).toBe("6,4");
+    const cut = svg.querySelector(`${stroke.getAttribute("mask")!.slice(4, -1)} > path`)!;
+    expect([cut.getAttribute("pathLength"), cut.getAttribute("stroke-dasharray"), cut.getAttribute("stroke-dashoffset")]).toEqual(["1", "0.5 2", "-0.2"]);
+    expect(svg.querySelectorAll('path[pathLength="1"]')).toHaveLength(1);
+  });
+
+  it("a trimmed rectangle draws its stroke as a trimmed path, inset by half the stroke, instead of a border", () => {
+    const el = mount(document.createElement("div"), doc([star({ geometry: { kind: "rect", trim: { end: 0.5 } }, corners: 10 } as Partial<Layer>)])).elementOf("s")!;
+    const path = el.querySelector("svg[data-oim-figure] > path")!;
+    expect(path.getAttribute("pathLength")).toBe("1");
     expect(path.getAttribute("stroke-dasharray")).toBe("0.5 2");
+    expect(path.getAttribute("d")).toMatch(/^M10 2H490A8 8 /);
+    expect(el.style.outline + el.style.border + el.style.boxShadow).not.toMatch(/#f/i);
+  });
+
+  it("an untrimmed rectangle keeps its CSS stroke", () => {
+    const el = mount(document.createElement("div"), doc([star({ geometry: { kind: "rect" } } as Partial<Layer>)])).elementOf("s")!;
+    expect(el.querySelector("svg[data-oim-figure]")).toBeNull();
+  });
+
+  it("each path of a drawing is trimmed by the same share", () => {
+    const geometry = { kind: "paths", viewBox: [0, 0, 24, 24], trim: { start: 0.1, end: 0.6 }, paths: [{ d: "M0 0H24", stroke: "currentColor" }, { d: "M0 4H24", stroke: "#000" }] };
+    const paths = mount(document.createElement("div"), doc([star({ geometry } as Partial<Layer>)])).elementOf("s")!.querySelectorAll("svg[data-oim-figure] path");
+    expect(paths).toHaveLength(2);
+    for (const p of paths) expect([p.getAttribute("pathLength"), p.getAttribute("stroke-dasharray"), p.getAttribute("stroke-dashoffset")]).toEqual(["1", "0.5 2", "-0.1"]);
   });
 
   it("an untrimmed shape keeps its plain stroke", () => {

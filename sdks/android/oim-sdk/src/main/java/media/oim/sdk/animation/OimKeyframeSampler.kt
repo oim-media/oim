@@ -15,7 +15,10 @@ data class KeyframeState(
     val r: Float,
     val s: Float,
     val o: Float,
-    val b: Float
+    val b: Float,
+    /** Set only while a `trimStart` / `trimEnd` track plays. */
+    val ts: Float? = null,
+    val te: Float? = null
 )
 
 /**
@@ -114,6 +117,12 @@ object OimKeyframeSampler {
             ChannelFrame(offset(kf), doubleArrayOf(kf.b!!), kf.easingKeyword, kf.cubicBezier)
         }
 
+        fun trimFrames(pick: (OimKeyframe) -> Double?) = sorted.mapNotNull { kf ->
+            pick(kf)?.let { ChannelFrame(offset(kf), doubleArrayOf(it), kf.easingKeyword, kf.cubicBezier) }
+        }
+        val tsFrames = trimFrames { it.ts }
+        val teFrames = trimFrames { it.te }
+
         val tVals = sampleChannel(transformFrames, doubleArrayOf(0.0, 0.0, 0.0, 1.0), p)
         val oVal = sampleChannel(opacityFrames, doubleArrayOf(1.0), p)[0]
         val bVal = sampleChannel(blurFrames, doubleArrayOf(0.0), p)[0]
@@ -124,7 +133,9 @@ object OimKeyframeSampler {
             r = tVals[2].toFloat(),
             s = tVals[3].toFloat(),
             o = oVal.toFloat(),
-            b = bVal.toFloat()
+            b = bVal.toFloat(),
+            ts = tsFrames.takeIf { it.isNotEmpty() }?.let { sampleChannel(it, doubleArrayOf(0.0), p)[0].toFloat() },
+            te = teFrames.takeIf { it.isNotEmpty() }?.let { sampleChannel(it, doubleArrayOf(1.0), p)[0].toFloat() }
         )
     }
 }

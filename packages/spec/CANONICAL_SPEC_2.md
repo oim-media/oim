@@ -427,6 +427,12 @@ for that role, else its `fallback`, else it paints nothing. The active palette i
 matches the viewer's colour scheme; else `defaults.palette`. A host page may override a role with the CSS
 custom property `--oim-color-<role>`.
 
+A length bound by `{ "var": name }` (a font size, a `maxWidth`, a stroke `width`) takes `values[name]` when it
+is a number, or a string that reads as one. When `values[name]` is a map option → number, the length has a
+value per mode: the option named in `defaults` is its value (else its `fallback`, else the first option), and
+the reader selects the other options by language, as for an exception. A stroke width takes the value alone.
+With no number for it and no `fallback`, the length is absent. The cases are in `length-binding-cases.json`.
+
 ### 3.15. Resources
 
 `resources` maps a name to a paint. A `{ "ref": name }` in `canvas.fills`, a layer's `fills`, a stroke's `paint`
@@ -782,9 +788,6 @@ conforming to the schema; a writer SHOULD NOT rely on them being painted.
 - A gradient paint with `preset` and no `gradient`: the reference painter reads the preset only for an artistic
   text (`text.artistic`), where it names the gradient type. On any other fill it draws nothing; writers SHOULD
   give an explicit `gradient`. (Kept in the schema because a signed vector, `artistic-text`, uses it.)
-- Length bindings `{ var }` for `font.size`, `maxWidth` and a stroke's `width` are not resolved; literals and
-  `{ value, modes }` are. Nothing in this repository writes them. Readers MAY ignore them; colour bindings are
-  resolved.
 - A `{ ref }` chain through several resources beyond four steps: not drawn.
 - Text marks in 2.0 are not limited by the schema to the 1.x pattern `^[a-z][a-z0-9-]{0,23}$` and 8 per
   layer; writers SHOULD respect them because the shared parser of `{name}…{/name}` does.
@@ -795,6 +798,6 @@ conforming to the schema; a writer SHOULD NOT rely on them being painted.
 - A feathered cutout edge is drawn hard.
 - The reference player does not check the per-layer schema limits (fills, strokes, effects, animations, interactions, actions, tracks, keyframes, gradient stops, paths and the like); only 150 per list, 1000 total, depth 32 and 10 MiB.
 
-Painted since the draft of this appendix: `geometry.trim` and the `trimStart` / `trimEnd` tracks, an animation
+Painted since the draft of this appendix: length bindings `{ var }`, `geometry.trim` and the `trimStart` / `trimEnd` tracks, an animation
 `on: "press"`, `animation.stagger`, a layer's own `languages`, `extensionsRequired` (refusal), and a cutout mask
 inside a group. The root `timestamp` is part of the schema (section 1.2).

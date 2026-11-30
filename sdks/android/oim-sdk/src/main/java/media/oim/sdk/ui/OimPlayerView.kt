@@ -12,6 +12,7 @@ import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Matrix as AndroidMatrix
 import android.graphics.Paint as AndroidPaint
 import android.graphics.Path as AndroidPath
+import androidx.annotation.VisibleForTesting
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.hardware.Sensor
@@ -457,7 +458,7 @@ fun OimPlayerView(
                 // A picture fill sits above the canvas colour and gradient, as on the web (scene fills.ts).
                 doc.canvas.imageFill?.let { fill ->
                     val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = fill.src) {
-                        value = withContext(Dispatchers.Default) { decodeDataUriBitmap(fill.src) }
+                        value = withContext(imageDecodeDispatcher) { decodeDataUriBitmap(fill.src) }
                     }
                     bitmap?.let {
                         Box(Modifier.fillMaxSize()) {
@@ -1250,7 +1251,7 @@ private fun OimLayerNode(
             val fillBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = imageFill?.src) {
                 val src = imageFill?.src
                 value = if (!src.isNullOrBlank()) {
-                    withContext(Dispatchers.Default) { decodeDataUriBitmap(src) }
+                    withContext(imageDecodeDispatcher) { decodeDataUriBitmap(src) }
                 } else null
             }
             val fillColorFilter = remember(imageFill?.filters, layer.style.filter) {
@@ -1460,7 +1461,7 @@ private fun OimLayerNode(
             val imgSrc = layerImageFill?.src ?: resolvedText
             val embeddedBmp by produceState<ImageBitmap?>(initialValue = null, key1 = imgSrc) {
                 value = if (imgSrc.startsWith("data:image/")) {
-                    withContext(Dispatchers.Default) { decodeDataUriBitmap(imgSrc) }
+                    withContext(imageDecodeDispatcher) { decodeDataUriBitmap(imgSrc) }
                 } else null
             }
             val effectiveFill = layerImageFill ?: OimImageFill(
@@ -2963,6 +2964,14 @@ private fun buildMarkedAnnotatedString(
         }
     }
 }
+
+/**
+ * Where image fills decode. The parity test sets it to Dispatchers.Unconfined: under Robolectric a decode
+ * that ended on another thread together with a second one could leave that layer on its fallback colour
+ * (never on a device, checked 30 of 30 on an emulator).
+ */
+@VisibleForTesting
+internal var imageDecodeDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default
 
 private fun decodeDataUriBitmap(content: String): ImageBitmap? = traced("oim:decode-image") { decodeDataUriBitmapUntraced(content) }
 

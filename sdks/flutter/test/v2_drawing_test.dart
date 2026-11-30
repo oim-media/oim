@@ -1,0 +1,51 @@
+// Copyright (c) 2026 Xue Studios LLC
+// SPDX-License-Identifier: Apache-2.0
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:oim_flutter/src/v2/v2_adapter.dart';
+
+Map _slot(Map<String, dynamic> layer) => (normalizeV2Metadata({
+      'oim': '2.0',
+      'canvas': {'width': 100, 'height': 100},
+      'layers': [layer],
+    })['slots'] as List)
+        .firstWhere((s) => s['id'] == layer['id']) as Map;
+
+void main() {
+  test('a drawing of several paths paints every path, currentColor taking the layer colours', () {
+    final slot = _slot({
+      'id': 'd',
+      'type': 'shape',
+      'box': {'x': 0, 'y': 0, 'width': 100, 'height': 100},
+      'geometry': {
+        'kind': 'paths',
+        'viewBox': [0, 0, 24, 24],
+        'paths': [
+          {'d': 'M0 0H24', 'stroke': 'currentColor', 'strokeWidth': 2, 'cap': 'round'},
+          {'d': 'M0 4H24V8Z', 'fill': 'currentColor'},
+          {'d': 'M0 12H24V16Z', 'fill': '#ff0000', 'transform': [1, 0, 0, 1, 0, 2]},
+        ],
+      },
+      'fills': [{'kind': 'color', 'value': '#00ff00'}],
+      'strokes': [{'paint': {'kind': 'color', 'value': '#0000ff'}, 'width': 1}],
+    });
+    expect(slot['type'], 'svg');
+    final svg = (slot['style'] as Map)['svgRawXml'] as String;
+    expect(svg, contains('viewBox="0 0 24 24"'));
+    expect(svg, contains('<path d="M0 0H24" fill="none" stroke="#0000ff" stroke-width="2" stroke-linecap="round"/>'));
+    expect(svg, contains('<path d="M0 4H24V8Z" fill="#00ff00"/>'));
+    expect(svg, contains('<path d="M0 12H24V16Z" fill="#ff0000" transform="matrix(1 0 0 1 0 2)"/>'));
+  });
+
+  test('a single path stays a shape', () {
+    final slot = _slot({
+      'id': 's',
+      'type': 'shape',
+      'box': {'x': 0, 'y': 0, 'width': 100, 'height': 100},
+      'geometry': {'kind': 'paths', 'viewBox': [0, 0, 24, 24], 'paths': [{'d': 'M0 0H24V24Z'}]},
+      'fills': [{'kind': 'color', 'value': '#00ff00'}],
+    });
+    expect(slot['type'], 'geo');
+    expect((slot['style'] as Map)['svgPath'], 'M0 0H24V24Z');
+  });
+}

@@ -5,6 +5,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- flutter: a drawing of several paths paints every path, each with its own colour, stroke and transform, as the web does (it painted the first path only).
 - flutter: a 2.0 pattern paints the `tile` the file carries, as the web does, instead of regenerating the preset with another layout; the canvas fill stays under the background pattern layer instead of covering it.
 - player: a 2.0 layer whose fills, strokes, effects, animations, interactions, tracks, keyframes, actions, gradient stops or paths exceed the schema's limits is refused before painting (`LAYER_LIST_LIMITS` in `@oim-media/core`).
 - scene, android: a cutout mask's `feather` blurs its edge (a standard deviation in canvas units), as Flutter already did; in all three the canvas edge stays opaque.

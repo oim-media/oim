@@ -711,9 +711,9 @@ Embedding the document changes no `IDAT` byte.
 The 2.0 conformance corpus is `vectors-2/`: 48 signed `.oim.png` files that exercise text and multilingual
 content, strokes, effects, masks, patterns, generative and image fills, animation presets, interactions, groups,
 loops, palettes, fonts and re-edit. Each has a golden image `vectors-2/golden/<name>.web.png` rendered by the web
-reference (one vector, `background-pattern-order`, has none yet). A vector has no `.expected.json`: the
+reference. A vector has no `.expected.json`: the
 expectation is the golden. Known differences of a renderer go in an `exceptions.json` beside the goldens, with a
-reason; an excepted vector that passes fails the run (`vectors-2/golden` has none today).
+reason; an excepted vector that passes fails the run.
 
 Procedure (800 px wide, device pixel ratio 1, animations disabled, white background, `sans-serif` host font),
 metric (pixel channel difference above 40, 3 × 3 erosion, fail above 0.4 % area or a 576 px blob) and

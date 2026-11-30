@@ -1,6 +1,7 @@
 {
   "android": {},
   "flutter": {
+    "background-pattern-order": "Flutter SDK paints extra rotated stars in the stars pattern tile that the web reference does not (2.0 parity).",
     "duotone": "Flutter SDK does not paint the duotone backdrop yet (2.0 parity).",
     "filter-shape": "Flutter SDK does not clip a filter to its shape yet (2.0 parity).",
     "mask-frame-fill": "Flutter SDK does not paint the mask frame fill yet (2.0 parity).",

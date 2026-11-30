@@ -36,6 +36,24 @@ export const MAX_TOTAL_LAYERS = 1000;
 /** How deeply layers may nest inside groups (`children`). The top level is depth 1. */
 export const MAX_LAYER_DEPTH = 32;
 
+/**
+ * The lists inside one 2.0 layer, as the schema caps them (v2/schema.ts). The player checks them before
+ * painting, so a file the schema would refuse is refused there too; limits.test.ts keeps both in step.
+ */
+export const LAYER_LIST_LIMITS = {
+  fills: 8,
+  strokes: 8,
+  effects: 16,
+  animations: 16,
+  interactions: 8,
+  tracks: 16,
+  keyframes: 240,
+  actions: 64,
+  stops: 32,
+  paths: 2000,
+  tilePaths: 64,
+} as const;
+
 /** Text marks (contract 1.11.0): tag names and how many styles a text may carry. */
 export const MARK_NAME = /^[a-z][a-z0-9-]{0,23}$/;
 export const MAX_MARKS = 8;

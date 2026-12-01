@@ -43,7 +43,8 @@
  * the format can change without the player being touched. Tying both numbers
  * together would make an internal fix look like a format break.
  */
-export const CONTRACT_VERSION = "1.37.0";
+export const CONTRACT_VERSION = "1.37.1";
+// 1.37.1: no format change; the scene starts keyframe loops built while the player was paused.
 // 1.37.0: no format change; the Android SDK only shows .oim files (the showcase client moves to the viewer app) and is published to Maven Central.
 // 1.36.10: no format change; readers fixes (Flutter v2 filters, canvas image fill) and viewer update notice.
 // 1.36.9: no format change; an auto-width text is capped by the canvas, not by the player's 80 % default.

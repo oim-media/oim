@@ -135,6 +135,45 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.MAVEN_SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.MAVEN_SIGNING_KEY_PASSWORD }}
 
+  # Builds the viewer against the published artifact, not the source: proves
+  # what an outside app downloads from Maven Central actually works.
+  verify-maven:
+    needs: publish-maven
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Wait for Maven Central to serve the artifact
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          V="${RELEASE_TAG#v}"
+          URL="https://repo1.maven.org/maven2/media/oim/oim-sdk/$V/oim-sdk-$V.pom"
+          for i in $(seq 1 60); do
+            if curl -sfI "$URL" > /dev/null; then echo "served after ${i} min"; exit 0; fi
+            sleep 60
+          done
+          echo "::error::$URL not served after 60 min"; exit 1
+      - name: Build the viewer against media.oim:oim-sdk from Maven
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          cd apps/viewer-android
+          sed -i 's|^includeBuild("../../sdks/android")|// from Maven|' settings.gradle.kts
+          sed -i '/maven.publish/d' build.gradle.kts
+          sed -i "s|implementation(\"media.oim:oim-sdk\")|implementation(\"media.oim:oim-sdk:${RELEASE_TAG#v}\")|" app/build.gradle.kts
+          grep -q "oim-sdk:${RELEASE_TAG#v}" app/build.gradle.kts
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+          ./gradlew --no-daemon -q :app:dependencies --configuration debugRuntimeClasspath | grep -q "media.oim:oim-sdk:${RELEASE_TAG#v}"
+
   # The binary jobs upload to the release; it exists before any of them ends
   # (v1.27.0: Android, iOS and Windows-Flutter finished before Tauri created it).
   release:

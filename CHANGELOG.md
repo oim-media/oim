@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+## 1.37.1
+
 - scene: a keyframe loop built while the player is paused (offscreen, not yet visible) starts when it plays; it used to be cancelled and never ran.
 
 ## 1.37.0

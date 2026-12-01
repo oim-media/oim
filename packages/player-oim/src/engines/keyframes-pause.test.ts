@@ -93,8 +93,12 @@ describe("keyframe animations follow the player's pause", () => {
     motor.pause();
     await motor.renderSlots();
     expect(created).toHaveLength(1);
-    // Born at rest: a loop at its first frame (cancelled), a one-shot at its last.
-    expect(created[0].cancel.mock.calls.length + created[0].finish.mock.calls.length).toBeGreaterThan(0);
+    // Born at rest: a loop paused at its first frame, a one-shot finished at its last.
+    expect(created[0].pause.mock.calls.length + created[0].finish.mock.calls.length).toBeGreaterThan(0);
+    // Never cancelled: a cancelled run leaves getAnimations(), and play() could not start it.
+    expect(created[0].cancel).not.toHaveBeenCalled();
+    motor.play();
+    expect(created[0].play).toHaveBeenCalled();
   });
 
   it("one created while the player plays is left playing", async () => {

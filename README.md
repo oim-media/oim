@@ -89,3 +89,7 @@ Code is licensed under the [Apache License 2.0](LICENSE). The "OIM" name and the
 
 Report vulnerabilities privately to devs@oim.media, not in public issues. See
 [SECURITY.md](SECURITY.md).
+
+## Featured on
+
+<a href="https://origintech.live/products/oim" target="_blank" rel="noopener noreferrer"><img src="https://origintech.live/badge.svg" alt="OIM — featured on Origin Tech" width="200" height="44"></a>

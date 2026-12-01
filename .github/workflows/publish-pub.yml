@@ -27,7 +27,7 @@ jobs:
           have="$(sed -n 's/^version: //p' sdks/flutter/pubspec.yaml)"
           test "$want" = "$have" || { echo "tag $GITHUB_REF_NAME but pubspec says $have"; exit 1; }
       # Exchanges the GitHub OIDC token for a pub.dev one (PUB_TOKEN).
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - uses: ./.github/actions/setup-flutter
       - run: |
           cd sdks/flutter

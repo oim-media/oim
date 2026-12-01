@@ -587,6 +587,16 @@ fun OimPlayerView(
                                                 rotationZ = layer.rotationDeg.toFloat() + activeRotation + kfState.r + loopAnim.rotation
                                                 alpha = (activeAlpha * kfState.o * loopAnim.alpha * entranceAnim.alpha).coerceIn(0f, 1f)
                                             }
+                                            .then(with(OimTextures) {
+                                                Modifier.oimTexture(
+                                                    effect = layer.style.texture,
+                                                    color = layer.style.texture?.let {
+                                                        resolveSlotColor(it.colorRole, it.colorHex, resolvedPalette, Color.White)
+                                                    } ?: Color.White,
+                                                    tileScale = scaleFactor,
+                                                    isText = layer.kind == OimLayerKind.TEXT
+                                                )
+                                            })
                                     ) {
                                         OimLayerNode(
                                             layer = layer,

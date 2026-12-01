@@ -270,6 +270,16 @@ data class OimSvgPathItem(
     val transform: List<Float>? = null
 )
 
+/** A `texture` effect: a catalog tile blended over the layer (inside the glyphs for text). Defaults already resolved. */
+data class OimTextureEffect(
+    val preset: String,
+    val colorHex: String = "#ffffff",
+    val colorRole: String? = null,
+    val intensity: Float,
+    val blend: String,
+    val scale: Float = 1f
+)
+
 data class OimFilterSpec(
     val brightness: Float = 1f,
     val contrast: Float = 1f,
@@ -389,6 +399,7 @@ data class OimLayerStyle(
     val generativeFill: OimGenerativeFill? = null,
     val blurRadiusPx: Float = 0f,
     val filter: OimFilterSpec? = null,
+    val texture: OimTextureEffect? = null,
     val imageFill: OimImageFill? = null,
     val artistic: OimArtisticStyle? = null,
     val textMarks: Map<String, OimTextMarkStyle> = emptyMap(),

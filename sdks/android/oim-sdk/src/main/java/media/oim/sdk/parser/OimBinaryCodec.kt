@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import media.oim.sdk.crypto.Base64Codec
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
+import media.oim.sdk.model.OimTextureEffect
 import media.oim.sdk.model.OimAnimationKind
 import media.oim.sdk.model.OimAnimationSpec
 import media.oim.sdk.model.OimArtisticStyle
@@ -1008,6 +1009,7 @@ object OimBinaryCodec {
         var glowRadiusPx = 0f
         var blurRadiusPx = 0f
         var layerFilterSpec: OimFilterSpec? = null
+        var textureEffect: OimTextureEffect? = null
         val effectsArr = lObj.optJSONArray("effects")
         if (effectsArr != null) {
             for (i in 0 until effectsArr.length()) {
@@ -1040,6 +1042,22 @@ object OimBinaryCodec {
                     "blur" -> {
                         blurRadiusPx = eff.optDouble("radius", eff.optDouble("blur", 0.0))
                             .takeIf { !it.isNaN() && it > 0.0 }?.toFloat() ?: blurRadiusPx
+                    }
+                    "texture" -> if (textureEffect == null) {
+                        val preset = eff.optString("preset", "")
+                        val def = media.oim.sdk.ui.OimTextures.catalog[preset]
+                        val rawColor = eff.opt("color")
+                        textureEffect = OimTextureEffect(
+                            preset = preset,
+                            colorHex = resolveV2String(rawColor, varDefaults)?.ifBlank { null } ?: "#ffffff",
+                            colorRole = eff.optString("colorRole", "").ifBlank {
+                                (rawColor as? JSONObject)?.optString("var", "")?.ifBlank { null }
+                            },
+                            intensity = eff.optDouble("intensity", Double.NaN).takeIf { !it.isNaN() }?.toFloat()
+                                ?: def?.defaultIntensity ?: 25f,
+                            blend = eff.optString("blend", "").ifBlank { null } ?: def?.defaultBlend ?: "overlay",
+                            scale = eff.optDouble("scale", 1.0).takeIf { !it.isNaN() && it > 0.0 }?.toFloat() ?: 1f
+                        )
                     }
                     "filter" -> {
                         val parsedFilter = parseV2FilterSpec(eff)
@@ -1328,6 +1346,7 @@ object OimBinaryCodec {
                     generativeFill = generativeFill,
                     blurRadiusPx = blurRadiusPx,
                     filter = layerFilterSpec,
+                    texture = textureEffect,
                     imageFill = effectiveImageFill,
                     artistic = artistic,
                     textMarks = parseV2TextMarks(textObj?.optJSONObject("marks")),

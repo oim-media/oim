@@ -6,7 +6,6 @@
 [![crates.io](https://img.shields.io/crates/v/oim-media?label=crates.io)](https://crates.io/crates/oim-media)
 [![Maven Central](https://img.shields.io/maven-central/v/media.oim/oim-sdk?label=maven)](https://central.sonatype.com/artifact/media.oim/oim-sdk)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Buy me a coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-support-yellow)](https://buymeacoffee.com/jxue)
 
 Documentation: [English](https://oim.media/docs/) · [Español](https://oim.media/docs/es/)
 

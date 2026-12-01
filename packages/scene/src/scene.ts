@@ -229,9 +229,9 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     if (typeof el.animate !== "function") return undefined;
     const run = el.animate(frames, timing);
     // At rest a loop is its first frame (an endless run cannot finish); anything else, its last.
-    // A cancelled run rejects its `finished`; nobody awaits it here.
+    // The loop is paused, not cancelled: a cancelled run leaves getAnimations(), so play() would never start it.
     run.finished?.catch(() => {});
-    if (paused) timing.iterations === Infinity ? run.cancel() : run.finish?.();
+    if (paused) timing.iterations === Infinity ? run.pause() : run.finish?.();
     return run;
   };
   /** Runs an animation on a layer's box, and its trim tracks on the figure's own outline. */

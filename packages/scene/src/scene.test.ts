@@ -317,7 +317,7 @@ describe("time and interaction", () => {
   const realAnimate = HTMLElement.prototype.animate;
   const stub = () => {
     HTMLElement.prototype.animate = function (this: HTMLElement, frames: Keyframe[], timing: KeyframeAnimationOptions) {
-      const run = { finish: vi.fn(), cancel: vi.fn(), play: vi.fn(), reverse: vi.fn(), onfinish: null as null | (() => void) };
+      const run = { finish: vi.fn(), cancel: vi.fn(), pause: vi.fn(), play: vi.fn(), reverse: vi.fn(), onfinish: null as null | (() => void) };
       calls.push({ id: this.dataset.oimId ?? "", frames, timing, run });
       return run as unknown as Animation;
     } as typeof HTMLElement.prototype.animate;
@@ -375,7 +375,9 @@ describe("time and interaction", () => {
     ]), { paused: true });
     const [loop, load] = calls;
     expect(loop.timing.iterations).toBe(Infinity);
-    expect(loop.run.cancel).toHaveBeenCalled();
+    // Paused, not cancelled: a cancelled run leaves getAnimations(), so play() could never start it.
+    expect(loop.run.pause).toHaveBeenCalled();
+    expect(loop.run.cancel).not.toHaveBeenCalled();
     expect(loop.run.finish).not.toHaveBeenCalled();
     expect(load.run.finish).toHaveBeenCalled();
     expect(scene.elementOf("p")).toBeTruthy();

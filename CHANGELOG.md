@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- scene: a keyframe loop built while the player is paused (offscreen, not yet visible) starts when it plays; it used to be cancelled and never ran.
+
 ## 1.37.0
 
 - android: the SDK only shows `.oim` files. `fetchPublicLibrary`, `OimLibraryClient`, `OimLibraryItem` and `OimLibraryLoadState` move to the viewer app; key sync stays as `OimKeysClient`. The test helpers `signCanonicalPayload`, `getLocalAuthorityKeyPair`, `encodeSignedOimPng`, `createTamperedCopy` and `serializeDocumentToJson` are no longer public.

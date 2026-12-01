@@ -68,7 +68,7 @@ describe("what the host decides", () => {
   });
 
   it("disableAnimations: born still, and play does not start it", () => {
-    const runs: { play: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn> }[] = [];
+    const runs: { play: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn> }[] = [];
     HTMLElement.prototype.animate = function () {
       const run = { play: vi.fn(), pause: vi.fn(), cancel: vi.fn(), finish: vi.fn() };
       runs.push(run);
@@ -80,7 +80,7 @@ describe("what the host decides", () => {
     root.getAnimations = () => runs as unknown as Animation[];
     scene.play();
     expect(runs.length).toBeGreaterThan(0);
-    expect(runs[0].cancel).toHaveBeenCalled();
+    expect(runs[0].pause).toHaveBeenCalled();
     expect(runs[0].play).not.toHaveBeenCalled();
   });
 

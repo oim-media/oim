@@ -15,6 +15,7 @@
     "schema",
     "vectors",
     "vectors-2",
+    "vectors-tampered",
     "BINARY_SPEC.md",
     "CANONICAL_SPEC.md",
     "CANONICAL_SPEC_2.md",

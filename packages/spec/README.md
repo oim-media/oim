@@ -15,6 +15,7 @@ marks-cases.json    Known-answer cases for text marks, shared with the backend's
 canonical-cases.json  Known-answer case for the canonical form, checked by the TypeScript, Rust and Dart implementations.
 schema/oim2.schema.json  The 2.0 document, generated from @oim-media/core/v2.
 vectors-2/          48 signed 2.0 .oim files with web goldens (golden/).
+vectors-tampered/   4 tampered signed 2.0 .oim files + manifest.json that every reader must refuse.
 vectors/            39 signed .oim files, each with <name>.expected.json.
 tools/              Read-only checks: contract-summary.mjs, canonical-check.mjs, style-usage.mjs.
 ```

@@ -95,6 +95,7 @@ android {
         it.outputs.dir(parityOut)
         it.inputs.dir(specDir.resolve("vectors"))
         it.inputs.dir(specDir.resolve("vectors-2"))
+        it.inputs.dir(specDir.resolve("vectors-tampered"))
         it.inputs.file(specDir.resolve("canonical-cases.json"))
       }
     }

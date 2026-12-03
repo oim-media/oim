@@ -1,0 +1,26 @@
+{
+  "description": "Signed OIM 2.0 files modified after signing. Every compliant reader MUST refuse every file listed here.",
+  "source": "vectors-2/basic-text.oim.png",
+  "cases": [
+    {
+      "file": "tampered-idat.oim.png",
+      "expected": "image_mismatch",
+      "reason": "1 bit flipped in the first IDAT chunk payload with valid PNG CRC-32; signature verifies but sha256-idat seal breaks."
+    },
+    {
+      "file": "tampered-trailing-idat.oim.png",
+      "expected": "image_mismatch",
+      "reason": "Extra IDAT chunk appended before IEND with valid PNG CRC-32; signature verifies but concatenated IDAT hash breaks."
+    },
+    {
+      "file": "tampered-payload.oim.png",
+      "expected": "invalid_signature",
+      "reason": "Signed layer metadata modified in OIM_Data with valid PNG CRC-32; ECDSA P-256 signature verification fails."
+    },
+    {
+      "file": "tampered-signature.oim.png",
+      "expected": "invalid_signature",
+      "reason": "1 byte flipped inside the 64-byte IEEE P1363 ECDSA signature (metadata and IDAT intact) with valid PNG CRC-32."
+    }
+  ]
+}

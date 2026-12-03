@@ -43,6 +43,25 @@ void main() {
     }
   });
 
+  test('all tampered 2.0 vectors are refused with the expected status', () {
+    final tamperedDir = Directory(p.normalize(p.join(Directory.current.path, '..', '..', 'packages', 'spec', 'vectors-tampered')));
+    final manifest = jsonDecode(File(p.join(tamperedDir.path, 'manifest.json')).readAsStringSync()) as Map<String, dynamic>;
+    final cases = (manifest['cases'] as List).cast<Map<String, dynamic>>();
+    expect(cases.length, greaterThanOrEqualTo(4));
+    for (final entry in cases) {
+      final fileName = entry['file'] as String;
+      final expected = entry['expected'] as String;
+      final bytes = File(p.join(tamperedDir.path, fileName)).readAsBytesSync();
+      final res = extractOIM(bytes);
+      final status = verifyOim(res);
+      expect(isRefused(status), isTrue, reason: '$fileName should be refused, got $status');
+      final want = expected == 'image_mismatch'
+          ? OimSecurityStatus.imageMismatch
+          : OimSecurityStatus.invalidSignature;
+      expect(status, want, reason: '$fileName');
+    }
+  });
+
   test('v2 adapter maps blend, artistic strokes/gradient, pattern roles, shadows, and presets', () {
     final normalized = normalizeV2Metadata({
       'oim': '2.0.0-draft.1',

@@ -18,6 +18,10 @@ fn vectors_v2_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/spec/vectors-2")
 }
 
+fn vectors_tampered_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/spec/vectors-tampered")
+}
+
 fn vectors() -> Vec<(String, Vec<u8>, Value)> {
     let mut out: Vec<_> = fs::read_dir(vectors_dir())
         .unwrap()
@@ -192,6 +196,28 @@ fn v2_changed_signed_layer_is_invalid() {
         SecurityStatus::InvalidSignature
     );
     assert!(is_refused(SecurityStatus::InvalidSignature));
+}
+
+#[test]
+fn every_tampered_vector_is_refused() {
+    let dir = vectors_tampered_dir();
+    let manifest: Value =
+        serde_json::from_str(&fs::read_to_string(dir.join("manifest.json")).unwrap()).unwrap();
+    let cases = manifest["cases"].as_array().unwrap();
+    assert!(cases.len() >= 4, "found {} tampered cases", cases.len());
+    for case in cases {
+        let file = case["file"].as_str().unwrap();
+        let expected = case["expected"].as_str().unwrap();
+        let bytes = fs::read(dir.join(file)).unwrap();
+        let got = status(&bytes);
+        let want = match expected {
+            "image_mismatch" => SecurityStatus::ImageMismatch,
+            "invalid_signature" => SecurityStatus::InvalidSignature,
+            other => panic!("unexpected expected status {other} for {file}"),
+        };
+        assert_eq!(got, want, "tampered fixture {file}");
+        assert!(is_refused(got), "tampered fixture {file} must be refused");
+    }
 }
 
 // --- tampering ---

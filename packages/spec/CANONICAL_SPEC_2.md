@@ -715,6 +715,10 @@ reference. A vector has no `.expected.json`: the
 expectation is the golden. Known differences of a renderer go in an `exceptions.json` beside the goldens, with a
 reason; an excepted vector that passes fails the run.
 
+Negative security fixtures live in `vectors-tampered/` together with `vectors-tampered/manifest.json`: signed 2.0
+files altered after signing (modified `IDAT` bytes, appended `IDAT` chunks, mutated layer metadata, and invalid
+signatures) that every compliant reader MUST refuse with the declared verdict (`image_mismatch` or `invalid_signature`).
+
 Procedure (800 px wide, device pixel ratio 1, animations disabled, white background, `sans-serif` host font),
 metric (pixel channel difference above 40, 3 × 3 erosion, fail above 0.4 % area or a 576 px blob) and
 calibration are those of [CANONICAL_SPEC.md](CANONICAL_SPEC.md) section 9.1 and `tools/parity-core.mjs`.

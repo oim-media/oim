@@ -206,14 +206,15 @@ SHA-256 against the sealed `image_hash`.
 | `corrupt` | no | The metadata does not match the contract. |
 
 Keys: the player embeds the public keys published in `@oim-media/spec`'s
-`keys.json` (`v1` and `v2` at this release). A key it does not embed is requested
-from `https://api.oim.media/v1/media/keys`. A page can point that at its own
-backend with `window.OIM_PLAYER_CONFIG = { keysUrl: "..." }`, set before the
-player loads. The player never holds a private key.
+`keys.json` (`v1` and standby `v2` at this release) and verifies strictly
+offline. It never contacts `api.oim.media` or any remote key endpoint, and it
+never holds a private key.
 
-Network use: the `.oim` file itself, the key endpoint when needed, and the optional parts (Lottie, generative fills, pattern tiles)
-from the package's `dist/vendor/` when a file uses them. The player makes
-no analytics requests.
+Network use: the player runs in a strict zero-network sandbox. The only
+network request it ever makes is fetching the user's own `.oim` file when
+`src` is a URL (plus local package `dist/vendor/` assets for Lottie, generative
+fills, and pattern tiles when bundled on the page). The player makes no
+analytics or third-party requests.
 
 A valid signature proves the file has not changed since it was signed. It does not
 prove that the file is the original work: a `public` file can be re-signed by

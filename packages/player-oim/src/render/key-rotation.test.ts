@@ -29,17 +29,6 @@ const claveVieja = {
   not_after: F.not_after,
 };
 
-function elServidorPublicaSusClaves() {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({
-      ok: true,
-      headers: { get: () => 'application/json' },
-      json: async () => ({ keys: F.keys }),
-    }))
-  );
-}
-
 beforeEach(() => {
   vi.resetModules();
   // No IndexedDB in this environment: the cache must not be what makes it pass.
@@ -64,24 +53,49 @@ describe('key rotation', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('rejects what was signed with the old key AFTER retiring it', async () => {
+  it('rejects what was signed with the old key AFTER retiring it, with zero network', async () => {
+    const spy = vi.fn(() => Promise.reject(new Error('no deberia salir a la red')));
+    vi.stubGlobal('fetch', spy);
+
     const { EMBEDDED_KEYS } = await import('./keys');
     EMBEDDED_KEYS.push(claveVieja);
 
     const { verifyMetadataSignature } = await import('./security');
     expect(await verifyMetadataSignature(F.firmado_con_la_vieja_despues)).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
   });
 
-  it('an old player learns from the server the key it does not carry inside', async () => {
-    elServidorPublicaSusClaves();
+  it('an updated player embedding the new rotated key validates it with zero network', async () => {
+    const spy = vi.fn(() => Promise.reject(new Error('no deberia salir a la red')));
+    vi.stubGlobal('fetch', spy);
+
+    const nueva = F.keys.find((k: any) => k.kid === F.firmado_con_la_nueva.key_version);
+    const { EMBEDDED_KEYS } = await import('./keys');
+    EMBEDDED_KEYS.push(claveVieja, {
+      kid: nueva.kid,
+      jwk: { kty: 'EC', crv: 'P-256', x: nueva.x, y: nueva.y },
+    });
+
     const { verifyMetadataSignature } = await import('./security');
     expect(await verifyMetadataSignature(F.firmado_con_la_nueva)).toBe(true);
+    expect(spy).not.toHaveBeenCalled();
   });
 
-  it('an old player also respects the expiry the server publishes', async () => {
-    elServidorPublicaSusClaves();
+  it('a player without the new key refuses it locally without calling the server', async () => {
+    const spy = vi.fn(async () => ({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ keys: F.keys }),
+    }));
+    vi.stubGlobal('fetch', spy);
+
+    const { EMBEDDED_KEYS } = await import('./keys');
+    EMBEDDED_KEYS.push(claveVieja);
+
     const { verifyMetadataSignature } = await import('./security');
+    expect(await verifyMetadataSignature(F.firmado_con_la_nueva)).toBe(false);
     expect(await verifyMetadataSignature(F.firmado_con_la_vieja_despues)).toBe(false);
     expect(await verifyMetadataSignature(F.firmado_con_la_vieja_antes)).toBe(true);
+    expect(spy).not.toHaveBeenCalled();
   });
 });

@@ -5,7 +5,6 @@
  */
 
 import OimWorker from './worker.js?worker&inline';
-import { keysEndpoint } from './keys.js';
 
 export interface WorkerReply {
   id?: number;
@@ -85,9 +84,7 @@ export function createWorkerVerifier(makeWorker: () => WorkerLike) {
       const id = nextId++;
       return new Promise<WorkerReply>((resolve, reject) => {
         pending.set(id, { resolve, reject });
-        // The worker has no `window`: without this it would always ask the
-        // default endpoint, whatever the page configured.
-        w.postMessage({ id, blob, hostname, origin, keysUrl: keysEndpoint() });
+        w.postMessage({ id, blob, hostname, origin });
       });
     },
     stats() {

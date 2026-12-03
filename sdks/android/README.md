@@ -91,7 +91,7 @@ Other sources: `loadFromUri(context, uri)` for a file picked by the user, `loadF
 | `allowStaleCacheOnNetworkError` | `true` | Serve the cached copy as `DegradedFromCache` when the network fails. |
 | `frequencyPromotionThreshold` | `3` | Opens before a file is promoted in the cache. |
 
-Signatures: call `sdk.syncPublicKeys()` once (it fetches `https://api.oim.media/v1/media/keys`) so files are verified against the current keys. A file that fails verification loads with `asset.verification.isRefused = true`; `OimPlayerView` then shows a refusal notice instead of the work.
+Signatures: the SDK embeds the current public keys (`v1` and standby `v2`) and verifies signatures 100% offline out of the box without any outbound network call. Optionally, a host app can explicitly call `sdk.syncPublicKeys()` (which fetches `https://api.oim.media/v1/media/keys`) if it chooses to refresh keys. A file that fails verification loads with `asset.verification.isRefused = true`; `OimPlayerView` then shows a refusal notice instead of the work.
 
 The SDK only shows `.oim` files: it has no gallery or catalog. The viewer app's `library.oim.media` browser lives in the app (`apps/viewer-android`).
 
@@ -105,7 +105,7 @@ The SDK only shows `.oim` files: it has no gallery or catalog. The viewer app's 
    - Lifecycle and prefetching: `prefetch(...)`, `syncPublicKeys(...)`, `pinAsCritical(...)`, `setPriority(...)`, `invalidate(...)`, `purgeExpired()`, `trimMemory(...)`, `clearAllCaches()` and `getCacheStats()`.
 
 2. **Public keys ([`OimKeysClient.kt`](oim-sdk/src/main/java/media/oim/sdk/network/OimKeysClient.kt))**
-   - `syncPublicKeys(apiBaseUrl)`: calls `GET https://api.oim.media/v1/media/keys` (falling back to `/keys`) and registers the ECDSA P-256 public keys (JWK) in `OimCanonicalizerAndVerifier`.
+   - Embedded keys (`v1` and standby `v2`) verify signatures offline by default. Optional explicit opt-in `syncPublicKeys(apiBaseUrl)` calls `GET https://api.oim.media/v1/media/keys` (falling back to `/keys`) and registers the ECDSA P-256 public keys (JWK) in `OimCanonicalizerAndVerifier`.
 
 3. **Binary parser and NDK ([`OimBinaryCodec.kt`](oim-sdk/src/main/java/media/oim/sdk/parser/OimBinaryCodec.kt), [`OimNativeBridge.kt`](oim-sdk/src/main/java/media/oim/sdk/ndk/OimNativeBridge.kt), [`oim-sdk/src/main/cpp/`](oim-sdk/src/main/cpp/))**
    - Zero-copy C++17 PNG scanner (`oim_png_scanner.hpp` + `oim_ndk_engine.cpp`), optionally built as `liboim_native.so` (`-O3`, `-march=armv8-a+crc` on `arm64-v8a`), with a transparent Kotlin fallback.

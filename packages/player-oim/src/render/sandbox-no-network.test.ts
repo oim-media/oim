@@ -8,9 +8,10 @@
 /**
  * A .oim is a sandbox: opening it does not connect to anyone.
  *
- * Product decision: the file behaves like any ordinary image. The ONLY request
- * accepted is the public key that the player does not already include. Each
- * test here closes a measured route that used to break this rule.
+ * Product decision: every player runs in a strict zero-network sandbox. The
+ * ONLY network request the player may ever make is fetching the user's own
+ * .oim file when loaded from a URL. Verification uses embedded public keys
+ * exclusively. Each test here closes a measured route that used to break this rule.
  */
 
 import { describe, it, expect } from "vitest";

@@ -13,13 +13,9 @@ import {
   ALTERED_FILE_ERROR,
   keyExpiredForFile
 } from './security.js';
-import { useKeysEndpoint } from './keys.js';
 
 self.onmessage = async function (e: MessageEvent) {
-  const { id, blob, origin, keysUrl } = e.data;
-  // There is no `window` here: the page's OIM_PLAYER_CONFIG never reaches this
-  // scope, so the address travels in the message.
-  useKeysEndpoint(keysUrl);
+  const { id, blob, origin } = e.data;
   try {
     const extracted = await extractOIM(blob);
     if (!extracted.metadata) {

@@ -662,9 +662,10 @@ is the profile of [BINARY_SPEC.md](BINARY_SPEC.md) section 5.1, **not** RFC 8785
 - Value: the 64 bytes `r ‖ s` (IEEE P1363, not ASN.1 DER), base64-encoded, in `signature`.
 - `key_version` names the signing key (`kid`), for example `v1` or `v2`. `signed_at` is an ISO 8601 timestamp with
   seconds and a time-zone designator, written by the signer and inside the signed bytes.
-- The public keys are published in [`keys.json`](keys.json) and by the signer at
-  `https://api.oim.media/v1/media/keys`. A reader embeds the keys it knows and fetches the list only for a
-  `key_version` it does not.
+- The public keys are published in [`keys.json`](keys.json) and mirrored at
+  `https://api.oim.media/v1/media/keys` for tooling and build-time packaging. Sandboxed players MUST embed the
+  public keys from `keys.json` and verify strictly offline; a player MUST NOT make automatic outbound network requests
+  to look up unknown keys.
 
 ### 6.4. Verification
 
@@ -673,9 +674,11 @@ A reader verifies in this order:
 1. Extract the document (section 2). No document: the file is a plain image (`no_metadata`).
 2. Validate the limits of section 5.3. A violation: `corrupt`, refuse.
 3. If `signature` or `key_version` is absent: `unsigned`.
-4. Otherwise rebuild the canonical form (6.2) and verify the signature with the key `key_version`. A number with
-   no canonical form, an unknown key, or a failed verification: `invalid_signature`, refuse. When the
-   embedded key fails, the reader MAY retry once with the key the server publishes for the same `kid`.
+4. Otherwise rebuild the canonical form (6.2) and verify the signature with the embedded key for `key_version`. A
+   number with no canonical form, an unknown key, or a failed verification: `invalid_signature`, refuse. Sandboxed
+   players MUST NOT issue outbound network calls during verification, even when `key_version` is unknown or
+   verification fails (the only network request permitted is fetching the user's `.oim` file itself when loaded
+   from a URL).
    (Informative: for older files the reference player also retries when the document has `creator_user_id`,
    keeping that field and using UTF-16 key order with no number normalisation. Writers and signers MUST NOT rely on it.)
 5. If the key was retired (`not_after` earlier than `signed_at`) the signature is invalid. A key the player no

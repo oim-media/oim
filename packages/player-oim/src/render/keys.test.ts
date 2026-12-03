@@ -4,10 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it, expect } from 'vitest';
-import { EMBEDDED_KEYS, embeddedKey, effectiveNotAfter, keysEndpoint, signatureIsWithinKeyWindow, keyExpiredAt, CLOCK_SKEW_MS } from './keys';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { EMBEDDED_KEYS, embeddedKey, effectiveNotAfter, signatureIsWithinKeyWindow, keyExpiredAt, CLOCK_SKEW_MS } from './keys';
 
 describe('keys', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('v1 comes embedded, so the common case needs no network', () => {
     const k = embeddedKey('v1');
     expect(k).not.toBeNull();
@@ -23,6 +25,14 @@ describe('keys', () => {
     expect(jwk.kty).toBe('EC');
     expect(jwk.jwk).toBeUndefined();
     expect(jwk.kid).toBeUndefined();
+  });
+
+  it('getPublicKey returns null for unknown kid without calling fetch', async () => {
+    const spy = vi.fn(() => Promise.reject(new Error('offline')));
+    vi.stubGlobal('fetch', spy);
+    const { getPublicKey } = await import('./security');
+    expect(await getPublicKey('v99')).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('an unknown kid is not invented', () => {
@@ -49,20 +59,7 @@ describe('keys', () => {
     expect(signatureIsWithinKeyWindow(key, undefined)).toBe(true);
   });
 
-  it('the worker can be told the endpoint: it has no window to read it from', async () => {
-    // The verification runs inside a Web Worker, where `window` does not exist.
-    // Without this, a page that configures its own backend was ignored there and
-    // the worker asked api.oim.media — silently, and only for self-hosters.
-    const { useKeysEndpoint } = await import('./keys');
-    useKeysEndpoint('https://mi-empresa.example/keys');
-    expect(keysEndpoint()).toBe('https://mi-empresa.example/keys');
-    useKeysEndpoint(null);
-    expect(keysEndpoint()).toBe('https://api.oim.media/v1/media/keys');
-  });
-
   it('a server key carries its own not_after', () => {
-    // Keys learned from the server were exempt from expiry until this: a
-    // retired key stayed trusted forever by whoever fetched it.
     expect(effectiveNotAfter('v9', { not_after: '2026-01-01T00:00:00Z' })).toBe('2026-01-01T00:00:00Z');
   });
 
@@ -90,13 +87,6 @@ describe('keys', () => {
   it('an unparseable signed_at is treated as missing', () => {
     const key = { kid: 'v1', jwk: {}, not_after: '2026-01-01T00:00:00Z' };
     expect(signatureIsWithinKeyWindow(key, 'yesterday afternoon')).toBe(true);
-  });
-
-  it('the endpoint defaults to api.oim.media and can be configured', () => {
-    expect(keysEndpoint()).toBe('https://api.oim.media/v1/media/keys');
-    (globalThis as any).OIM_PLAYER_CONFIG = { keysUrl: 'https://mi-empresa.example/keys' };
-    expect(keysEndpoint()).toBe('https://mi-empresa.example/keys');
-    delete (globalThis as any).OIM_PLAYER_CONFIG;
   });
 
   it('the player refuses a signature made after the key was retired', async () => {

@@ -7,9 +7,8 @@
 /**
  * The player's key set.
  *
- * Keys live here, embedded at build time, for one reason: a player already
- * pasted into someone else's page must verify files without asking anyone.
- * Asking on every render would send that page's visitors to our servers.
+ * Keys live here, embedded at build time, because the player runs in a strict
+ * zero-network sandbox: verifying a file never contacts any server.
  *
  * `not_after` is what makes rotation possible at all. Without it, a key
  * compromised tomorrow stays trusted forever by every copy already out there,
@@ -49,35 +48,11 @@ export const EMBEDDED_KEYS: PlayerKey[] = [
   },
 ];
 
-const DEFAULT_KEYS_URL = 'https://api.oim.media/v1/media/keys';
-
 export function embeddedKey(kid: string): PlayerKey | null {
   for (let i = 0; i < EMBEDDED_KEYS.length; i++) {
     if (EMBEDDED_KEYS[i].kid === kid) return EMBEDDED_KEYS[i];
   }
   return null;
-}
-
-let _endpointDelEntorno: string | null = null;
-
-/**
- * Tells THIS scope where to ask for keys.
- *
- * Verification runs inside a Web Worker, which has no `window` and so never
- * sees `OIM_PLAYER_CONFIG`: a page pointing at its own backend was obeyed on the
- * main thread and ignored in the worker, which kept asking api.oim.media. The
- * main thread passes the address in the message and the worker sets it here.
- */
-export function useKeysEndpoint(url?: string | null): void {
-  _endpointDelEntorno = typeof url === 'string' && url ? url : null;
-}
-
-/** Where to ask for a key we do not know. Configurable so a fork is not tied to us. */
-export function keysEndpoint(): string {
-  if (_endpointDelEntorno) return _endpointDelEntorno;
-  const cfg = (globalThis as any).OIM_PLAYER_CONFIG;
-  const url = cfg && typeof cfg.keysUrl === 'string' ? cfg.keysUrl : '';
-  return url || DEFAULT_KEYS_URL;
 }
 
 /**

@@ -28,11 +28,11 @@ describe("verificador compartido", () => {
     expect(f.created).toHaveLength(1);
   });
 
-  it("the message carries the address of the keys: the worker does not see the page's config", async () => {
+  it("the worker message carries no remote keys URL (verification is strictly offline)", async () => {
     const f = fabrica();
     const v = createWorkerVerifier(f.make);
     v.verify(new Blob(["x"]), "h", "o");
-    expect(f.created[0].mensajes[0].keysUrl).toBe("https://api.oim.media/v1/media/keys");
+    expect(f.created[0].mensajes[0].keysUrl).toBeUndefined();
   });
 
   it("pairs each response with its request even when they arrive in reverse order", async () => {

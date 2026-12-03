@@ -21,8 +21,11 @@ const manifest: TamperedManifest = JSON.parse(
 );
 
 describe('tampered 2.0 conformance vectors', { timeout: 15_000 }, () => {
+  let fetchSpy: ReturnType<typeof vi.fn>;
+
   beforeAll(() => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    fetchSpy = vi.fn().mockRejectedValue(new Error('offline'));
+    vi.stubGlobal('fetch', fetchSpy);
   });
 
   afterAll(() => {
@@ -33,7 +36,8 @@ describe('tampered 2.0 conformance vectors', { timeout: 15_000 }, () => {
     expect(manifest.cases.length).toBeGreaterThanOrEqual(4);
   });
 
-  it.each(manifest.cases)('refuses $file ($expected)', async ({ file, expected }) => {
+  it.each(manifest.cases)('refuses $file ($expected) with zero network calls', async ({ file, expected }) => {
+    fetchSpy.mockClear();
     const bytes = readFileSync(join(VECTORS_TAMPERED, file));
     const { metadata, imageHash } = await extractOIM(new Blob([bytes], { type: 'image/png' }));
     const isSigValid = await verifyMetadataSignature(metadata);
@@ -45,5 +49,6 @@ describe('tampered 2.0 conformance vectors', { timeout: 15_000 }, () => {
     });
     expect(verdict).toBe(expected);
     expect(isRefused(verdict)).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

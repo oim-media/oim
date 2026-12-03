@@ -4,160 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { embeddedKey, effectiveNotAfter, keysEndpoint, signatureIsWithinKeyWindow, keyExpiredAt, type PlayerKey } from './keys.js';
+import { embeddedKey, effectiveNotAfter, signatureIsWithinKeyWindow, keyExpiredAt, type PlayerKey } from './keys.js';
 import { hasNumberOutOfRange, serializeCanonical } from '../../../core/src/canonical.js';
-
-const _cachedKeys: Record<string, any> = {};
-let _keysFetchPromise: Promise<void> | null = null;
-let _hasAttemptedIdbLookup = false;
-let _idbLookupPromise: Promise<void> | null = null;
-
-function getCachedKeysIDB(): Promise<any[]> {
-  return new Promise((resolve) => {
-    if (typeof indexedDB === 'undefined') {
-      return resolve([]);
-    }
-    try {
-      const request = indexedDB.open("oim-player-keys", 1);
-      request.onupgradeneeded = (e: any) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains("keys")) {
-          db.createObjectStore("keys", { keyPath: "kid" });
-        }
-      };
-      request.onsuccess = (e: any) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains("keys")) {
-          resolve([]);
-          db.close();
-          return;
-        }
-        const transaction = db.transaction("keys", "readonly");
-        const store = transaction.objectStore("keys");
-        const req = store.getAll();
-        req.onsuccess = () => {
-          resolve(req.result || []);
-          db.close();
-        };
-        req.onerror = () => {
-          resolve([]);
-          db.close();
-        };
-      };
-      request.onerror = () => {
-        resolve([]);
-      };
-    } catch (_) {
-      resolve([]);
-    }
-  });
-}
-
-function saveKeysIDB(keys: any[]): Promise<void> {
-  return new Promise((resolve) => {
-    if (typeof indexedDB === 'undefined') {
-      return resolve();
-    }
-    try {
-      const request = indexedDB.open("oim-player-keys", 1);
-      request.onupgradeneeded = (e: any) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains("keys")) {
-          db.createObjectStore("keys", { keyPath: "kid" });
-        }
-      };
-      request.onsuccess = (e: any) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains("keys")) {
-          resolve();
-          db.close();
-          return;
-        }
-        const transaction = db.transaction("keys", "readwrite");
-        const store = transaction.objectStore("keys");
-        keys.forEach((key) => {
-          store.put(key);
-        });
-        transaction.oncomplete = () => {
-          resolve();
-          db.close();
-        };
-        transaction.onerror = () => {
-          resolve();
-          db.close();
-        };
-      };
-      request.onerror = () => {
-        resolve();
-      };
-    } catch (_) {
-      resolve();
-    }
-  });
-}
 
 export async function getPublicKey(kid: string): Promise<any> {
   // Always a plain JWK, never the PlayerKey wrapper: callers feed this straight
   // into crypto.subtle.importKey, and a two-shaped return is a trap for them.
   const local = embeddedKey(kid);
-  if (local) return local.jwk;
-
-  if (_cachedKeys[kid]) return _cachedKeys[kid];
-
-  if (!_hasAttemptedIdbLookup) {
-    if (!_idbLookupPromise) {
-      _idbLookupPromise = getCachedKeysIDB().then((keys) => {
-        keys.forEach((k) => {
-          _cachedKeys[k.kid] = k;
-        });
-        _hasAttemptedIdbLookup = true;
-      });
-    }
-    await _idbLookupPromise;
-    if (_cachedKeys[kid]) return _cachedKeys[kid];
-  }
-
-  await fetchServerKeys();
-
-  return _cachedKeys[kid];
-}
-
-function fetchServerKeys(): Promise<void> {
-  if (!_keysFetchPromise) {
-    _keysFetchPromise = (async function() {
-      try {
-        const url = keysEndpoint();
-        const resp = await fetch(url).catch(() => null);
-        let data: any = null;
-        if (resp && resp.ok) {
-          const contentType = resp.headers.get('content-type') || '';
-          if (contentType.indexOf('application/json') !== -1) {
-            try {
-              data = await resp.json();
-            } catch (_) {}
-          }
-        }
-
-        if (data && Array.isArray(data.keys)) {
-          for (let i = 0; i < data.keys.length; i++) {
-            const k = data.keys[i];
-            _cachedKeys[k.kid] = k;
-          }
-          await saveKeysIDB(data.keys);
-        }
-      } catch (err) {
-        console.warn('[OimPlayer::Security] Failed to fetch public keys from server:', err);
-      }
-    })();
-  }
-
-  return _keysFetchPromise;
-}
-
-/** Returns the key published by the server for this kid, bypassing the pinned fallbacks. */
-export async function getServerPublicKey(kid: string): Promise<any | null> {
-  await fetchServerKeys();
-  return _cachedKeys[kid] || null;
+  return local ? local.jwk : null;
 }
 
 export { serializeCanonical };
@@ -204,8 +58,6 @@ export async function verifyMetadataSignature(metadata: any, origin?: string): P
     };
 
     let isValid = await verifyWithJwk(keyJwk, canonicalBytes);
-    // The key that actually verified decides the retirement window.
-    let verifyingJwk = keyJwk;
 
     // Backward-compatibility fallback: files published before the
     // creator_user_id exclusion change were signed keeping that field at the root.
@@ -233,24 +85,9 @@ export async function verifyMetadataSignature(metadata: any, origin?: string): P
       isValid = await verifyWithJwk(keyJwk, legacyBytes);
     }
 
-    // The pinned fallback key may be stale (e.g. the server rotated its keypair
-    // under the same kid). Before declaring the file tampered, retry with the
-    // key currently published by the server.
-    if (!isValid) {
-      try {
-        const serverJwk = await getServerPublicKey(metadata.key_version);
-        if (serverJwk && (serverJwk.x !== keyJwk.x || serverJwk.y !== keyJwk.y)) {
-          console.warn('[OimPlayer::Security] Pinned key failed; retrying with the key published by the server for kid:', metadata.key_version);
-          isValid = await verifyWithJwk(serverJwk, canonicalBytes);
-          if (isValid) verifyingJwk = serverJwk;
-        }
-      } catch (_) { /* network failure — keep pinned-key result */ }
-    }
-
     if (isValid) {
-      // The window of the key that verified; the embedded one still caps it.
-      const not_after = effectiveNotAfter(metadata.key_version, verifyingJwk);
-      const key = { kid: metadata.key_version, jwk: verifyingJwk, not_after };
+      const not_after = effectiveNotAfter(metadata.key_version, keyJwk);
+      const key = { kid: metadata.key_version, jwk: keyJwk, not_after };
       if (!signatureIsWithinKeyWindow(key, metadata.signed_at)) {
         console.error('[OimPlayer::Security] Signature made after this key was retired.');
         return false;
@@ -347,9 +184,7 @@ export function securityVerdict(input: VerdictInput): SecurityStatus {
 export async function keyExpiredForFile(metadata: any, now: number = Date.now()): Promise<boolean> {
   const kid = metadata && metadata.key_version;
   if (!kid) return false;
-  if (embeddedKey(kid)) return keyExpiredAt(kid, null, now);
-  const serverJwk = await getServerPublicKey(kid);
-  return keyExpiredAt(kid, serverJwk, now);
+  return keyExpiredAt(kid, null, now);
 }
 
 /** The seal scheme the backend writes in `image_hash_alg`: SHA-256 of the IDAT payloads. */

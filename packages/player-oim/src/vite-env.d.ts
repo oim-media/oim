@@ -11,3 +11,6 @@ declare module '*?worker&inline' {
   const workerConstructor: new () => Worker;
   export default workerConstructor;
 }
+
+/** Replaced at build time: true only in the separate testing build (`oim-player.testing.js`). */
+declare const __OIM_TESTING__: boolean;

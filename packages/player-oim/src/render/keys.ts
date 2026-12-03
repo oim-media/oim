@@ -48,9 +48,45 @@ export const EMBEDDED_KEYS: PlayerKey[] = [
   },
 ];
 
+const B64URL = /^[A-Za-z0-9_-]{1,100}$/;
+
+/**
+ * TESTING BUILD ONLY. Extra trusted keys a page declares for local e2e.
+ * Strict: malformed entries are dropped, only the public EC P-256 fields are
+ * kept, and a kid that is embedded is never shadowed. Never throws.
+ */
+export function sanitizeTestKeys(raw: unknown): PlayerKey[] {
+  const out: PlayerKey[] = [];
+  if (!Array.isArray(raw)) return out;
+  for (const item of raw.slice(0, 16)) {
+    const kid = item && typeof item.kid === 'string' ? item.kid : '';
+    const jwk = item && item.jwk;
+    if (!kid || kid.length > 64 || EMBEDDED_KEYS.some((k) => k.kid === kid) || out.some((k) => k.kid === kid)) continue;
+    if (!jwk || jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !B64URL.test(jwk.x) || !B64URL.test(jwk.y)) continue;
+    out.push({ kid, jwk: { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y } });
+  }
+  return out;
+}
+
+// The verify worker cannot see the page global: the page thread sends the keys in the message.
+let registeredTestKeys: PlayerKey[] = [];
+
+/** Page thread: the keys the page declared, ready to send to the worker. */
+export function readTestKeys(): PlayerKey[] {
+  return __OIM_TESTING__ ? sanitizeTestKeys((globalThis as any).__OIM_TEST_TRUSTED_KEYS__) : [];
+}
+
+/** Worker side: remember the keys that came in the message. */
+export function registerTestKeys(raw: unknown): void {
+  if (__OIM_TESTING__) registeredTestKeys = sanitizeTestKeys(raw);
+}
+
 export function embeddedKey(kid: string): PlayerKey | null {
   for (let i = 0; i < EMBEDDED_KEYS.length; i++) {
     if (EMBEDDED_KEYS[i].kid === kid) return EMBEDDED_KEYS[i];
+  }
+  if (__OIM_TESTING__) {
+    return registeredTestKeys.find((k) => k.kid === kid) || readTestKeys().find((k) => k.kid === kid) || null;
   }
   return null;
 }

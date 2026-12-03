@@ -245,3 +245,12 @@ These are deprecated: they are accepted and stored, but do nothing. Removed in 2
 
 Apache-2.0. Lottie is third-party and carries its own licence; see
 `dist/THIRD_PARTY_NOTICES` in the published package. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Testing build (local e2e only)
+
+`@oim-media/player-oim/testing` (`dist/oim-player.testing.js`) is the same player plus a hook that trusts extra
+signing keys declared by the page through `globalThis.__OIM_TEST_TRUSTED_KEYS__` (an array of
+`{ kid, jwk: { kty: 'EC', crv: 'P-256', x, y } }`). It lets an end-to-end suite verify files signed by a local
+backend's development key. Malformed entries are dropped, private fields are stripped and an embedded `kid` is
+never replaced. **Never serve it to users**: it only affects the page that loads it, and the normal bundle
+(`dist/oim-player.js`) contains no trace of the hook.

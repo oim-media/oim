@@ -16,7 +16,7 @@
   "main": "./dist/esm/index.js",
   "types": "./src/index.d.ts",
   "scripts": {
-    "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && vite build --mode generative && vite build --mode patterns && vite build && vite build --mode esm && node ../../tools/third-party-notices.mjs @oim-media/player-oim dist",
+    "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && vite build --mode generative && vite build --mode patterns && vite build && vite build --mode esm && vite build --mode testing && node ../../tools/third-party-notices.mjs @oim-media/player-oim dist",
     "dev": "vite build --watch",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -37,6 +37,7 @@
     "dist/esm",
     "README.md",
     "dist/oim-player.js",
+    "dist/oim-player.testing.js",
     "dist/vendor",
     "dist/THIRD_PARTY_NOTICES",
     "src/index.d.ts",
@@ -58,6 +59,7 @@
       "import": "./dist/esm/index.js"
     },
     "./cdn": "./dist/oim-player.js",
+    "./testing": "./dist/oim-player.testing.js",
     "./package.json": "./package.json"
   }
 }

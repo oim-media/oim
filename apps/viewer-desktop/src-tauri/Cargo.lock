@@ -282,7 +282,7 @@ checksum = "72503af1e72be411d74ca45cd6b309878fcb35354e252fc2a3a8bda3a97082a0"
 name = "bitflags"
 version = "1.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1.37.28a"
+checksum = "bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1.37.38a"
 
 [[package]]
 name = "bitflags"
@@ -2590,7 +2590,7 @@ dependencies = [
 
 [[package]]
 name = "oim-viewer"
-version = "1.37.2"
+version = "1.37.3"
 dependencies = [
  "reqwest",
  "serde",
@@ -3090,7 +3090,7 @@ dependencies = [
 name = "redox_users"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "60dc65c0ff1a7ae1294b0c67b9f14baf70b64440401.37.271787bfac1038fc0"
+checksum = "60dc65c0ff1a7ae1294b0c67b9f14baf70b64440401.37.371787bfac1038fc0"
 dependencies = [
  "libredox",
  "thiserror 2.0.21",

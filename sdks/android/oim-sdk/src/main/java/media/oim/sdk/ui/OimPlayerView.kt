@@ -2549,7 +2549,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
         } else {
             if (fillColor != Color.Transparent) drawPath(preset, fillColor)
             // The web draws it in an <svg> the size of its box, which clips the stroke's miter points.
-            if (strokeColor != Color.Transparent && strokeWidthPx > 0f) clipRect { drawPath(preset, strokeColor, style = Stroke(strokeWidthPx)) }
+            if (strokeColor != Color.Transparent && strokeWidthPx > 0f) {
+                if (presetStrokeClipsToBox(geoShape)) clipRect { drawPath(preset, strokeColor, style = Stroke(strokeWidthPx)) }
+                else drawPath(preset, strokeColor, style = Stroke(strokeWidthPx))
+            }
         }
         return
     }

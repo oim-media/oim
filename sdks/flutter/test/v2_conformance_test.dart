@@ -43,11 +43,11 @@ void main() {
     }
   });
 
-  test('all tampered 2.0 vectors are refused with the expected status', () {
+  test('all tampered 2.0 vectors are refused and unknown ancillary chunk is verified', () {
     final tamperedDir = Directory(p.normalize(p.join(Directory.current.path, '..', '..', 'packages', 'spec', 'vectors-tampered')));
     final manifest = jsonDecode(File(p.join(tamperedDir.path, 'manifest.json')).readAsStringSync()) as Map<String, dynamic>;
     final cases = (manifest['cases'] as List).cast<Map<String, dynamic>>();
-    expect(cases.length, greaterThanOrEqualTo(4));
+    expect(cases.length, greaterThanOrEqualTo(5));
     for (final entry in cases) {
       final fileName = entry['file'] as String;
       final expected = entry['expected'] as String;
@@ -59,6 +59,17 @@ void main() {
           ? OimSecurityStatus.imageMismatch
           : OimSecurityStatus.invalidSignature;
       expect(status, want, reason: '$fileName');
+    }
+
+    final accepted = (manifest['accepted'] as List).cast<Map<String, dynamic>>();
+    expect(accepted.length, greaterThanOrEqualTo(1));
+    for (final entry in accepted) {
+      final fileName = entry['file'] as String;
+      final bytes = File(p.join(tamperedDir.path, fileName)).readAsBytesSync();
+      final res = extractOIM(bytes);
+      final status = verifyOim(res);
+      expect(isRefused(status), isFalse, reason: '$fileName should be accepted, got $status');
+      expect(status, OimSecurityStatus.verified, reason: '$fileName');
     }
   });
 

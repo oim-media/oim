@@ -21,6 +21,18 @@
       "file": "tampered-signature.oim.png",
       "expected": "invalid_signature",
       "reason": "1 byte flipped inside the 64-byte IEEE P1363 ECDSA signature (metadata and IDAT intact) with valid PNG CRC-32."
+    },
+    {
+      "file": "tampered-idat-after-iend.oim.png",
+      "expected": "image_mismatch",
+      "reason": "Extra IDAT chunk appended after IEND with valid PNG CRC-32; readers scan past IEND so concatenated IDAT hash breaks."
+    }
+  ],
+  "accepted": [
+    {
+      "file": "valid-unknown-ancillary-chunk.oim.png",
+      "expected": "verified",
+      "reason": "Validly signed file with an extra unknown ancillary PNG chunk (uNkN, valid CRC-32) inserted before IEND; compliant readers MUST ignore unknown ancillary chunks and verify the document."
     }
   ]
 }

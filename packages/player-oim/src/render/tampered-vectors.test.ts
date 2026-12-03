@@ -14,6 +14,7 @@ const VECTORS_TAMPERED = join(__dirname, '..', '..', '..', 'spec', 'vectors-tamp
 
 interface TamperedManifest {
   cases: Array<{ file: string; expected: 'image_mismatch' | 'invalid_signature' }>;
+  accepted: Array<{ file: string; expected: 'verified' | 'verified_authorless' | 'image_unsealed' }>;
 }
 
 const manifest: TamperedManifest = JSON.parse(
@@ -32,8 +33,9 @@ describe('tampered 2.0 conformance vectors', { timeout: 15_000 }, () => {
     vi.unstubAllGlobals();
   });
 
-  it('ships at least 4 tampered fixtures in the manifest', () => {
-    expect(manifest.cases.length).toBeGreaterThanOrEqual(4);
+  it('ships at least 5 tampered fixtures and an accepted unknown-chunk boundary fixture', () => {
+    expect(manifest.cases.length).toBeGreaterThanOrEqual(5);
+    expect(manifest.accepted.length).toBeGreaterThanOrEqual(1);
   });
 
   it.each(manifest.cases)('refuses $file ($expected) with zero network calls', async ({ file, expected }) => {
@@ -49,6 +51,22 @@ describe('tampered 2.0 conformance vectors', { timeout: 15_000 }, () => {
     });
     expect(verdict).toBe(expected);
     expect(isRefused(verdict)).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(manifest.accepted)('accepts $file ($expected) with zero network calls', async ({ file, expected }) => {
+    fetchSpy.mockClear();
+    const bytes = readFileSync(join(VECTORS_TAMPERED, file));
+    const { metadata, imageHash } = await extractOIM(new Blob([bytes], { type: 'image/png' }));
+    const isSigValid = await verifyMetadataSignature(metadata);
+    const verdict = securityVerdict({
+      isSigned: Boolean(metadata?.signature && metadata?.key_version),
+      isSigValid,
+      metadata,
+      imageHash,
+    });
+    expect(verdict).toBe(expected);
+    expect(isRefused(verdict)).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

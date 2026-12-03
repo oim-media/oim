@@ -19,6 +19,7 @@ const files = readdirSync(VECTORS_2).filter((f) => f.endsWith('.oim.png'));
 
 interface TamperedManifest {
   cases: Array<{ file: string; expected: 'image_mismatch' | 'invalid_signature' }>;
+  accepted: Array<{ file: string; expected: 'verified' | 'verified_authorless' | 'image_unsealed' }>;
 }
 
 const tampered: TamperedManifest = JSON.parse(
@@ -33,8 +34,9 @@ describe('oim verify on 2.0 files', () => {
 });
 
 describe('oim verify on tampered 2.0 files', () => {
-  it('ships at least 4 tampered fixtures in the manifest', () => {
-    expect(tampered.cases.length).toBeGreaterThanOrEqual(4);
+  it('ships at least 5 tampered fixtures and an accepted unknown-chunk boundary fixture', () => {
+    expect(tampered.cases.length).toBeGreaterThanOrEqual(5);
+    expect(tampered.accepted.length).toBeGreaterThanOrEqual(1);
   });
 
   it.each(tampered.cases)('refuses $file ($expected)', async ({ file, expected }) => {
@@ -45,5 +47,10 @@ describe('oim verify on tampered 2.0 files', () => {
     } else {
       expect(issues.some((i) => i.includes('Invalid cryptographic signature'))).toBe(true);
     }
+  });
+
+  it.each(tampered.accepted)('accepts $file ($expected)', async ({ file }) => {
+    const { issues } = await verifyBytes(readFileSync(join(VECTORS_TAMPERED, file)));
+    expect(issues).toEqual([]);
   });
 });

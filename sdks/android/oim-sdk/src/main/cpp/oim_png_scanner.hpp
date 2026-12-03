@@ -64,6 +64,7 @@ inline int scan_png_chunks_zero_copy(
     }
 
     size_t cursor = 8;
+    bool saw_iend = false;
     while (cursor + 12 <= size) {
         const uint32_t length = read_be32(buffer + cursor);
         const uint32_t fourcc = read_be32(buffer + cursor + 4);
@@ -71,6 +72,7 @@ inline int scan_png_chunks_zero_copy(
         const size_t crc_offset = data_offset + length;
 
         if (crc_offset + 4 > size) {
+            if (saw_iend) break;
             return -2;
         }
 
@@ -94,7 +96,7 @@ inline int scan_png_chunks_zero_copy(
         }
 
         cursor = crc_offset + 4;
-        if (fourcc == kChunkIEND) break;
+        if (fourcc == kChunkIEND) saw_iend = true;
     }
 
     return static_cast<int>(out_chunks.size());

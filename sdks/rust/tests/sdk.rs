@@ -204,7 +204,7 @@ fn every_tampered_vector_is_refused() {
     let manifest: Value =
         serde_json::from_str(&fs::read_to_string(dir.join("manifest.json")).unwrap()).unwrap();
     let cases = manifest["cases"].as_array().unwrap();
-    assert!(cases.len() >= 4, "found {} tampered cases", cases.len());
+    assert!(cases.len() >= 5, "found {} tampered cases", cases.len());
     for case in cases {
         let file = case["file"].as_str().unwrap();
         let expected = case["expected"].as_str().unwrap();
@@ -217,6 +217,22 @@ fn every_tampered_vector_is_refused() {
         };
         assert_eq!(got, want, "tampered fixture {file}");
         assert!(is_refused(got), "tampered fixture {file} must be refused");
+    }
+
+    let accepted = manifest["accepted"].as_array().unwrap();
+    assert!(
+        !accepted.is_empty(),
+        "expected >= 1 accepted boundary fixture"
+    );
+    for case in accepted {
+        let file = case["file"].as_str().unwrap();
+        let bytes = fs::read(dir.join(file)).unwrap();
+        let got = status(&bytes);
+        assert_eq!(got, SecurityStatus::Verified, "boundary fixture {file}");
+        assert!(
+            !is_refused(got),
+            "boundary fixture {file} must not be refused"
+        );
     }
 }
 

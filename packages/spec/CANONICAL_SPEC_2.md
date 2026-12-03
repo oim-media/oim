@@ -77,6 +77,14 @@ pre-release string `2.0.0-draft.1` and are not re-signed: that string is still a
 A `.oim` is a conforming PNG (ISO/IEC 15948) that starts with the 8-byte PNG signature. Any viewer that
 does not know OIM shows it as an ordinary image. The pixels are the **base picture** (section 2.4).
 
+- **Unknown ancillary chunks:** Readers MUST ignore unknown ancillary PNG chunks (chunks whose first type byte is
+  lowercase per ISO/IEC 15948, such as `iCCP`, `pHYs`, non-OIM `tEXt`, retired `OIM_Seal`, or unknown private chunks
+  like `uNkN`) placed before `IEND`. Because the signature seals `OIM_Data` and the concatenated `IDAT` payloads
+  (section 6.5), an extra unsigned ancillary chunk does not break verification (`verified`).
+- **Scanning past `IEND`:** When collecting `IDAT` chunks for the image seal (section 6.5), readers MUST continue
+  scanning well-formed PNG chunks even after `IEND` so a smuggled trailing `IDAT` chunk changes `sha256-idat` and is
+  refused as `image_mismatch`.
+
 ### 2.2. The document chunk
 
 The document is stored in one ancillary text chunk:
@@ -718,9 +726,9 @@ reference. A vector has no `.expected.json`: the
 expectation is the golden. Known differences of a renderer go in an `exceptions.json` beside the goldens, with a
 reason; an excepted vector that passes fails the run.
 
-Negative security fixtures live in `vectors-tampered/` together with `vectors-tampered/manifest.json`: signed 2.0
-files altered after signing (modified `IDAT` bytes, appended `IDAT` chunks, mutated layer metadata, and invalid
-signatures) that every compliant reader MUST refuse with the declared verdict (`image_mismatch` or `invalid_signature`).
+Security boundary and negative fixtures live in `vectors-tampered/` together with `vectors-tampered/manifest.json`:
+- `cases` (5 tampered 2.0 files): files altered after signing (modified `IDAT` bytes, appended `IDAT` chunk before `IEND`, smuggled `IDAT` chunk appended after `IEND`, mutated layer metadata, and invalid signatures) that every compliant reader MUST refuse with the declared verdict (`image_mismatch` or `invalid_signature`).
+- `accepted`: a validly signed 2.0 file carrying an extra unknown ancillary PNG chunk (`uNkN`) before `IEND` that every compliant reader MUST ignore and verify as `verified`.
 
 Procedure (800 px wide, device pixel ratio 1, animations disabled, white background, `sans-serif` host font),
 metric (pixel channel difference above 40, 3 × 3 erosion, fail above 0.4 % area or a 576 px blob) and

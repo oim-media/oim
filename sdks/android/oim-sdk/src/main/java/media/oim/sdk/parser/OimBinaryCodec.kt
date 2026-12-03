@@ -108,6 +108,7 @@ object OimBinaryCodec {
         var winningPayloadOffset = -1
         var winningPayloadLength = 0
         var allCrcsValid = true
+        var sawIend = false
 
         while (cursor + 12 <= bytes.size) {
             val length = readBeInt(bytes, cursor)
@@ -116,6 +117,7 @@ object OimBinaryCodec {
             val crcOffset = dataOffset + length
 
             if (length < 0 || crcOffset + 4 > bytes.size) {
+                if (sawIend) break
                 throw OimError.TruncatedChunk(cursor)
             }
 
@@ -172,7 +174,7 @@ object OimBinaryCodec {
 
             chunkIndex++
             cursor = crcOffset + 4
-            if (type == "IEND") break
+            if (type == "IEND") sawIend = true
         }
 
         val scanAndHashUs = (System.nanoTime() - tScanStart) / 1000L
@@ -335,7 +337,6 @@ object OimBinaryCodec {
                 idatFound = true
             }
             cursor += 12 + len
-            if (type == "IEND") break
         }
         return if (idatFound) digest.digest().joinToString("") { "%02x".format(it) } else ""
     }

@@ -69,8 +69,9 @@ class SpecConformanceTest {
     @Test
     fun tamperedVectors_areRefused() {
         val dir = resourceDir("vectors-tampered")
-        val cases = JSONObject(File(dir, "manifest.json").readText()).getJSONArray("cases")
-        assertTrue("expected >= 4 tampered fixtures, got ${cases.length()}", cases.length() >= 4)
+        val manifest = JSONObject(File(dir, "manifest.json").readText())
+        val cases = manifest.getJSONArray("cases")
+        assertTrue("expected >= 5 tampered fixtures, got ${cases.length()}", cases.length() >= 5)
         for (i in 0 until cases.length()) {
             val entry = cases.getJSONObject(i)
             val fileName = entry.getString("file")
@@ -92,6 +93,18 @@ class SpecConformanceTest {
                 }
                 else -> throw AssertionError("Unexpected expected verdict '$expected' for $fileName")
             }
+        }
+
+        val accepted = manifest.getJSONArray("accepted")
+        assertTrue("expected >= 1 accepted boundary fixture", accepted.length() >= 1)
+        for (i in 0 until accepted.length()) {
+            val fileName = accepted.getJSONObject(i).getString("file")
+            val bytes = File(dir, fileName).readBytes()
+            val asset = OimBinaryCodec.decodeAndVerify(bytes, fileName, decodeBitmap = false)
+            val v = asset.verification
+            assertFalse("$fileName must be accepted: ${v.reason}", v.isRefused)
+            assertTrue("$fileName signature must verify", v.signatureValid)
+            assertTrue("$fileName image hash must match", v.imageHashMatches)
         }
     }
 

@@ -220,13 +220,19 @@ fn every_tampered_vector_is_refused() {
     }
 
     let accepted = manifest["accepted"].as_array().unwrap();
-    assert!(!accepted.is_empty(), "expected >= 1 accepted boundary fixture");
+    assert!(
+        !accepted.is_empty(),
+        "expected >= 1 accepted boundary fixture"
+    );
     for case in accepted {
         let file = case["file"].as_str().unwrap();
         let bytes = fs::read(dir.join(file)).unwrap();
         let got = status(&bytes);
         assert_eq!(got, SecurityStatus::Verified, "boundary fixture {file}");
-        assert!(!is_refused(got), "boundary fixture {file} must not be refused");
+        assert!(
+            !is_refused(got),
+            "boundary fixture {file} must not be refused"
+        );
     }
 }
 

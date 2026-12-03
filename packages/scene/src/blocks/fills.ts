@@ -114,7 +114,9 @@ export function pictureNode(el: HTMLElement, paint: Picture): HTMLImageElement {
   if (paint.src.startsWith("data:image/")) img.src = paint.src;
   img.alt = "";
   img.draggable = false;
-  Object.assign(img.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", display: "block", pointerEvents: "none", objectFit: paint.fit ?? "cover" });
+  Object.assign(img.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", display: "block", pointerEvents: "none", objectFit: paint.fit ?? "cover",
+    // The layer keeps overflow visible for its shadow: the picture takes its corners itself.
+    borderRadius: "inherit" });
   const transforms: string[] = [];
   if (paint.crop) {
     // The zoom spills past the layer: the layer clips it, as the player does for an image layer.

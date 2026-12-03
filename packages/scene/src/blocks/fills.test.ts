@@ -67,6 +67,11 @@ describe("applyFills", () => {
     expect(el.querySelector("img")!.style.transform).toBe("scale(2)");
   });
 
+  it("a picture takes its layer's corners, since the layer keeps overflow visible for its shadow", () => {
+    const el = paint([{ kind: "image", src: "data:image/png;base64,AA==" }]);
+    expect(el.querySelector("img")!.style.borderRadius).toBe("inherit");
+  });
+
   it("an image paint is a picture node above the background, and a data: picture only", () => {
     const el = paint([{ kind: "image", src: "data:image/png;base64,AA==", fit: "contain" }]);
     const img = el.querySelector("img")!;

@@ -7,10 +7,13 @@ package media.oim.sdk
 
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
 import media.oim.sdk.model.OimError
+import media.oim.sdk.model.ReeditPermission
+import media.oim.sdk.model.SecurityStatus
 import media.oim.sdk.parser.OimBinaryCodec
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +64,35 @@ class SpecConformanceTest {
         checkNotNull(asset.document) { "not parsed" }
         check(!asset.verification.isRefused) { "refused: ${asset.verification.reason}" }
         check(asset.verification.signatureValid) { "signature invalid: ${asset.verification.reason}" }
+    }
+
+    @Test
+    fun tamperedVectors_areRefused() {
+        val dir = resourceDir("vectors-tampered")
+        val cases = JSONObject(File(dir, "manifest.json").readText()).getJSONArray("cases")
+        assertTrue("expected >= 4 tampered fixtures, got ${cases.length()}", cases.length() >= 4)
+        for (i in 0 until cases.length()) {
+            val entry = cases.getJSONObject(i)
+            val fileName = entry.getString("file")
+            val expected = entry.getString("expected")
+            val bytes = File(dir, fileName).readBytes()
+            val asset = OimBinaryCodec.decodeAndVerify(bytes, fileName, decodeBitmap = false)
+            val v = asset.verification
+            assertTrue("$fileName must be refused", v.isRefused)
+            assertEquals("$fileName reedit permission must drop to AUTHOR_ONLY", ReeditPermission.AUTHOR_ONLY, v.effectiveReeditPermission)
+            when (expected) {
+                "image_mismatch" -> {
+                    assertEquals("$fileName status", SecurityStatus.REFUSED_TAMPERED, v.status)
+                    assertTrue("$fileName signature should still be valid", v.signatureValid)
+                    assertFalse("$fileName image hash must not match", v.imageHashMatches)
+                }
+                "invalid_signature" -> {
+                    assertEquals("$fileName status", SecurityStatus.INVALID_SIGNATURE, v.status)
+                    assertFalse("$fileName signature must be invalid", v.signatureValid)
+                }
+                else -> throw AssertionError("Unexpected expected verdict '$expected' for $fileName")
+            }
+        }
     }
 
     @Test

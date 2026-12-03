@@ -34,6 +34,7 @@ jobs:
           out=tools/player-next/dist
           mkdir -p "$out/player/v1"
           cp -r packages/player-oim/dist/. "$out/"
+          rm -f "$out/oim-player.testing.js" # local e2e only, never served
           cp -r packages/player-oim/dist/oim-player.js packages/player-oim/dist/vendor packages/player-oim/dist/THIRD_PARTY_NOTICES "$out/player/v1/"
           printf '/*\n  Cache-Control: public, max-age=0, must-revalidate\n  X-Robots-Tag: noindex\n  Access-Control-Allow-Origin: *\n' > "$out/_headers"
           printf "${GITHUB_SHA}\n" > "$out/commit.txt"

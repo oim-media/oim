@@ -5,6 +5,7 @@
  */
 
 import OimWorker from './worker.js?worker&inline';
+import { readTestKeys } from './keys.js';
 
 export interface WorkerReply {
   id?: number;
@@ -84,7 +85,9 @@ export function createWorkerVerifier(makeWorker: () => WorkerLike) {
       const id = nextId++;
       return new Promise<WorkerReply>((resolve, reject) => {
         pending.set(id, { resolve, reject });
-        w.postMessage({ id, blob, hostname, origin });
+        // Empty (and dead code) outside the testing build.
+        const testKeys = readTestKeys();
+        w.postMessage(testKeys.length ? { id, blob, hostname, origin, testKeys } : { id, blob, hostname, origin });
       });
     },
     stats() {

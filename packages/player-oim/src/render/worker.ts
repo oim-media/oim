@@ -13,9 +13,11 @@ import {
   ALTERED_FILE_ERROR,
   keyExpiredForFile
 } from './security.js';
+import { registerTestKeys } from './keys.js';
 
 self.onmessage = async function (e: MessageEvent) {
-  const { id, blob, origin } = e.data;
+  const { id, blob, origin, testKeys } = e.data;
+  registerTestKeys(testKeys);
   try {
     const extracted = await extractOIM(blob);
     if (!extracted.metadata) {

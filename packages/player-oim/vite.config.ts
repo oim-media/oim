@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { defineConfig } from 'vite';
+import { defineConfig, type UserConfig } from 'vite';
 import { resolve } from 'path';
 import { mkdirSync, copyFileSync, existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { createHash } from 'crypto';
@@ -89,7 +89,16 @@ function sriDefines(build: boolean): Record<string, string> {
 // `--mode esm` builds the npm package: ES module, Lottie and core left as
 // real imports for the consumer's bundler (it code-splits the dynamic import),
 // no CDN files. The default build is the single-file iife served by the CDN.
-export default defineConfig(({ command, mode }) => VENDOR_PARTS[mode] ? {
+// `--mode testing` builds `dist/oim-player.testing.js`: the default build plus a hook
+// that trusts keys a page declares, for local e2e only. Everywhere else the constant
+// is false and the bundler removes the hook.
+export default defineConfig(({ command, mode }) => withTestingFlag(mode, buildConfig(command, mode)));
+
+function withTestingFlag(mode: string, config: UserConfig): UserConfig {
+  return { ...config, define: { ...config.define, __OIM_TESTING__: String(mode === 'testing') } };
+}
+
+function buildConfig(command: string, mode: string): UserConfig { return VENDOR_PARTS[mode] ? {
   plugins: [copyVendorPlugin(VENDOR_PARTS[mode].file)],
   publicDir: false,
   build: {
@@ -109,7 +118,7 @@ export default defineConfig(({ command, mode }) => VENDOR_PARTS[mode] ? {
   },
   worker: { format: 'es' }
 } : ({
-  plugins: [versionedCopyPlugin()],
+  plugins: mode === 'testing' ? [] : [versionedCopyPlugin()],
   publicDir: false,
   define: {
     __OIM_LOTTIE_VERSION__: JSON.stringify(LOTTIE_VERSION),
@@ -135,7 +144,7 @@ export default defineConfig(({ command, mode }) => VENDOR_PARTS[mode] ? {
     lib: {
       entry: resolve(import.meta.dirname, 'src/index.ts'),
       name: 'OimPlayer',
-      fileName: () => 'oim-player.js',
+      fileName: () => (mode === 'testing' ? 'oim-player.testing.js' : 'oim-player.js'),
       formats: ['iife']
     },
     outDir: 'dist',
@@ -147,4 +156,4 @@ export default defineConfig(({ command, mode }) => VENDOR_PARTS[mode] ? {
   worker: {
     format: 'es'
   }
-}));
+}); }

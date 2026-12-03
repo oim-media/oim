@@ -42,7 +42,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 - core: an auto-width text compiles to `maxWidth: 100cqw` instead of `"none"`, so players no longer wrap it at 80 % of the canvas.
 - android: an uncoloured path still clips an image fill; curved artistic text drops linear text.
 - native: match the web on shape strokes, generative fills and the arrow preset.
-- shopify: the banner section paints the PNG before the player script loads.
+- liquid themes: the banner section paints the PNG before the player script loads.
 
 ## 1.36.8
 

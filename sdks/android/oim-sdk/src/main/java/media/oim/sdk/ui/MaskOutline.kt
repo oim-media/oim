@@ -88,6 +88,9 @@ private val PRESET_UNIT = mapOf(
  * drawing fitted to its own bounds. Null for the rectangle and names the catalogue lacks.
  * shortcut: the bubble's corner radius scales with the box instead of staying round; draw it per size if a frame shows it.
  */
+/** Round shapes are CSS borders on the web (the centred stroke spills past the box); only the svg presets clip. */
+internal fun presetStrokeClipsToBox(name: String?): Boolean = name?.lowercase() !in setOf("circle", "pill")
+
 internal fun presetSilhouette(name: String?, w: Float, h: Float): Path? {
     val rect = Rect(0f, 0f, w, h)
     fun rounded(top: Float, bottom: Float) = Path().apply {

@@ -43,7 +43,8 @@
  * the format can change without the player being touched. Tying both numbers
  * together would make an internal fix look like a format break.
  */
-export const CONTRACT_VERSION = "1.37.3";
+export const CONTRACT_VERSION = "1.37.4";
+// 1.37.4: no format change; player-oim ships a separate testing build (`./testing`) for local end-to-end suites.
 // 1.37.3: no format change; image fills keep their layer's corners on the web, and Android keeps a circle's stroke outside its box.
 // 1.37.2: no format change; the Android SDK paints layer texture effects.
 // 1.37.1: no format change; the scene starts keyframe loops built while the player was paused.

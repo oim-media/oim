@@ -5,6 +5,11 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+## 1.37.4
+
+- player: `@oim-media/player-oim/testing` is a separate build that trusts extra signing keys declared by the page, so end-to-end suites can verify files signed by a local backend's development key. The normal bundle is unchanged and has no trace of the hook.
+- integrations: the Liquid banner section lives in `integrations/liquid-themes` and uses neutral wording.
+
 ## 1.37.3
 
 ## 1.37.2

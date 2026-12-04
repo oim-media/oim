@@ -180,3 +180,30 @@ describe('poster="only" never paints; metadata is the file document', () => {
     expect(meta.slots).toBeUndefined();
   });
 });
+
+describe('show-slots on a 2.0 poster (no base layer)', () => {
+  beforeEach(() => { document.body.innerHTML = ''; verdict = null; });
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  it('show-slots="false" from the start keeps the base: nothing else paints the work', async () => {
+    verdict = { security: 'verified', metadata: structuredClone(DOC_NO_BASE), announce: false };
+    const el = make({ src: 'art.oim', 'show-slots': 'false' });
+    await until(() => ready(el));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(slots(el)).toBe(0);
+    expect(shown(el)).toBe(true);
+  });
+
+  it('turning the layers off brings the base back, and on again fades it out', async () => {
+    verdict = { security: 'verified', metadata: structuredClone(DOC_NO_BASE), announce: false };
+    const el = make({ src: 'art.oim' });
+    await until(() => ready(el));
+    await until(() => base(el).style.display === 'none');
+    el.setAttribute('show-slots', 'false');
+    await until(() => base(el).style.display !== 'none');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(shown(el)).toBe(true);
+    el.setAttribute('show-slots', 'true');
+    await until(() => base(el).style.display === 'none');
+  });
+});

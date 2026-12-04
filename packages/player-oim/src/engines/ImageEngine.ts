@@ -52,6 +52,8 @@ export class ImageEngine extends EngineShell {
   fileMetadata: any = null;
   // Set for a 2.0 poster (no base layer) until its scene is up: its base picture then fades out.
   private _posterFade = false;
+  // A 2.0 poster: its base picture is the only thing that shows the work while no scene is mounted.
+  private _isPoster = false;
   /** What paints the layers. The 1.x renderer above it keeps only the shell until it is removed. */
   _scene: Scene | null = null;
 
@@ -118,12 +120,18 @@ export class ImageEngine extends EngineShell {
       this._scene?.destroy();
       this._scene = null;
       overlay.innerHTML = '';
+      // Layers off (or not paintable): the poster's base must show again, and fade out when a scene returns.
+      if (this._isPoster && this._baseImg) {
+        this._baseImg.style.display = '';
+        this._baseImg.classList.remove('oim-base--faded');
+        this._posterFade = true;
+      }
     }
     this._buildA11y();
     this.updateViewportSize();
     this.updateScale();
     this._viewport?.classList.add('oim-viewport--ready');
-    this.sceneReady();
+    if (this._scene) this.sceneReady();
   }
 
   applyPalette(): void {
@@ -439,7 +447,7 @@ export class ImageEngine extends EngineShell {
     const self = this;
     // `only` mounts no scene: the view is not built, so no layer, font or upgrade chunk is loaded.
     const only = this.poster === 'only';
-    this._posterFade = !only && isV2(v.metadata) && !hasBaseLayer(v.metadata);
+    this._isPoster = this._posterFade = !only && isV2(v.metadata) && !hasBaseLayer(v.metadata);
     const file = structuredClone(v.metadata);
     this.fileMetadata = file;
     // Converted after its own copy: the view's cache is keyed on the object the renderer keeps.

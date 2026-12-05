@@ -59,7 +59,7 @@ function regla(selector: string): string {
 describe("the two scalings do not share a name", () => {
   it("the overlay scale with --oim-fit, which is the fit factor", () => {
     const r = regla(".oim-layer-overlay");
-    expect(r).toContain("scale(var(--oim-overlay-scale, var(--oim-fit");
+    expect(r).toContain("scale(var(--oim-fit");
   });
 
   /**
@@ -109,7 +109,7 @@ describe("the overlay does not request a permanent compositor layer", () => {
 
   it("and still scales with the fit factor", () => {
     // Removing `will-change` must not take the transform away with it.
-    expect(regla(".oim-layer-overlay")).toContain("scale(var(--oim-overlay-scale, var(--oim-fit");
+    expect(regla(".oim-layer-overlay")).toContain("scale(var(--oim-fit");
   });
 });
 

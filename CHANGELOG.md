@@ -5,6 +5,10 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+## 1.37.6
+
+- player: reverts the 1 px overlay overscan from 1.37.5. It scaled the overlay against the base image, so layers drifted up to 1 px toward the edges (parity bench mask zone 0.2 % → 2.0 %). The 1.37.5 poster fix stays.
+
 ## 1.37.5
 
 - player: a 2.0 poster whose layers are turned off shows its base image again instead of an empty frame.

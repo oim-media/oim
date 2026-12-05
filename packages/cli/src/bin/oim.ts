@@ -17,7 +17,7 @@ const program = new Command();
 program
   .name('oim')
   .description('Official command-line tool for the OIM ecosystem')
-  .version('1.37.4');
+  .version('1.37.5');
 
 program
   .command('inspect')

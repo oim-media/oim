@@ -5,6 +5,11 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+## 1.37.5
+
+- player: a 2.0 poster whose layers are turned off shows its base image again instead of an empty frame.
+- player: overlays get 1 px of overscan, so no hairline seam shows at fractional sizes.
+
 ## 1.37.4
 
 - player: `@oim-media/player-oim/testing` is a separate build that trusts extra signing keys declared by the page, so end-to-end suites can verify files signed by a local backend's development key. The normal bundle is unchanged and has no trace of the hook.

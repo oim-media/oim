@@ -597,11 +597,8 @@ export class ImageEngine extends EngineShell {
     // Layout width: no transform in it (neither the player's zoom nor a
     // parent's), so nothing to divide back out.
     const untransformedWidth = this._viewport.offsetWidth;
-    const untransformedHeight = this._viewport.offsetHeight;
     const canvasWidth = this.metadata && this.metadata.canvas ? (this.metadata.canvas.natural_width || this.metadata.canvas.width) : 0;
-    const canvasHeight = this.metadata && this.metadata.canvas ? (this.metadata.canvas.natural_height || this.metadata.canvas.height) : 0;
     const designWidth = this._doc?.canvas.width || (this.metadata && (this.metadata.artboardWidth || this.metadata.canvasWidth || this.metadata.canvas_width)) || canvasWidth || (this._baseImg && this._baseImg.naturalWidth) || 1080;
-    const designHeight = this._doc?.canvas.height || (this.metadata && (this.metadata.artboardHeight || this.metadata.canvasHeight || this.metadata.canvas_height)) || canvasHeight || (this._baseImg && this._baseImg.naturalHeight) || 1920;
     const scale = untransformedWidth / designWidth;
     // `--oim-fit`, not `--oim-scale`.
     //
@@ -615,16 +612,6 @@ export class ImageEngine extends EngineShell {
     // Measured on a real .oim, a 140px shape was painted at 90
     // instead of 112.
     this._viewport.style.setProperty('--oim-fit', scale.toFixed(6));
-    // Overscan the overlay by ~1px per edge so stacked full-bleed layers clipped to
-    // `.oim-player-viewport` (`overflow: hidden`) never land on a shared fractional
-    // pixel edge where underlying bright imagery bleeds through a dark overlay scrim.
-    const overlayScale = untransformedWidth > 0
-      ? Math.max(
-          (untransformedWidth + 2) / designWidth,
-          untransformedHeight > 0 ? (untransformedHeight + 2) / designHeight : 0,
-        )
-      : scale;
-    this._viewport.style.setProperty('--oim-overlay-scale', overlayScale.toFixed(6));
   }
 
   updateViewportSize(): void {

@@ -286,7 +286,10 @@ data class OimFilterSpec(
     val brightness: Float = 1f,
     val contrast: Float = 1f,
     val saturate: Float = 1f,
-    val blurPx: Float = 0f
+    val blurPx: Float = 0f,
+    /** A FILTER_PRESET_CSS name (noir, sepia...), applied before the adjustments. */
+    val preset: String? = null,
+    val hueRotateDeg: Float = 0f
 )
 
 data class OimTextMarkStyle(

@@ -321,6 +321,21 @@ class OimBinaryCodecTest {
     }
 
     @Test
+    fun aSharedImageFillKeepsItsFilterPreset() {
+        val v2Json = org.json.JSONObject(
+            """
+            { "oim": "2.0.0", "canvas": { "width": 100, "height": 100 }, "languages": ["es"],
+              "resources": { "res_a": { "kind": "image", "src": "https://x/y.webp", "filters": { "preset": "noir", "hueRotate": 30 } } },
+              "layers": [{ "id": "p", "type": "shape", "geometry": { "kind": "rect" }, "box": { "x": 0, "y": 0, "width": 10, "height": 10 },
+                           "fills": [{ "ref": "res_a" }] }] }
+            """.trimIndent()
+        )
+        val f = OimBinaryCodec.parseDocumentJson(v2Json).layers.single().style.imageFill!!.filters!!
+        assertEquals("noir", f.preset)
+        assertEquals("grayscale(1) contrast(1.6) brightness(0.9) hue-rotate(30.0deg)", media.oim.sdk.ui.mediaFilterCss(f))
+    }
+
+    @Test
     fun anExtraShadowPassPaintsOnlyThatShadow() {
         val v2Json = org.json.JSONObject(
             """

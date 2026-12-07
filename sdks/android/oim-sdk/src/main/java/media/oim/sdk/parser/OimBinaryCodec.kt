@@ -1630,8 +1630,10 @@ object OimBinaryCodec {
         val c = obj.optDouble("contrast", 1.0).takeIf { !it.isNaN() }?.toFloat() ?: 1f
         val s = obj.optDouble("saturate", 1.0).takeIf { !it.isNaN() }?.toFloat() ?: 1f
         val blur = obj.optDouble("blur", obj.optDouble("radius", 0.0)).takeIf { !it.isNaN() && it > 0.0 }?.toFloat() ?: 0f
-        if (b == 1f && c == 1f && s == 1f && blur == 0f) return null
-        return OimFilterSpec(brightness = b, contrast = c, saturate = s, blurPx = blur)
+        val hue = obj.optDouble("hueRotate", 0.0).takeIf { !it.isNaN() }?.toFloat() ?: 0f
+        val preset = obj.optString("preset", "").takeIf { it in media.oim.sdk.ui.FILTER_PRESET_CSS }
+        if (b == 1f && c == 1f && s == 1f && blur == 0f && hue == 0f && preset == null) return null
+        return OimFilterSpec(brightness = b, contrast = c, saturate = s, blurPx = blur, preset = preset, hueRotateDeg = hue)
     }
 
     private fun parseV2TextMarks(marksObj: JSONObject?): Map<String, OimTextMarkStyle> {

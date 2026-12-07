@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+## 1.38.1
+
 - scene: only layers with interactions take the pointer. A label or icon drawn over a button no longer swallows the click meant for the button.
 
 ## 1.38.0

@@ -156,6 +156,7 @@ import media.oim.sdk.animation.OimKeyframeSampler
 import media.oim.sdk.animation.OimTextAnimator
 import media.oim.sdk.crypto.Base64Codec
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
+import media.oim.sdk.model.OimShadow
 import media.oim.sdk.model.OimAnimationKind
 import media.oim.sdk.model.OimCornerRadii
 import media.oim.sdk.model.OimFilterSpec
@@ -559,7 +560,7 @@ fun OimPlayerView(
                             } else 0.dp
                             val handlesBlurInternally = isLayerBlurHandledInternally(layer)
 
-                            val paintLayerInstance: @Composable (Float, Boolean, Boolean) -> Unit = { copyOffsetX, mirrorCopy, dropShadow ->
+                            val paintLayerInstance: @Composable (Float, Boolean, Boolean, OimLayer) -> Unit = { copyOffsetX, mirrorCopy, dropShadow, painted ->
                                 OimAnchoredLayerBox(
                                     xPercent = layer.x.toFloat(),
                                     yPercent = layer.y.toFloat(),
@@ -587,6 +588,9 @@ fun OimPlayerView(
                                                 scaleY = flipScaleY * activeScale * kfState.s * loopAnim.scale * entranceAnim.scale
                                                 rotationZ = layer.rotationDeg.toFloat() + activeRotation + kfState.r + loopAnim.rotation
                                                 alpha = (activeAlpha * kfState.o * loopAnim.alpha * entranceAnim.alpha).coerceIn(0f, 1f)
+                                                if (layerAlphaClipsItsBlur(handlesBlurInternally, layerBlurSigmaPx)) {
+                                                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                                                }
                                             }
                                             .then(with(OimTextures) {
                                                 Modifier.oimTexture(
@@ -600,7 +604,7 @@ fun OimPlayerView(
                                             })
                                     ) {
                                         OimLayerNode(
-                                            layer = layer,
+                                            layer = painted,
                                             resolvedText = resolvedText,
                                             language = language,
                                             defaultLang = doc.defaultLanguage,
@@ -656,11 +660,14 @@ fun OimPlayerView(
                                     for (dropShadow in passes) for (copyIdx in 0..1) {
                                         val mirrorCopy = motionLoop.mirror && copyIdx == 1
                                         val copyOffsetX = baseShift + (if (copyIdx == 1) adjacentOffset else 0f)
-                                        paintLayerInstance(copyOffsetX, mirrorCopy, dropShadow)
+                                        paintLayerInstance(copyOffsetX, mirrorCopy, dropShadow, layer)
                                     }
                                 }
                             } else {
-                                paintLayerInstance(0f, false, true)
+                                // Back to front, like CSS: the last shadow is painted first.
+                                // shortcut: each extra shadow repaints the layer, so a translucent layer darkens; draw shadow-only passes if a file shows it.
+                                for (s in layer.style.extraShadows.asReversed()) paintLayerInstance(0f, false, true, layer.withShadow(s))
+                                paintLayerInstance(0f, false, true, layer)
                             }
                         }
                 }
@@ -3339,3 +3346,25 @@ internal fun computeAndroidExtrusionLayers(
         }
     }
 }
+
+/**
+ * A layer's opacity goes through an offscreen buffer the size of its box, which cuts a blur that
+ * spills past the box (a soft glow looked square). When the layer draws its own blur, the alpha
+ * is applied per draw instead.
+ */
+internal fun layerAlphaClipsItsBlur(handlesBlurInternally: Boolean, blurSigmaPx: Float): Boolean =
+    handlesBlurInternally && blurSigmaPx > 0f
+
+/** The layer with [s] as its only shadow, for one extra shadow pass. */
+internal fun OimLayer.withShadow(s: OimShadow): OimLayer = copy(
+    style = style.copy(
+        shadowEnabled = true,
+        shadowColorHex = s.colorHex,
+        shadowColorRole = s.colorRole,
+        shadowBlur = s.blur,
+        shadowOffsetX = s.offsetX,
+        shadowOffsetY = s.offsetY,
+        shadowOpacity = s.opacity,
+        extraShadows = emptyList(),
+    )
+)

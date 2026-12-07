@@ -391,6 +391,8 @@ data class OimLayerStyle(
     val shadowOffsetX: Float = 0f,
     val shadowOffsetY: Float = 0f,
     val shadowOpacity: Float = 0.35f,
+    /** Shadows after the first, in file order (the first one stays in the fields above). */
+    val extraShadows: List<OimShadow> = emptyList(),
     val glowEnabled: Boolean = false,
     val glowColorHex: String? = null,
     val glowColorRole: String? = null,
@@ -422,6 +424,16 @@ data class OimAnimationSpec(
 /**
  * Interactive layer/slot positioned on the normalized 0..100 OIM coordinate grid.
  */
+/** One `effects[]` shadow of a layer, in design px. */
+data class OimShadow(
+    val colorHex: String?,
+    val colorRole: String?,
+    val blur: Float,
+    val offsetX: Float,
+    val offsetY: Float,
+    val opacity: Float,
+)
+
 data class OimLayer(
     val id: String,
     val name: String? = null,

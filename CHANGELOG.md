@@ -5,6 +5,9 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- android: a layer draws every shadow in its `effects`, not just the first (stacked text shadows).
+- android: a blurred shape with opacity no longer gets its blur cut square at its box.
+
 ## 1.38.1
 
 - scene: only layers with interactions take the pointer. A label or icon drawn over a button no longer swallows the click meant for the button.

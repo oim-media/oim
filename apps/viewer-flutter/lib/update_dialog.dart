@@ -65,11 +65,11 @@ Future<void> showUpdateDialog(BuildContext context, AppRelease r, {String curren
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('Ahora no', 'Not now'))),
-        TextButton(onPressed: () => open(r.pageUrl), child: const Text('GitHub')),
         FilledButton(
           onPressed: () {
             Navigator.pop(ctx);
-            open(r.downloadUrl);
+            // The release page, not the asset: a download started from the app hung on some phones.
+            open(r.pageUrl);
           },
           child: Text(t('Descargar actualización', 'Download update')),
         ),

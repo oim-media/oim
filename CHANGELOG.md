@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- viewers (Android, Flutter): the update button opens the release page instead of starting the APK download, which hung on some phones.
+
 ## 1.38.2
 
 - android: a layer draws every shadow in its `effects`, not just the first (stacked text shadows).

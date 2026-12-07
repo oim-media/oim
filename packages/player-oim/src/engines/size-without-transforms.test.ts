@@ -45,3 +45,24 @@ describe("player size ignores its parent's transforms", () => {
     expect(m.host.style.getPropertyValue("--oim-fit") || m._viewport.style.getPropertyValue("--oim-fit")).toBe((360 / 900).toFixed(6));
   });
 });
+
+// At a fractional devicePixelRatio a whole CSS pixel is not a whole screen
+// pixel: the viewport's edge fell inside a pixel, and the base showed through
+// a full-bleed dark layer as a light line along the edge.
+describe("the viewport lands on whole device pixels", () => {
+  it("snaps its size to the device pixel grid and scales the layers from that size", () => {
+    const dpr = window.devicePixelRatio;
+    (window as any).devicePixelRatio = 1.25;
+    try {
+      const m = engineIn({ w: 453, h: 805 }, { w: 453, h: 805 });
+      m.updateViewportSize();
+      m.updateScale();
+      const w = parseFloat(m._viewport.style.width);
+      expect(Number.isInteger(Math.round(w * 1.25 * 1000) / 1000)).toBe(true);
+      expect(w).toBeCloseTo(452.8, 5);
+      expect(m._viewport.style.getPropertyValue("--oim-fit")).toBe((w / 900).toFixed(6));
+    } finally {
+      (window as any).devicePixelRatio = dpr;
+    }
+  });
+});

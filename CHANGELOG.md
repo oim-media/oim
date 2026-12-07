@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+## 1.38.0
+
 - format: a `setText` action takes one text per language (`value: { es, en }`) as well as a single text. The web player, Flutter and Android show the reader's language.
 
 ## 1.37.6

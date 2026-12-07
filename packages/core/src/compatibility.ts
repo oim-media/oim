@@ -50,8 +50,8 @@ export const CONTRACT_VERSION = "1.38.4";
 // 1.38.0: setText actions take one text per language (value: { lang: text }).
 // 1.38.1: no format change; only layers with interactions take the pointer.
 // 1.38.2: no format change; Android draws every shadow and keeps a translucent blur, and the web viewport snaps to device pixels.
-// 1.38.4: no format change; the Android reader applies media filter presets and hue rotation.
 // 1.38.3: no format change; the viewers' update button opens the release page.
+// 1.38.4: no format change; the Android reader applies media filter presets and hue rotation.
 // 1.37.3: no format change; image fills keep their layer's corners on the web, and Android keeps a circle's stroke outside its box.
 // 1.37.2: no format change; the Android SDK paints layer texture effects.
 // 1.37.1: no format change; the scene starts keyframe loops built while the player was paused.

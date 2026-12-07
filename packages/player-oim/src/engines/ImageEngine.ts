@@ -596,7 +596,10 @@ export class ImageEngine extends EngineShell {
     if (!this._viewport) return;
     // Layout width: no transform in it (neither the player's zoom nor a
     // parent's), so nothing to divide back out.
-    const untransformedWidth = this._viewport.offsetWidth;
+    // The width this engine set, when it set one: offsetWidth rounds to whole CSS
+    // pixels, and a fit from the rounded width left the layers a fraction short of
+    // the snapped viewport.
+    const untransformedWidth = parseFloat(this._viewport.style.width) || this._viewport.offsetWidth;
     const canvasWidth = this.metadata && this.metadata.canvas ? (this.metadata.canvas.natural_width || this.metadata.canvas.width) : 0;
     const designWidth = this._doc?.canvas.width || (this.metadata && (this.metadata.artboardWidth || this.metadata.canvasWidth || this.metadata.canvas_width)) || canvasWidth || (this._baseImg && this._baseImg.naturalWidth) || 1080;
     const scale = untransformedWidth / designWidth;
@@ -674,8 +677,12 @@ export class ImageEngine extends EngineShell {
       }
     }
 
-    this._viewport.style.width = Math.round(width) + 'px';
-    this._viewport.style.height = Math.round(height) + 'px';
+    // Whole device pixels, not whole CSS pixels: at a fractional devicePixelRatio
+    // the edge fell inside a screen pixel and the base showed through a full-bleed
+    // dark layer as a light line along the edge.
+    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    this._viewport.style.width = Math.round(width * dpr) / dpr + 'px';
+    this._viewport.style.height = Math.round(height * dpr) / dpr + 'px';
   }
 
   _bindViewportEvents(): void {

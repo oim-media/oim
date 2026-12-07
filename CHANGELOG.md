@@ -7,6 +7,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 - android: a layer draws every shadow in its `effects`, not just the first (stacked text shadows).
 - android: a blurred shape with opacity no longer gets its blur cut square at its box.
+- player: the viewport snaps to whole device pixels and scales its layers from that exact size, so at a fractional devicePixelRatio the base no longer shows as a light line along the edge of a full-bleed dark layer.
 
 ## 1.38.1
 

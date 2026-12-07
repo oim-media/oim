@@ -493,6 +493,21 @@ describe("time and interaction", () => {
   });
 });
 
+describe("pointer", () => {
+  // A label above a button's background must not swallow the click meant for the button.
+  it("only layers with interactions take the pointer; the rest let it through", () => {
+    const host = document.createElement("div");
+    const scene = mount(host, doc([
+      shape({ id: "btn", interactions: [{ on: "press", actions: [{ type: "toggle", target: "panel" }] }] } as Partial<Layer>),
+      { id: "label", type: "text", box: { x: 100, y: 100, width: 200, height: 40 }, text: { content: { es: "Abrir" }, runs: [] } } as unknown as Layer,
+      shape({ id: "panel" }),
+    ]));
+    expect(scene.elementOf("btn")!.style.pointerEvents).toBe("auto");
+    expect(scene.elementOf("label")!.style.pointerEvents).toBe("none");
+    expect(scene.elementOf("panel")!.style.pointerEvents).toBe("none");
+  });
+});
+
 describe("duotone", () => {
   it("a duotone backdrop sees the layers under it through the shared two-tone filter, defined once", () => {
     const host = document.createElement("div");

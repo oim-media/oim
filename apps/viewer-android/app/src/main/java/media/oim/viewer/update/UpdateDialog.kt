@@ -56,7 +56,8 @@ fun UpdateDialog(release: AppRelease, current: String, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(onClick = { onDismiss(); uri.openUri(release.downloadUrl) }) {
+            // The release page, not the asset: a download started from the app hung on some phones.
+            Button(onClick = { onDismiss(); uri.openUri(release.pageUrl) }) {
                 Text(stringResource(R.string.update_download))
             }
         },

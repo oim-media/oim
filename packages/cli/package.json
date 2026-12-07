@@ -1,7 +1,7 @@
 {
   "name": "@oim-media/cli",
   "license": "Apache-2.0",
-  "version": "1.38.2",
+  "version": "1.38.3",
   "private": true,
   "description": "Official command-line tool (oim) for inspecting, verifying, extracting, packing, and upgrading .oim.png files",
   "type": "module",
@@ -23,13 +23,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@oim-media/core": "workspace:1.38.2",
+    "@oim-media/core": "workspace:1.38.3",
     "commander": "^15.1.0",
     "picocolors": "^1.1.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@oim-media/spec": "workspace:1.38.2",
+    "@oim-media/spec": "workspace:1.38.3",
     "@types/node": "^25.9.12",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"

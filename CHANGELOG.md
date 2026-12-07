@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+## 1.38.3
+
 - viewers (Android, Flutter): the update button opens the release page instead of starting the APK download, which hung on some phones.
 
 ## 1.38.2

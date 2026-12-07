@@ -3,7 +3,7 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.38.4
 
 - Android: image filters keep their preset (noir, sepia...) and hue rotation; a shared image resource with `filters: { preset: "noir" }` painted in colour.
 

@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- Android: image filters keep their preset (noir, sepia...) and hue rotation; a shared image resource with `filters: { preset: "noir" }` painted in colour.
+
 ## 1.38.3
 
 - viewers (Android, Flutter): the update button opens the release page instead of starting the APK download, which hung on some phones.

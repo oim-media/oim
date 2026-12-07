@@ -2847,33 +2847,17 @@ private fun buildCornerShape(
     )
 }
 
-private fun buildComposeColorFilter(filter: OimFilterSpec?): ColorFilter? {
-    if (filter == null) return null
-    val hasColorAdj = filter.brightness != 1f || filter.contrast != 1f || filter.saturate != 1f
-    if (!hasColorAdj) return null
+private fun buildComposeColorFilter(filter: OimFilterSpec?): ColorFilter? =
+    filter?.let { cssFilterMatrix(mediaFilterCss(it)) }?.let(ColorFilter::colorMatrix)
 
-    val matrix = ColorMatrix()
-    if (filter.saturate != 1f) {
-        val sat = ColorMatrix().apply { setToSaturation(filter.saturate.coerceAtLeast(0f)) }
-        matrix.timesAssign(sat)
-    }
-    if (filter.brightness != 1f || filter.contrast != 1f) {
-        val b = filter.brightness.coerceIn(0f, 3f)
-        val c = filter.contrast.coerceIn(0f, 3f)
-        val scale = b * c
-        val translate = 127.5f * (1f - c) * b
-        val bc = ColorMatrix(
-            floatArrayOf(
-                scale, 0f, 0f, 0f, translate,
-                0f, scale, 0f, 0f, translate,
-                0f, 0f, scale, 0f, translate,
-                0f, 0f, 0f, 1f, 0f
-            )
-        )
-        matrix.timesAssign(bc)
-    }
-    return ColorFilter.colorMatrix(matrix)
-}
+/** Same order as `mediaFilterCss` in @oim-media/core: preset, brightness, contrast, saturate, hue-rotate (blur is drawn apart). */
+internal fun mediaFilterCss(f: OimFilterSpec): String = buildList {
+    f.preset?.let { FILTER_PRESET_CSS[it] }?.let(::add)
+    if (f.brightness != 1f) add("brightness(${f.brightness})")
+    if (f.contrast != 1f) add("contrast(${f.contrast})")
+    if (f.saturate != 1f) add("saturate(${f.saturate})")
+    if (f.hueRotateDeg != 0f) add("hue-rotate(${f.hueRotateDeg}deg)")
+}.joinToString(" ")
 
 private val MARK_TAG_REGEX = Regex("^\\{(/?)([a-z][a-z0-9-]{0,23})\\}")
 

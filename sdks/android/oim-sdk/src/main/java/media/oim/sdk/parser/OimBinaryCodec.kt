@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import media.oim.sdk.crypto.Base64Codec
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
+import media.oim.sdk.model.OimShadow
 import media.oim.sdk.model.OimTextureEffect
 import media.oim.sdk.model.OimAnimationKind
 import media.oim.sdk.model.OimAnimationSpec
@@ -1004,6 +1005,7 @@ object OimBinaryCodec {
         var shadowOffsetX = 0f
         var shadowOffsetY = 0f
         var shadowOpacity = 1f
+        val extraShadows = mutableListOf<OimShadow>()
         var glowEnabled = false
         var glowColorHex: String? = null
         var glowColorRole: String? = null
@@ -1016,19 +1018,31 @@ object OimBinaryCodec {
             for (i in 0 until effectsArr.length()) {
                 val eff = effectsArr.optJSONObject(i) ?: continue
                 when (eff.optString("kind").lowercase()) {
-                    "shadow" -> if (!shadowEnabled) {
-                        shadowEnabled = true
+                    "shadow" -> {
                         val rawColor = eff.opt("color")
-                        shadowColorHex = resolveV2String(rawColor, varDefaults)?.ifBlank { null } ?: "rgba(0,0,0,0.25)"
-                        shadowColorRole = eff.optString("colorRole", "").ifBlank {
-                            (rawColor as? JSONObject)?.optString("var", "")?.ifBlank { null }
+                        val s = OimShadow(
+                            colorHex = resolveV2String(rawColor, varDefaults)?.ifBlank { null } ?: "rgba(0,0,0,0.25)",
+                            colorRole = eff.optString("colorRole", "").ifBlank {
+                                (rawColor as? JSONObject)?.optString("var", "")?.ifBlank { null }
+                            },
+                            blur = eff.optDouble("blur", 0.0).takeIf { !it.isNaN() }?.toFloat()?.coerceAtLeast(0f) ?: 0f,
+                            offsetX = eff.optDouble("x", 0.0).takeIf { !it.isNaN() }?.toFloat() ?: 0f,
+                            offsetY = eff.optDouble("y", 0.0).takeIf { !it.isNaN() }?.toFloat() ?: 0f,
+                            opacity = if (eff.has("opacity") && !eff.isNull("opacity")) {
+                                eff.optDouble("opacity", 1.0).takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0f, 1f) ?: 1f
+                            } else 1f,
+                        )
+                        if (shadowEnabled) {
+                            extraShadows += s
+                        } else {
+                            shadowEnabled = true
+                            shadowColorHex = s.colorHex
+                            shadowColorRole = s.colorRole
+                            shadowBlur = s.blur
+                            shadowOffsetX = s.offsetX
+                            shadowOffsetY = s.offsetY
+                            shadowOpacity = s.opacity
                         }
-                        shadowBlur = eff.optDouble("blur", 0.0).takeIf { !it.isNaN() }?.toFloat()?.coerceAtLeast(0f) ?: 0f
-                        shadowOffsetX = eff.optDouble("x", 0.0).takeIf { !it.isNaN() }?.toFloat() ?: 0f
-                        shadowOffsetY = eff.optDouble("y", 0.0).takeIf { !it.isNaN() }?.toFloat() ?: 0f
-                        shadowOpacity = if (eff.has("opacity") && !eff.isNull("opacity")) {
-                            eff.optDouble("opacity", 1.0).takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0f, 1f) ?: 1f
-                        } else 1f
                     }
                     "glow" -> if (!glowEnabled) {
                         glowEnabled = true
@@ -1339,6 +1353,7 @@ object OimBinaryCodec {
                     shadowOffsetX = shadowOffsetX,
                     shadowOffsetY = shadowOffsetY,
                     shadowOpacity = shadowOpacity,
+                    extraShadows = extraShadows.toList(),
                     glowEnabled = glowEnabled,
                     glowColorHex = glowColorHex,
                     glowColorRole = glowColorRole,

@@ -5,6 +5,7 @@
  */
 package media.oim.sdk
 
+import media.oim.sdk.ui.withShadow
 import media.oim.sdk.animation.OimKeyframeSampler
 import media.oim.sdk.animation.OimTextAnimator
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
@@ -296,6 +297,50 @@ class OimBinaryCodecTest {
         assertEquals(OimLayerKind.LOTTIE, l.kind)
         assertEquals("{\"v\":\"5\"}", l.lottieSrc)
         assertEquals(false, l.lottieLoop)
+    }
+
+    @Test
+    fun parseDocumentJson_v2KeepsEveryShadow() {
+        val v2Json = org.json.JSONObject(
+            """
+            {
+              "oim": "2.0.0", "canvas": { "width": 1080, "height": 1080 }, "languages": ["es"],
+              "layers": [{ "id": "t", "type": "shape", "geometry": { "kind": "rect" }, "box": { "x": 0, "y": 0, "width": 10, "height": 10 },
+                           "effects": [{ "kind": "shadow", "x": 9, "y": 9, "color": "#D4A017" },
+                                       { "kind": "shadow", "x": 18, "y": 18, "color": "#D9381E" },
+                                       { "kind": "shadow", "x": 27, "y": 27, "blur": 4, "color": "#1B4965" }] }]
+            }
+            """.trimIndent()
+        )
+        val s = OimBinaryCodec.parseDocumentJson(v2Json).layers.single().style
+        assertEquals(9f, s.shadowOffsetX, 0f)
+        assertEquals("#D4A017", s.shadowColorHex)
+        assertEquals(listOf(18f, 27f), s.extraShadows.map { it.offsetX })
+        assertEquals(listOf("#D9381E", "#1B4965"), s.extraShadows.map { it.colorHex })
+        assertEquals(4f, s.extraShadows[1].blur, 0f)
+    }
+
+    @Test
+    fun anExtraShadowPassPaintsOnlyThatShadow() {
+        val v2Json = org.json.JSONObject(
+            """
+            { "oim": "2.0.0", "canvas": { "width": 100, "height": 100 }, "languages": ["es"],
+              "layers": [{ "id": "t", "type": "shape", "geometry": { "kind": "rect" }, "box": { "x": 0, "y": 0, "width": 10, "height": 10 },
+                           "effects": [{ "kind": "shadow", "x": 1, "color": "#000000" }, { "kind": "shadow", "x": 5, "color": "#ff0000" }] }] }
+            """.trimIndent()
+        )
+        val layer = OimBinaryCodec.parseDocumentJson(v2Json).layers.single()
+        val pass = layer.withShadow(layer.style.extraShadows.single())
+        assertEquals(5f, pass.style.shadowOffsetX, 0f)
+        assertEquals("#ff0000", pass.style.shadowColorHex)
+        assertTrue(pass.style.extraShadows.isEmpty())
+    }
+
+    @Test
+    fun onlyALayerThatDrawsItsOwnBlurSkipsTheOffscreenAlpha() {
+        assertTrue(media.oim.sdk.ui.layerAlphaClipsItsBlur(true, 90f))
+        assertFalse(media.oim.sdk.ui.layerAlphaClipsItsBlur(true, 0f))
+        assertFalse(media.oim.sdk.ui.layerAlphaClipsItsBlur(false, 90f))
     }
 
     @Test

@@ -30,7 +30,7 @@ importing them needs `zod` installed alongside (an optional peer dependency).
 
 - `OimMetadataSchema`, `OvmMetadataSchema`, `OIMOrOVMMetadata` (from `@oim-media/core/schema`): Zod schemas of the
   metadata. Types `OIMMetadata`, `OVMMetadata`, `Slot`, `TextMark`, `Reveal`, ...
-- `CONTRACT_VERSION`: the contract version this build implements (`"1.38.1"`).
+- `CONTRACT_VERSION`: the contract version this build implements (`"1.38.2"`).
 - `BASE_CONTRACT_VERSION`, `PLAYER_CAPABILITIES`, `VERSION_BY_CAPABILITY`, `minVersionFor`.
 - `MAX_SLOTS`, `MAX_MARKS`, `MARK_NAME`, `PALETTE_NAME_PATTERN`, `CSS_GRADIENT_PATTERN`.
 

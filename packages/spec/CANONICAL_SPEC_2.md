@@ -410,9 +410,11 @@ reader's reduced-motion preference); it paints the resting state.
 
 `interactions` is an array (≤8) of `{ on, actions }`: `on` is `press` or `hover`; `actions` has 1..64 entries
 `{ type, target, value? }`: `type` is `show`, `hide`, `toggle`, `setText` or `play`; `target` is the `id` of a
-layer in the same document; `value` (≤10000 characters) is the new words for `setText`. A `press` runs its
+layer in the same document; `value` is the new words for `setText`: one text (≤10000 characters), or an
+object with one text per language (`{ "es": "Hola", "en": "Hi" }`). A `press` runs its
 actions and is not undone; a `hover` reverts its `show`, `hide` and `toggle` when the pointer leaves.
-`setText` replaces the words of the target for the current language. `play` runs the target's animations with
+`setText` replaces the words of the target for the current language; with one text per language it
+replaces each language it names, and the reader sees their own. `play` runs the target's animations with
 `on: "action"`.
 
 There are **no navigation actions**: an interaction cannot open a link, load a document, post a message or

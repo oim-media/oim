@@ -2591,8 +2591,22 @@
           "$ref": "#/$defs/__schema31"
         },
         "value": {
-          "type": "string",
-          "maxLength": 10000
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 10000
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 10000
+              }
+            }
+          ]
         }
       },
       "required": [

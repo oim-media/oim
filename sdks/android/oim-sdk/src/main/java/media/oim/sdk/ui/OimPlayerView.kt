@@ -366,8 +366,9 @@ fun OimPlayerView(
                         visibilityOverrides[action.target] = !current
                     }
                     "setText" -> {
-                        if (action.value != null) {
-                            textOverrides[action.target] = action.value
+                        val text = action.values?.let { OimCanonicalizerAndVerifier.resolveContent(it, language, doc.defaultLanguage).text } ?: action.value
+                        if (text != null) {
+                            textOverrides[action.target] = text
                         }
                     }
                     "play" -> {

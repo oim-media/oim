@@ -5,6 +5,8 @@
 // `engines/states.ts`. The shared rule is pinned by
 // packages/spec/action-cases.json.
 
+import 'localized_content.dart';
+
 class ResolvedActions {
   final Map<String, bool> visibility;
   final Map<String, String> texts;
@@ -14,7 +16,9 @@ class ResolvedActions {
 /// What a list of actions does to the layers it names, given their current
 /// visibility. A layer missing from [current] counts as visible. `play` is
 /// not a visibility change and is left to the caller.
-ResolvedActions resolveActions(List<dynamic>? actions, Map<String, bool> current) {
+/// A `setText` with one text per language shows the [lang] one.
+// shortcut: resolved at the moment of the action; a later language switch keeps that text. Store the map if that matters.
+ResolvedActions resolveActions(List<dynamic>? actions, Map<String, bool> current, [String lang = oimDefaultLanguage]) {
   final visibility = <String, bool>{};
   final texts = <String, String>{};
   for (final a in actions ?? const []) {
@@ -29,7 +33,8 @@ ResolvedActions resolveActions(List<dynamic>? actions, Map<String, bool> current
       case 'toggle':
         visibility[target] = !(current[target] ?? true);
       case 'setText':
-        texts[target] = a['value']?.toString() ?? '';
+        final v = a['value'];
+        texts[target] = v is Map ? resolveContent(v, lang) : v?.toString() ?? '';
     }
   }
   return ResolvedActions(visibility, texts);

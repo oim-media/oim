@@ -354,7 +354,8 @@ export const interactionSchema = z
           .object({
             type: z.enum(["show", "hide", "toggle", "setText", "play"]),
             target: id,
-            value: z.string().max(10000).optional(),
+            // setText: one text, or one per language.
+            value: z.union([z.string().max(10000), z.record(z.string(), z.string().max(10000))]).optional(),
           })
           .strict(),
       )

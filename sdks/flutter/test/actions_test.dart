@@ -15,7 +15,7 @@ void main() {
   for (final c in cases) {
     test(c['name'], () {
       final current = (c['current'] as Map).map((k, v) => MapEntry(k as String, v as bool));
-      final got = resolveActions(c['actions'] as List, current);
+      final got = resolveActions(c['actions'] as List, current, (c['lang'] as String?) ?? 'es');
       expect(got.visibility, c['expected']['visibility']);
       expect(got.texts, c['expected']['texts']);
     });

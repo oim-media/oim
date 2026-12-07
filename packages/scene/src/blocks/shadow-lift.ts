@@ -27,13 +27,13 @@ export function liftShadow(el: HTMLElement, filter: string): HTMLElement {
     }
     lift.style.filter = filter;
     el.style.filter = "";
-    el.style.pointerEvents = "auto";
+    // The scene decides who takes the pointer (only layers with interactions); keep its choice.
+    if (!el.style.pointerEvents) el.style.pointerEvents = "auto";
     return lift;
   }
   el.style.filter = filter;
   if (wrap) {
     wrap.replaceWith(el);
-    el.style.pointerEvents = "";
   }
   return el;
 }

@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- scene: only layers with interactions take the pointer. A label or icon drawn over a button no longer swallows the click meant for the button.
+
 ## 1.38.0
 
 - format: a `setText` action takes one text per language (`value: { es, en }`) as well as a single text. The web player, Flutter and Android show the reader's language.

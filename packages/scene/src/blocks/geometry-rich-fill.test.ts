@@ -46,8 +46,8 @@ describe("a gradient, pattern or generative fill on a figure is cut to the figur
 describe("a masked figure keeps its shadow", () => {
   const shadow = { kind: "shadow", x: 0, y: 8, blur: 1, color: "#52525B" };
 
-  it("the shadow is drawn by a wrapper outside the mask, and the layer keeps its pointer", () => {
-    const el = paint({ geometry: icon, fills: [radial], effects: [shadow] });
+  it("the shadow is drawn by a wrapper outside the mask, and an interactive layer keeps its pointer", () => {
+    const el = paint({ geometry: icon, fills: [radial], effects: [shadow], interactions: [{ on: "press", actions: [{ type: "play", target: "s" }] }] });
     const wrap = el.parentElement!;
     expect(wrap.hasAttribute("data-oim-shadow-lift")).toBe(true);
     expect(wrap.style.filter).toContain("drop-shadow");

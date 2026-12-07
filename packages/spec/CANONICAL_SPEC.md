@@ -321,7 +321,7 @@ interface OimStateConfig {
 interface OimStateAction {
   target: string;                   // ID of the target slot (1 to 128 chars)
   type: "show" | "hide" | "toggle" | "setText" | "play"; // "play" added in 1.22.0
-  value?: string;                   // Value to apply (e.g. new text if type is setText, max 10000 chars)
+  value?: string | Record<string, string>; // setText: new text (max 10000 chars), or one per language
 }
 ```
 

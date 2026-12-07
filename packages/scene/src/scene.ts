@@ -362,7 +362,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       for (const [id, v] of Object.entries(visibility)) setVisible(id, v);
       for (const [id, value] of Object.entries(texts)) {
         const t = entries.get(id)?.layer.text;
-        if (t) api.update(id, { text: { ...t, content: { ...t.content, [lang]: value } } } as Partial<Layer>);
+        if (t) api.update(id, { text: { ...t, content: { ...t.content, ...(typeof value === "string" ? { [lang]: value } : value) } } } as Partial<Layer>);
       }
     }
   };

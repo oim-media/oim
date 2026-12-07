@@ -1241,7 +1241,8 @@ object OimBinaryCodec {
                                     OimStateAction(
                                         target = target,
                                         type = t,
-                                        value = if (act.has("value") && !act.isNull("value")) act.optString("value") else null
+                                        value = if (act.has("value") && !act.isNull("value") && act.optJSONObject("value") == null) act.optString("value") else null,
+                                        values = act.optJSONObject("value")?.let { o -> o.keys().asSequence().associateWith { o.optString(it) } }
                                     )
                                 )
                             }

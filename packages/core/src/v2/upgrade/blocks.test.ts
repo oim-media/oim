@@ -456,6 +456,12 @@ describe("animations, motion and interactions", () => {
     expect(layer({ states: { active: { actions: [{ target: "g1", type: "toggle" }] } } }, "geo", { slot: { isInteractive: true } }).interactions).toHaveLength(1);
   });
 
+  it("a setText with one text per language is carried as is", () => {
+    const value = { es: "Hola", en: "Hi" };
+    const result = layer({ isInteractive: true, states: { active: { actions: [{ target: "t", type: "setText", value }] } } });
+    expect(result.interactions?.[0].actions[0]).toEqual({ type: "setText", target: "t", value });
+  });
+
   it("a state that acts on other layers is an interaction, not an animation", () => {
     const result = layer({ isInteractive: true, states: { hover: { actions: [{ target: "g1", type: "toggle" }], transitionDuration: 0 } } });
     expect(result.interactions).toEqual([{ on: "hover", actions: [{ type: "toggle", target: "g1" }] }]);

@@ -14,7 +14,8 @@ export interface StateAction {
 
 export interface ResolvedActions {
   visibility: Record<string, boolean>;
-  texts: Record<string, string>;
+  /** A setText's words: one text for the reader's language, or one per language. */
+  texts: Record<string, string | Record<string, string>>;
 }
 
 /**
@@ -45,7 +46,7 @@ export function resolveActions(
   currentVisibility: Record<string, boolean>
 ): ResolvedActions {
   const visibility: Record<string, boolean> = {};
-  const texts: Record<string, string> = {};
+  const texts: ResolvedActions["texts"] = {};
 
   if (!actions || actions.length === 0) {
     return { visibility, texts };
@@ -64,7 +65,8 @@ export function resolveActions(
     } else if (act.type === "toggle") {
       visibility[targetId] = !currentVis;
     } else if (act.type === "setText") {
-      texts[targetId] = act.value !== undefined && act.value !== null ? String(act.value) : "";
+      const v = act.value;
+      texts[targetId] = v && typeof v === "object" ? (v as Record<string, string>) : v !== undefined && v !== null ? String(v) : "";
     }
   }
 

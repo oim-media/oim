@@ -206,7 +206,9 @@ data class OimKeyframe(
 data class OimStateAction(
     val target: String,
     val type: String, // "show", "hide", "toggle", "setText", "play"
-    val value: String? = null
+    val value: String? = null,
+    /** A `setText` with one text per language; wins over [value]. */
+    val values: Map<String, String>? = null
 )
 
 data class OimInteractiveState(

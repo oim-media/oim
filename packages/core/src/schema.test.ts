@@ -251,6 +251,12 @@ describe('the declared interactivity', () => {
     expect(stateActionSchema.safeParse({ target: "x", type: "navigate" }).success).toBe(false);
   });
 
+  it('setText takes one text, or one per language', () => {
+    expect(stateActionSchema.safeParse({ target: "x", type: "setText", value: "Hola" }).success).toBe(true);
+    expect(stateActionSchema.safeParse({ target: "x", type: "setText", value: { es: "Hola", en: "Hi" } }).success).toBe(true);
+    expect(stateActionSchema.safeParse({ target: "x", type: "setText", value: { es: 3 } }).success).toBe(false);
+  });
+
   it('an action without a target is not an action', () => {
     expect(stateActionSchema.safeParse({ type: "show" }).success).toBe(false);
     expect(stateActionSchema.safeParse({ target: "", type: "show" }).success).toBe(false);

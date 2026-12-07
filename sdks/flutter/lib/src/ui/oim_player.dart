@@ -235,7 +235,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
           }
         }
       }
-      final res = resolveActions(actions, current);
+      final res = resolveActions(actions, current, _lang);
       _visible.addAll(res.visibility);
       _texts.addAll(res.texts);
     });

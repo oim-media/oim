@@ -91,11 +91,14 @@ function hoverLook(ctx: UpgradeContext, state: V1Object, layer: DraftLayer): Ani
 
 const ACTIONS = new Set(["show", "hide", "toggle", "setText", "play"]);
 
+const isTextMap = (v: unknown): v is Record<string, string> =>
+  !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((t) => typeof t === "string");
+
 function stateInteraction(state: V1Object, on: "hover" | "press"): Interaction | undefined {
   const actions = (Array.isArray(state.actions) ? state.actions : [])
     .map(asObject)
     .filter((a): a is V1Object => !!a && typeof a.target === "string" && typeof a.type === "string" && ACTIONS.has(a.type))
-    .map((a) => ({ type: a.type as never, target: a.target as string, ...(typeof a.value === "string" ? { value: a.value } : {}) }));
+    .map((a) => ({ type: a.type as never, target: a.target as string, ...(typeof a.value === "string" || isTextMap(a.value) ? { value: a.value as never } : {}) }));
   return actions.length > 0 ? { on, actions } : undefined;
 }
 

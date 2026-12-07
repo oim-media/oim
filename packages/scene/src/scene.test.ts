@@ -479,6 +479,18 @@ describe("time and interaction", () => {
     scene.elementOf("btn")!.click();
     expect(scene.elementOf("label")!.textContent).toContain("Adiós");
   });
+
+  it("setText with one text per language writes every language and shows the reader's", () => {
+    const host = document.createElement("div");
+    const scene = mount(host, { ...doc([
+      { id: "label", type: "text", box: { x: 0, y: 0, width: 200, height: 40 }, text: { content: { es: "Hola", en: "Hi" }, runs: [] } } as unknown as Layer,
+      shape({ id: "btn", interactions: [{ on: "press", actions: [{ type: "setText", target: "label", value: { es: "Adiós", en: "Bye" } }] }] } as unknown as Partial<Layer>),
+    ]), languages: ["es", "en"] } as OimDocument, { language: "en" });
+    scene.elementOf("btn")!.click();
+    expect(scene.elementOf("label")!.textContent).toContain("Bye");
+    scene.setMode({ language: "es" });
+    expect(scene.elementOf("label")!.textContent).toContain("Adiós");
+  });
 });
 
 describe("duotone", () => {

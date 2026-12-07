@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- format: a `setText` action takes one text per language (`value: { es, en }`) as well as a single text. The web player, Flutter and Android show the reader's language.
+
 ## 1.37.6
 
 - player: reverts the 1 px overlay overscan from 1.37.5. It scaled the overlay against the base image, so layers drifted up to 1 px toward the edges (parity bench mask zone 0.2 % → 2.0 %). The 1.37.5 poster fix stays.

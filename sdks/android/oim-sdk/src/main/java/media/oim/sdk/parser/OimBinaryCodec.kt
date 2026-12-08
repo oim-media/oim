@@ -898,7 +898,8 @@ object OimBinaryCodec {
         varDefaults: Map<String, Any>,
         outLayers: MutableList<OimLayer>,
         inheritedAnimations: List<JSONObject> = emptyList(),
-        inheritedOpacity: Double = 1.0
+        inheritedOpacity: Double = 1.0,
+        groups: List<media.oim.sdk.model.OimGroupRef> = emptyList()
     ) {
         val rawType = lObj.optString("type", "text").lowercase().trim()
         val id = lObj.optString("id", "v2_${outLayers.size}")
@@ -932,7 +933,8 @@ object OimBinaryCodec {
                         varDefaults = varDefaults,
                         outLayers = outLayers,
                         inheritedAnimations = combinedAnimations,
-                        inheritedOpacity = effectiveOpacity
+                        inheritedOpacity = effectiveOpacity,
+                        groups = groups + media.oim.sdk.model.OimGroupRef(id, name, lObj.optBoolean("visible", true))
                     )
                 }
             }
@@ -1281,6 +1283,7 @@ object OimBinaryCodec {
             OimLayer(
                 id = id,
                 name = name,
+                groups = groups,
                 kind = kind,
                 rawType = rawType,
                 zIndex = outLayers.size,

@@ -363,6 +363,7 @@ fun OimPlayerView(
                     "toggle" -> {
                         val current = visibilityOverrides[action.target]
                             ?: doc.layers.firstOrNull { it.id == action.target || it.name == action.target }?.style?.isVisible
+                            ?: doc.layers.firstNotNullOfOrNull { l -> l.groups.firstOrNull { it.id == action.target || it.name == action.target }?.visible }
                             ?: true
                         visibilityOverrides[action.target] = !current
                     }
@@ -503,9 +504,7 @@ fun OimPlayerView(
                             OimWindowMask(layer, doc.canvas.width, doc.canvas.height, canvasWidthPx, canvasHeightPx, resolvedPalette)
                             return@paintLayer
                         }
-                        val effectiveVisible = visibilityOverrides[layer.id]
-                            ?: layer.name?.let { visibilityOverrides[it] }
-                            ?: layer.style.isVisible
+                        val effectiveVisible = layer.isShown(visibilityOverrides)
                         val overrideText = textOverrides[layer.id]
                             ?: layer.name?.let { textOverrides[it] }
                         val resolvedText = overrideText ?: OimCanonicalizerAndVerifier.resolveContent(
@@ -3336,6 +3335,11 @@ internal fun computeAndroidExtrusionLayers(
  * spills past the box (a soft glow looked square). When the layer draws its own blur, the alpha
  * is applied per draw instead.
  */
+/** Visible when the layer and every group around it are, after the actions' overrides (by id or name). */
+internal fun OimLayer.isShown(overrides: Map<String, Boolean>): Boolean =
+    (overrides[id] ?: name?.let { overrides[it] } ?: style.isVisible) &&
+        groups.all { g -> overrides[g.id] ?: g.name?.let { overrides[it] } ?: g.visible }
+
 internal fun layerAlphaClipsItsBlur(handlesBlurInternally: Boolean, blurSigmaPx: Float): Boolean =
     handlesBlurInternally && blurSigmaPx > 0f
 

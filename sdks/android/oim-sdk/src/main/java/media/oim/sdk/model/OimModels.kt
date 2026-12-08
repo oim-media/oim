@@ -437,6 +437,9 @@ data class OimShadow(
     val opacity: Float,
 )
 
+/** A group a layer sits in: groups are flattened, so their visibility travels with each child. */
+data class OimGroupRef(val id: String, val name: String? = null, val visible: Boolean = true)
+
 data class OimLayer(
     val id: String,
     val name: String? = null,
@@ -457,6 +460,8 @@ data class OimLayer(
     val parallaxDepth: Double = 0.0,
     val slotLanguages: List<String> = listOf("*"),
     val content: Map<String, String> = emptyMap(),
+    /** Enclosing groups, outermost first: a hidden group hides the layer, and actions may target it. */
+    val groups: List<OimGroupRef> = emptyList(),
     val detailContent: Map<String, String> = emptyMap(),
     val style: OimLayerStyle = OimLayerStyle(),
     val animation: OimAnimationSpec = OimAnimationSpec(),

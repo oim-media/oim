@@ -3,7 +3,7 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.38.5
 
 - Android: a hidden group hides its children, and show/hide/toggle actions can target a group (groups were flattened and their visibility lost).
 

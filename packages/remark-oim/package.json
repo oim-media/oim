@@ -1,0 +1,52 @@
+{
+  "name": "@oim-media/remark-oim",
+  "license": "Apache-2.0",
+  "version": "1.0.0",
+  "description": "Markdown plugins (remark / MDX and markdown-it / VitePress) that render .oim.png and .oim images as <oim-player> with automatic <img> fallback.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./markdown-it": {
+      "types": "./dist/markdown-it.d.ts",
+      "import": "./dist/markdown-it.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "oim",
+    "remark",
+    "markdown",
+    "markdown-it",
+    "vitepress",
+    "docusaurus",
+    "astro",
+    "mdx",
+    "interactive-image"
+  ],
+  "devDependencies": {
+    "@types/node": "^25.9.12",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oim-media/oim.git",
+    "directory": "packages/remark-oim"
+  }
+}

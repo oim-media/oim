@@ -52,6 +52,6 @@
     "goldens": "node tools/render-web-goldens.mjs vectors/golden"
   },
   "devDependencies": {
-    "playwright": "1.65.1"
+    "playwright": "1.65.2"
   }
 }

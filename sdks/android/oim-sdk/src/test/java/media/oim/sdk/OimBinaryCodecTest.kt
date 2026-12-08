@@ -6,6 +6,7 @@
 package media.oim.sdk
 
 import media.oim.sdk.ui.withShadow
+import media.oim.sdk.ui.isShown
 import media.oim.sdk.animation.OimKeyframeSampler
 import media.oim.sdk.animation.OimTextAnimator
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
@@ -333,6 +334,21 @@ class OimBinaryCodecTest {
         val f = OimBinaryCodec.parseDocumentJson(v2Json).layers.single().style.imageFill!!.filters!!
         assertEquals("noir", f.preset)
         assertEquals("grayscale(1) contrast(1.6) brightness(0.9) hue-rotate(30.0deg)", media.oim.sdk.ui.mediaFilterCss(f))
+    }
+
+    @Test
+    fun aHiddenGroupHidesItsChildrenUntilAnActionShowsIt() {
+        val v2Json = org.json.JSONObject(
+            """
+            { "oim": "2.0.0", "canvas": { "width": 100, "height": 100 }, "languages": ["es"],
+              "layers": [{ "id": "panel", "type": "group", "visible": false, "box": { "x": 0, "y": 0, "width": 50, "height": 50 },
+                           "children": [{ "id": "card", "type": "shape", "geometry": { "kind": "rect" }, "box": { "x": 0, "y": 0, "width": 50, "height": 50 } },
+                                        { "id": "txt", "type": "shape", "geometry": { "kind": "rect" }, "box": { "x": 0, "y": 0, "width": 10, "height": 10 } }] }] }
+            """.trimIndent()
+        )
+        val layers = OimBinaryCodec.parseDocumentJson(v2Json).layers
+        assertEquals(listOf(false, false), layers.map { it.isShown(emptyMap()) })
+        assertEquals(listOf(true, true), layers.map { it.isShown(mapOf("panel" to true)) })
     }
 
     @Test

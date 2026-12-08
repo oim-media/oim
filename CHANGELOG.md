@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- `@oim-media/core/v2` exports the animation frames and timing the player hands to WAAPI (`animationFrames`, `animationTiming`, `canAnimate`, `presetFrames`, `entranceFrames`, ...), so an exporter can paint any moment of an animation exactly as the player plays it.
+
 ## 1.38.5
 
 - Android: a hidden group hides its children, and show/hide/toggle actions can target a group (groups were flattened and their visibility lost).

@@ -27,3 +27,4 @@ export * from "./typography.js";
 export * from "./svg-gradient.js";
 export * from "./trim.js";
 export * from "./extensions.js";
+export * from "./animation-frames.js";

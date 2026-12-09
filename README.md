@@ -18,7 +18,8 @@ and interactions on top of it.
 
 Both panels load the same file, [`la-luz.oim.png`](https://oim.media/la-luz.oim.png).
 Download it and open it in any image viewer: it is a normal PNG. The ten
-translations travel inside it. There is a live demo at [oim.media](https://oim.media).
+translations travel inside it. Live demos: [oim.media](https://oim.media) ·
+[shop.oim.media](https://shop.oim.media) · [mark.oim.media](https://mark.oim.media).
 
 ## Packages & Applications
 
@@ -28,6 +29,7 @@ translations travel inside it. There is a live demo at [oim.media](https://oim.m
 | [`@oim-media/player-oim`](packages/player-oim/README.md) | `<oim-player>` web component for `.oim` images. |
 | [`@oim-media/spec`](packages/spec/README.md) | Language-neutral contract: JSON Schema, binary and canonical specifications, conformance vectors and the public player keys. |
 | [`@oim-media/cli`](packages/cli/README.md) | Command-line tool (`oim`) to inspect, verify, extract, pack and upgrade `.oim` files to 2.0. |
+| [`@oim-media/remark-oim`](packages/remark-oim/README.md) | Zero-dependency Markdown plugins (`remark` / MDX and `markdown-it` / VitePress) that render `.oim.png` and `.oim` images as `<oim-player>` with `<img>` fallback. |
 | [`@oim-media/viewer-desktop`](apps/viewer-desktop/README.md) | Native desktop viewer (Windows, macOS, Linux) built with Tauri v2, `@oim-media/player-oim`, and `@oim-media/core`. |
 | [`oim_flutter`](sdks/flutter/README.md) | Native Dart/Flutter SDK: reads, verifies offline and renders `.oim` files with the `OimPlayer` widget. |
 | [`oim-media` (Rust)](sdks/rust/README.md) | Rust crate (`oim` library): reads, verifies offline and interprets `.oim` files. No renderer. |
@@ -38,7 +40,8 @@ translations travel inside it. There is a live demo at [oim.media](https://oim.m
 ## Install
 
 ```bash
-pnpm add @oim-media/player-oim   # npm
+pnpm add @oim-media/player-oim   # npm (web component)
+pnpm add @oim-media/remark-oim   # npm (Markdown: VitePress, Docusaurus, Astro, MDX)
 flutter pub add oim_flutter       # pub.dev
 cargo add oim-media               # crates.io
 ```
@@ -54,8 +57,8 @@ This is a pnpm workspace; use pnpm only.
 
 ```bash
 pnpm install
-pnpm build         # core, player-oim, scene, cli and viewer-desktop
-pnpm test          # unit tests of core, player-oim, scene, cli and viewer-desktop
+pnpm build         # core, player-oim, scene, cli, remark-oim and viewer-desktop
+pnpm test          # unit tests of core, player-oim, scene, cli, remark-oim and viewer-desktop
 pnpm typecheck     # the typecheck scripts of all workspace packages and viewer-desktop
 pnpm conformance   # the conformance vectors in packages/spec/vectors
 pnpm test:tools    # the release and packaging scripts in tools/

@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.38.7
+
+- `@oim-media/scene` / `@oim-media/player-oim` skip painting `document.canvas.fills` over the base PNG when a 2.0 document carries an `oim:base` layer (`fixedInImage: true` baked layers stay visible under live layers).
+
 ## 1.38.6
 
 - `@oim-media/core/v2` exports the animation frames and timing the player hands to WAAPI (`animationFrames`, `animationTiming`, `canAnimate`, `presetFrames`, `entranceFrames`, ...), so an exporter can paint any moment of an animation exactly as the player plays it.

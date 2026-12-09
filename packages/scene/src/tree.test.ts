@@ -34,4 +34,24 @@ describe("the layer tree", () => {
     const scene = mount(document.createElement("div"), doc([group]));
     expect(scene.elementOf("c1")!.nextElementSibling).toBe(scene.elementOf("c2"));
   });
+
+  it("does not paint canvas.fills over the base PNG when the document has an oim:base layer", () => {
+    const host = document.createElement("div");
+    const withBase = {
+      oim: "2.0.0-draft.1",
+      canvas: { width: 800, height: 800, fills: [{ kind: "color", value: "#ECECE2" }] },
+      languages: ["es"],
+      layers: [base, box("a", 0)],
+    } as unknown as OimDocument;
+    mount(host, withBase);
+    const backdrop = host.querySelector(".oim-canvas") as HTMLElement;
+    expect(backdrop.style.backgroundColor).toBe("");
+    expect(backdrop.style.backgroundImage).toBe("");
+
+    const hostNoBase = document.createElement("div");
+    const withoutBase = { ...withBase, layers: [box("a", 0)] } as unknown as OimDocument;
+    mount(hostNoBase, withoutBase);
+    const backdropNoBase = hostNoBase.querySelector(".oim-canvas") as HTMLElement;
+    expect(backdropNoBase.style.backgroundColor).not.toBe("");
+  });
 });

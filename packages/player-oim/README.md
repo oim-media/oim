@@ -39,6 +39,8 @@ file under a 55 KB budget.
 `src` is required. Anything the element reads as an attribute can also be set
 through the JS API below.
 
+> Using **React, Next.js, or Remix**? See [`@oim-media/react`](../react/README.md) for an SSR-safe `<OimPlayer />` component with typed events and `<img>` fallback.
+
 ## Attributes
 
 Attributes marked *observed* take effect when they change at runtime. The others

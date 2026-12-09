@@ -5,7 +5,7 @@
  */
 
 import { DYNAMIC_COLOR_ROLES, filterClipPath, GRAIN_LAYER_TYPES, resolvePalette } from "@oim-media/core";
-import { geometryOutline, paintColors, palettesOf, type Animation as LayerAnimation, type Box, type Layer, type OimDocument, type Outline, type PaintColors } from "@oim-media/core/v2";
+import { geometryOutline, hasBaseLayer, paintColors, palettesOf, type Animation as LayerAnimation, type Box, type Layer, type OimDocument, type Outline, type PaintColors } from "@oim-media/core/v2";
 import { applyBox, type Frame } from "./box.js";
 import { applyCorners } from "./blocks/corners.js";
 import { effectsToStyle } from "./blocks/effects.js";
@@ -114,11 +114,16 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
 
   // The root is the canvas: a tile is a share of its width and height.
   // The canvas paints on its own node inside the root, so its lengths (a texture's lines and dots) can be cqw of the root.
+  // When the document carries an `oim:base` layer, the file's PNG already holds
+  // the canvas background and every baked (`fixedInImage`) layer behind the scene;
+  // painting `document.canvas.fills` on top of it would cover the baked artwork.
   const backdrop = container.ownerDocument.createElement("div");
   backdrop.className = "oim-canvas";
   Object.assign(backdrop.style, { position: "absolute", inset: "0", pointerEvents: "none" });
   root.appendChild(backdrop);
-  applyFills(backdrop, document.canvas, { colors, isText: false, width, height, size: (px) => `${+((px / width) * 100).toFixed(4)}% ${+((px / height) * 100).toFixed(4)}%`, len: canvasLen });
+  if (!hasBaseLayer(document)) {
+    applyFills(backdrop, document.canvas, { colors, isText: false, width, height, size: (px) => `${+((px / width) * 100).toFixed(4)}% ${+((px / height) * 100).toFixed(4)}%`, len: canvasLen });
+  }
   let lang = languageOf(document.languages, _options.language ?? (typeof navigator === "undefined" ? undefined : navigator.language));
 
   /** A layer with its own `languages` shows only in those; absent means every language. */

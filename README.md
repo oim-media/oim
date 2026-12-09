@@ -30,6 +30,7 @@ translations travel inside it. Live demos: [oim.media](https://oim.media) ·
 | [`@oim-media/spec`](packages/spec/README.md) | Language-neutral contract: JSON Schema, binary and canonical specifications, conformance vectors and the public player keys. |
 | [`@oim-media/cli`](packages/cli/README.md) | Command-line tool (`oim`) to inspect, verify, extract, pack and upgrade `.oim` files to 2.0. |
 | [`@oim-media/remark-oim`](packages/remark-oim/README.md) | Zero-dependency Markdown plugins (`remark` / MDX and `markdown-it` / VitePress) that render `.oim.png` and `.oim` images as `<oim-player>` with `<img>` fallback. |
+| [`@oim-media/react`](packages/react/README.md) | SSR-safe React component (`<OimPlayer />`) for Next.js, React 18/19, and Remix with typed events, `Blob`/`File` support, and `<img>` fallback. |
 | [`@oim-media/viewer-desktop`](apps/viewer-desktop/README.md) | Native desktop viewer (Windows, macOS, Linux) built with Tauri v2, `@oim-media/player-oim`, and `@oim-media/core`. |
 | [`oim_flutter`](sdks/flutter/README.md) | Native Dart/Flutter SDK: reads, verifies offline and renders `.oim` files with the `OimPlayer` widget. |
 | [`oim-media` (Rust)](sdks/rust/README.md) | Rust crate (`oim` library): reads, verifies offline and interprets `.oim` files. No renderer. |
@@ -41,6 +42,7 @@ translations travel inside it. Live demos: [oim.media](https://oim.media) ·
 
 ```bash
 pnpm add @oim-media/player-oim   # npm (web component)
+pnpm add @oim-media/react        # npm (React / Next.js / Remix component)
 pnpm add @oim-media/remark-oim   # npm (Markdown: VitePress, Docusaurus, Astro, MDX)
 flutter pub add oim_flutter       # pub.dev
 cargo add oim-media               # crates.io

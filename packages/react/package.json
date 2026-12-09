@@ -1,0 +1,61 @@
+{
+  "name": "@oim-media/react",
+  "license": "Apache-2.0",
+  "version": "1.0.0",
+  "description": "SSR-safe React component (<OimPlayer />) for rendering signed .oim.png and .oim interactive images in Next.js, React, and Remix.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "oim",
+    "react",
+    "nextjs",
+    "remix",
+    "interactive-image",
+    "web-component",
+    "multilingual"
+  ],
+  "peerDependencies": {
+    "@oim-media/player-oim": ">=1.38.0",
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@oim-media/player-oim": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@oim-media/player-oim": "workspace:*",
+    "@types/node": "^25.9.12",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "happy-dom": "^21.0.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oim-media/oim.git",
+    "directory": "packages/react"
+  }
+}

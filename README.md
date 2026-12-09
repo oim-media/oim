@@ -59,8 +59,8 @@ This is a pnpm workspace; use pnpm only.
 
 ```bash
 pnpm install
-pnpm build         # core, player-oim, scene, cli, remark-oim and viewer-desktop
-pnpm test          # unit tests of core, player-oim, scene, cli, remark-oim and viewer-desktop
+pnpm build         # core, player-oim, scene, cli, remark-oim, react and viewer-desktop
+pnpm test          # unit tests of core, player-oim, scene, cli, remark-oim, react and viewer-desktop
 pnpm typecheck     # the typecheck scripts of all workspace packages and viewer-desktop
 pnpm conformance   # the conformance vectors in packages/spec/vectors
 pnpm test:tools    # the release and packaging scripts in tools/

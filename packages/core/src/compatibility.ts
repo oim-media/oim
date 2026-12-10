@@ -43,7 +43,7 @@
  * the format can change without the player being touched. Tying both numbers
  * together would make an internal fix look like a format break.
  */
-export const CONTRACT_VERSION = "1.38.7";
+export const CONTRACT_VERSION = "1.39.0";
 // 1.37.4: no format change; player-oim ships a separate testing build (`./testing`) for local end-to-end suites.
 // 1.37.5: no format change; player fixes (2.0 poster base with layers off, 1px overlay overscan).
 // 1.37.6: no format change; reverts the 1.37.5 overlay overscan, which moved layers off the base image.
@@ -54,7 +54,7 @@ export const CONTRACT_VERSION = "1.38.7";
 // 1.38.4: no format change; the Android reader applies media filter presets and hue rotation.
 // 1.38.5: no format change; the Android reader honours group visibility and actions on groups.
 // 1.38.6: no format change; core exports the animation frames and timing the player plays.
-// 1.38.7: no format change; scene skips canvas.fills backdrop when a 2.0 document carries an oim:base layer.
+// 1.39.0: no format change; scene skips canvas.fills backdrop when a 2.0 document carries an oim:base layer.
 // 1.37.3: no format change; image fills keep their layer's corners on the web, and Android keeps a circle's stroke outside its box.
 // 1.37.2: no format change; the Android SDK paints layer texture effects.
 // 1.37.1: no format change; the scene starts keyframe loops built while the player was paused.

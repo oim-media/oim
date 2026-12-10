@@ -3,6 +3,11 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.39.0
+
+- `@oim-media/core`: five generative fills, `field-rings`, `field-waves`, `field-blobs`, `field-fan` and `field-portal` (banded, blurred colour fields on a new `field` primitive). `GeneratorSpec.defaultColors` gives a generator its opening colours. Older players draw these ids as `stacked-waves`.
+- `@oim-media/core` / `@oim-media/scene`: a texture on a geometric shape (circle, star…) stays inside its figure instead of covering its box (`layerTextureMask` takes `geoShape`, `width`, `height`).
+
 ## 1.38.7
 
 - `@oim-media/scene` / `@oim-media/player-oim` skip painting `document.canvas.fills` over the base PNG when a 2.0 document carries an `oim:base` layer (`fixedInImage: true` baked layers stay visible under live layers).

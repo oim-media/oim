@@ -59,11 +59,13 @@ MDX needs **1.0.1 or later**. Version 1.0.0 emitted raw HTML, which MDX rejects,
 ```js
 // next.config.mjs
 import createMDX from "@next/mdx";
-import remarkOim from "@oim-media/remark-oim";
 
-const withMDX = createMDX({ options: { remarkPlugins: [remarkOim] } });
-export default withMDX({ pageExtensions: ["ts", "tsx", "md", "mdx"] });
+// The plugin goes by name: Turbopack cannot receive an imported function.
+const withMDX = createMDX({ options: { remarkPlugins: ["@oim-media/remark-oim"] } });
+export default withMDX({ pageExtensions: ["js", "jsx", "md", "mdx", "ts", "tsx"] });
 ```
+
+With the App Router, Next.js also needs an `mdx-components.tsx` at the project root (see the [Next.js MDX guide](https://nextjs.org/docs/app/guides/mdx)). `@next/mdx` compiles only `.mdx` files unless you pass `extension: /\.(md|mdx)$/`.
 
 The player script must be on the page (`@oim-media/player-oim` or `cdn.oim.media`); without it readers see the `<img>` fallback.
 

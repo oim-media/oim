@@ -70,6 +70,8 @@ export interface GeneratorSpec {
   layers: GenerativeLayer[];
   schema: ParamSchema[];
   grain?: { intensity: number };  // 0-1
+  /** Colours a new background of this generator opens with; absent keeps the blue monochrome. */
+  defaultColors?: { mode: "monochrome" | "palette"; stops: string[]; direction?: "forward" | "reverse" | "radial" };
 }
 
 /**

@@ -4,7 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { GeneratorSpec } from "./types.js";
+import { GeneratorSpec, ParamSchema } from "./types.js";
+
+/** Opening ramp for the fields: dark ground to bright, so the first pick reads as a field. */
+const FIELD_COLORS: GeneratorSpec["defaultColors"] = {
+  mode: "palette",
+  stops: ["#1C1C1C", "#5B4FD6", "#968EF1", "#7FD6A8", "#C9F56C"],
+  direction: "forward",
+};
 
 export const GENERATOR_CATALOG: GeneratorSpec[] = [
   // 1. WAVES AND TERRAINS (layer-stack)
@@ -232,9 +239,58 @@ export const GENERATOR_CATALOG: GeneratorSpec[] = [
       { key: "sizeMin", kind: "range", group: "SHAPE", label: { es: "Tamaño Mín", en: "Min Size" }, min: 2, max: 20, step: 1, default: 4 },
       { key: "sizeMax", kind: "range", group: "SHAPE", label: { es: "Tamaño Máx", en: "Max Size" }, min: 10, max: 50, step: 2, default: 20 }
     ]
-  }
+  },
+  // 5. FIELDS: banded, blurred colour fields (one primitive, five figures).
+  ...fieldGenerators(),
 ];
 
 export function getGeneratorSpec(id: string): GeneratorSpec | undefined {
   return GENERATOR_CATALOG.find((g) => g.id === id);
+}
+
+
+function fieldGenerators(): GeneratorSpec[] {
+  const shared: ParamSchema[] = [
+    { key: "bands", kind: "range", group: "SHAPE", label: { es: "Franjas", en: "Bands" }, min: 3, max: 12, step: 1, default: 8 },
+    { key: "blur", kind: "range", group: "SHAPE", label: { es: "Desenfoque", en: "Blur" }, min: 0, max: 80, step: 2, default: 32 },
+    { key: "spread", kind: "range", group: "SHAPE", label: { es: "Extensión", en: "Spread" }, min: 0, max: 1, step: 0.05, default: 0.75 },
+  ];
+  const anchor: ParamSchema = {
+    key: "anchor", kind: "enum", group: "DIRECTION", label: { es: "Anclaje", en: "Anchor" },
+    options: [
+      { value: "bottom", label: { es: "Abajo", en: "Bottom" } },
+      { value: "top", label: { es: "Arriba", en: "Top" } },
+      { value: "left", label: { es: "Izquierda", en: "Left" } },
+      { value: "right", label: { es: "Derecha", en: "Right" } },
+    ],
+    default: "bottom",
+  };
+  const field = (kind: string, own: ParamSchema[]): GeneratorSpec => ({
+    id: `field-${kind}`,
+    layers: [{ primitive: "field", fixed: { kind } }],
+    schema: [...shared, ...own],
+    defaultColors: FIELD_COLORS,
+  });
+  return [
+    field("rings", [
+      { key: "centerX", kind: "range", group: "DIRECTION", label: { es: "Centro X", en: "Center X" }, min: 0, max: 1, step: 0.05, default: 0.5 },
+      { key: "centerY", kind: "range", group: "DIRECTION", label: { es: "Centro Y", en: "Center Y" }, min: 0, max: 1, step: 0.05, default: 0.5 },
+    ]),
+    field("waves", [
+      { key: "frequency", kind: "range", group: "SHAPE", label: { es: "Frecuencia", en: "Frequency" }, min: 1, max: 8, step: 1, default: 2 },
+      { key: "amplitude", kind: "range", group: "SHAPE", label: { es: "Amplitud", en: "Amplitude" }, min: 0, max: 1, step: 0.05, default: 0.3 },
+      anchor,
+    ]),
+    field("blobs", [
+      { key: "wobble", kind: "range", group: "SHAPE", label: { es: "Ondulación", en: "Wobble" }, min: 0, max: 1, step: 0.05, default: 0.4 },
+    ]),
+    field("fan", [
+      { key: "count", kind: "range", group: "SHAPE", label: { es: "Aspas", en: "Blades" }, min: 3, max: 16, step: 1, default: 7 },
+      anchor,
+    ]),
+    field("portal", [
+      { key: "radius", kind: "range", group: "SHAPE", label: { es: "Redondeo", en: "Roundness" }, min: 0, max: 1, step: 0.05, default: 0.5 },
+      { key: "inset", kind: "range", group: "SHAPE", label: { es: "Margen", en: "Inset" }, min: 0, max: 1, step: 0.05, default: 0.8 },
+    ]),
+  ];
 }

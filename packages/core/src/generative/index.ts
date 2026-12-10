@@ -69,9 +69,9 @@ export function renderGenerativeSVG(config: GenerativeConfig, canvas: CanvasDime
   const defs = createDefsRegistry();
 
   const colorRamp = createColorRamp({
-    mode: config.colors?.mode || "monochrome",
-    stops: config.colors?.stops || ["#3b82f6", "#0f172a"],
-    direction: config.colors?.direction || "forward"
+    mode: config.colors?.mode || spec.defaultColors?.mode || "monochrome",
+    stops: config.colors?.stops || spec.defaultColors?.stops || ["#3b82f6", "#0f172a"],
+    direction: config.colors?.direction || spec.defaultColors?.direction || "forward"
   });
 
   const ctx: RenderContext = {

@@ -161,7 +161,8 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
           under: layer.fills?.[0],
           colors,
           lineHeight: resolveLineHeight({ lineHeight: layer.text?.lineHeight }),
-          mask: { type: layer.type },
+          // A shape's grain stays inside its figure (core layerTextureMask), as in the editor.
+          mask: { type: layer.type, geoShape: layer.type === "shape" ? geometryOutline(layer.geometry, layer.box).preset : undefined, width: layer.box.width, height: layer.box.height },
           len,
         });
       }

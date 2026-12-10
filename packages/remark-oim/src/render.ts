@@ -173,8 +173,8 @@ export function renderOimHtml({ src, alt, title, options = {} }: RenderOimHtmlIn
   if (alt) attrs.push(`alt="${safeAlt}"`);
   if (lang) attrs.push(`lang="${escapeHtmlAttr(lang)}"`);
   if (palette) attrs.push(`palette="${escapeHtmlAttr(palette)}"`);
-  if (allowDynamicColors) attrs.push("allow-dynamic-colors");
-  if (disableAnimations) attrs.push("disable-animations");
+  if (allowDynamicColors) attrs.push('allow-dynamic-colors="true"');
+  if (disableAnimations) attrs.push('disable-animations="true"');
   if (classNames) attrs.push(`class="${escapeHtmlAttr(classNames)}"`);
   if (inline.plainTitle) attrs.push(`title="${escapeHtmlAttr(inline.plainTitle)}"`);
 

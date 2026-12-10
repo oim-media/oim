@@ -42,7 +42,8 @@ describe("OimPlayer SSR", () => {
     expect(html).toContain('fit="cover"');
     expect(html).toContain('activate-on="visible"');
     expect(html).toContain('allow-lottie="true"');
-    expect(html).toContain("disable-animations");
+    // The player only honours the value "true" (scene/runtime/modes.ts).
+    expect(html).toContain('disable-animations="true"');
     expect(html).toContain('show-slots="false"');
     expect(html).toContain('<img src="/cards/solar.oim.png" alt="Solar System diagram"');
   });

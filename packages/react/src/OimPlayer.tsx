@@ -241,7 +241,6 @@ export const OimPlayer = forwardRef<OimPlayerInstance | null, OimPlayerProps>(
     const elementProps: Record<string, unknown> = {
       ...rest,
       ref: hostRef,
-      class: className,
       className,
       style,
       src: isStringSrc ? src : undefined,
@@ -263,8 +262,8 @@ export const OimPlayer = forwardRef<OimPlayerInstance | null, OimPlayerProps>(
             : autoRotateLang
               ? "true"
               : "false",
-      "disable-animations": disableAnimations ? "" : undefined,
-      "disable-actions": disableActions ? "" : undefined,
+      "disable-animations": disableAnimations ? "true" : undefined,
+      "disable-actions": disableActions ? "true" : undefined,
       "show-slots": boolAttr(showSlots),
     };
 

@@ -179,3 +179,15 @@ describe("markdownItOim", () => {
     expect(pngHtml).toBe('<img data-default="1" src="./photo.png" />');
   });
 });
+
+describe("boolean attributes", () => {
+  // The player only honours the value "true"; a bare attribute reads as "".
+  it("writes disable-animations and allow-dynamic-colors as \"true\"", () => {
+    const html = renderOimHtml({
+      src: "/a.oim.png",
+      title: "disable-animations allow-dynamic-colors",
+    });
+    expect(html).toContain('disable-animations="true"');
+    expect(html).toContain('allow-dynamic-colors="true"');
+  });
+});

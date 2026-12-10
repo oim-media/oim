@@ -52,6 +52,21 @@ export default {
 };
 ```
 
+### MDX (`.mdx`, Next.js, Docusaurus)
+
+MDX needs **1.0.1 or later**. Version 1.0.0 emitted raw HTML, which MDX rejects, so the whole build failed with `Cannot handle unknown node "raw"`. Since 1.0.1 the plugin emits an element node that `remark-rehype` turns into `<oim-player>`, so MDX and plain Markdown work alike and you do not need `rehype-raw`.
+
+```js
+// next.config.mjs
+import createMDX from "@next/mdx";
+import remarkOim from "@oim-media/remark-oim";
+
+const withMDX = createMDX({ options: { remarkPlugins: [remarkOim] } });
+export default withMDX({ pageExtensions: ["ts", "tsx", "md", "mdx"] });
+```
+
+The player script must be on the page (`@oim-media/player-oim` or `cdn.oim.media`); without it readers see the `<img>` fallback.
+
 ## Inline directives (Markdown image title)
 
 | Directive | Example | Effect |
@@ -61,8 +76,8 @@ export default {
 | `width=<dim>` | `width=720` or `width=80%` | Sets inline width style |
 | `height=<dim>` | `height=420` | Sets inline height style |
 | `class=<name>` | `class=hero-card` | Adds CSS class |
-| `disable-animations` | `disable-animations` | Adds `disable-animations` attribute |
-| `allow-dynamic-colors` | `allow-dynamic-colors` | Adds `allow-dynamic-colors` attribute |
+| `disable-animations` | `disable-animations` | Sets `disable-animations="true"` |
+| `allow-dynamic-colors` | `allow-dynamic-colors` | Sets `allow-dynamic-colors="true"` |
 
 ## License
 

@@ -34,7 +34,8 @@ export type PrimitiveName =
   | 'mesh'
   | 'radial'
   | 'gradient'
-  | 'iso-grid';
+  | 'iso-grid'
+  | 'field';
 
 export type Primitive = (params: Record<string, unknown>, ctx: RenderContext) => string;
 
@@ -69,6 +70,8 @@ export interface GeneratorSpec {
   layers: GenerativeLayer[];
   schema: ParamSchema[];
   grain?: { intensity: number };  // 0-1
+  /** Colours a new background of this generator opens with; absent keeps the blue monochrome. */
+  defaultColors?: { mode: "monochrome" | "palette"; stops: string[]; direction?: "forward" | "reverse" | "radial" };
 }
 
 /**

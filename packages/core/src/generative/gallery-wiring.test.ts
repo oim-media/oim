@@ -22,4 +22,8 @@ describe("Wiring: gallery ↔ generative catalog", () => {
     expect(catalogIds.has("layered-peaks")).toBe(true);
     expect(catalogIds.has("blob-scene")).toBe(true);
   });
+
+  it("contains the five field generators", () => {
+    for (const id of ["field-rings", "field-waves", "field-blobs", "field-fan", "field-portal"]) expect(catalogIds.has(id), id).toBe(true);
+  });
 });

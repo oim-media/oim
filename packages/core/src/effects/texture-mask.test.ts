@@ -33,4 +33,20 @@ describe("layerTextureMask", () => {
     expect(layerTextureMask({ type: "container" })).toBeNull();
     expect(layerTextureMask({ type: "svg", svg: "not svg" })).toBeNull();
   });
+
+  // 10 Dec 2026: a blurred circle got its grain as a sharp rectangle in the editor and the player.
+  it("a geometric shape is masked by its silhouette, not its box", () => {
+    const m = layerTextureMask({ type: "shape", geoShape: "circle", width: 200, height: 100 })!;
+    const svg = decodeURIComponent(m.image.slice('url("data:image/svg+xml;charset=utf-8,'.length, -2));
+    expect(svg).toContain('viewBox="0 0 200 100"');
+    expect(svg).toMatch(/<path d="M/);
+    expect(m.size).toBe("100% 100%");
+  });
+
+  it("a rectangle keeps its box, and a line or an unknown shape gets no mask", () => {
+    expect(layerTextureMask({ type: "shape", geoShape: "rectangle", width: 200, height: 100 })).toBeNull();
+    expect(layerTextureMask({ type: "shape", geoShape: "line", width: 200, height: 100 })).toBeNull();
+    expect(layerTextureMask({ type: "shape", geoShape: "nope", width: 200, height: 100 })).toBeNull();
+    expect(layerTextureMask({ type: "shape", geoShape: "circle" })).toBeNull();
+  });
 });

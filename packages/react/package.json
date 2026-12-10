@@ -1,7 +1,7 @@
 {
   "name": "@oim-media/react",
   "license": "Apache-2.0",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SSR-safe React component (<OimPlayer />) for rendering signed .oim.png and .oim interactive images in Next.js, React, and Remix.",
   "type": "module",
   "main": "./dist/index.js",

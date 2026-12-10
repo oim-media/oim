@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { isOimUrl, renderOimHtml, type OimMarkdownOptions } from "./render.js";
+import { buildOimPlayer, FALLBACK_IMG_STYLE, isOimUrl, type OimMarkdownOptions } from "./render.js";
 
 export interface MdastNode {
   type: string;
@@ -13,6 +13,17 @@ export interface MdastNode {
   title?: string | null;
   value?: string;
   children?: MdastNode[];
+  data?: Record<string, unknown>;
+}
+
+// An element node, not raw HTML: MDX rejects `html` nodes ("Cannot handle unknown
+// node `raw`"), while remark-rehype builds any node that carries `data.hName`.
+function playerNode(img: MdastNode, options: OimMarkdownOptions): MdastNode {
+  const { tag, attributes, fallback } = buildOimPlayer({ src: img.url!, alt: img.alt, title: img.title, options });
+  const hChildren = fallback
+    ? [{ type: "element", tagName: "img", properties: { src: fallback.src, alt: fallback.alt, loading: "lazy", style: FALLBACK_IMG_STYLE }, children: [] }]
+    : [];
+  return { type: "oimPlayer", data: { hName: tag, hProperties: attributes, hChildren } };
 }
 
 function transformNode(node: MdastNode, options: OimMarkdownOptions): void {
@@ -31,15 +42,7 @@ function transformNode(node: MdastNode, options: OimMarkdownOptions): void {
       isOimUrl(child.children[0].url, options.matchExtensions)
     ) {
       const img = child.children[0];
-      node.children[i] = {
-        type: "html",
-        value: renderOimHtml({
-          src: img.url!,
-          alt: img.alt,
-          title: img.title,
-          options,
-        }),
-      };
+      node.children[i] = playerNode(img, options);
       continue;
     }
 
@@ -49,15 +52,7 @@ function transformNode(node: MdastNode, options: OimMarkdownOptions): void {
       typeof child.url === "string" &&
       isOimUrl(child.url, options.matchExtensions)
     ) {
-      node.children[i] = {
-        type: "html",
-        value: renderOimHtml({
-          src: child.url,
-          alt: child.alt,
-          title: child.title,
-          options,
-        }),
-      };
+      node.children[i] = playerNode(child, options);
       continue;
     }
 

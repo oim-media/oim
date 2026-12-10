@@ -1,7 +1,7 @@
 {
   "name": "@oim-media/remark-oim",
   "license": "Apache-2.0",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Markdown plugins (remark / MDX and markdown-it / VitePress) that render .oim.png and .oim images as <oim-player> with automatic <img> fallback.",
   "type": "module",
   "main": "./dist/index.js",

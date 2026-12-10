@@ -151,10 +151,18 @@ export interface RenderOimHtmlInput {
   options?: OimMarkdownOptions;
 }
 
-/**
- * Renders an `<oim-player>` HTML snippet with an optional progressive-enhancement `<img>` fallback.
- */
-export function renderOimHtml({ src, alt, title, options = {} }: RenderOimHtmlInput): string {
+/** The `<oim-player>` element as data: shared by the HTML string and the remark tree. */
+export interface OimPlayerElement {
+  tag: string;
+  attributes: Record<string, string>;
+  /** The `<img>` shown before the player runs, or null when disabled. */
+  fallback: { src: string; alt: string } | null;
+}
+
+export const FALLBACK_IMG_STYLE = "display:block;max-width:100%;height:auto";
+
+/** Resolves the tag, attributes and fallback of an `<oim-player>` (values unescaped). */
+export function buildOimPlayer({ src, alt, title, options = {} }: RenderOimHtmlInput): OimPlayerElement {
   const tag = options.playerTag && SAFE_TAG_RE.test(options.playerTag)
     ? options.playerTag
     : "oim-player";
@@ -166,17 +174,16 @@ export function renderOimHtml({ src, alt, title, options = {} }: RenderOimHtmlIn
   const disableAnimations = inline.disableAnimations ?? options.disableAnimations ?? false;
   const allowDynamicColors = inline.allowDynamicColors ?? options.allowDynamicColors ?? false;
   const classNames = [options.className, inline.className].filter(Boolean).join(" ").trim();
-  const safeSrc = escapeHtmlAttr(resolvedSrc);
-  const safeAlt = escapeHtmlAttr(alt ?? "");
 
-  const attrs: string[] = [`src="${safeSrc}"`];
-  if (alt) attrs.push(`alt="${safeAlt}"`);
-  if (lang) attrs.push(`lang="${escapeHtmlAttr(lang)}"`);
-  if (palette) attrs.push(`palette="${escapeHtmlAttr(palette)}"`);
-  if (allowDynamicColors) attrs.push('allow-dynamic-colors="true"');
-  if (disableAnimations) attrs.push('disable-animations="true"');
-  if (classNames) attrs.push(`class="${escapeHtmlAttr(classNames)}"`);
-  if (inline.plainTitle) attrs.push(`title="${escapeHtmlAttr(inline.plainTitle)}"`);
+  const attributes: Record<string, string> = { src: resolvedSrc };
+  if (alt) attributes.alt = alt;
+  if (lang) attributes.lang = lang;
+  if (palette) attributes.palette = palette;
+  // The player only honours the value "true" (scene/runtime/modes.ts).
+  if (allowDynamicColors) attributes["allow-dynamic-colors"] = "true";
+  if (disableAnimations) attributes["disable-animations"] = "true";
+  if (classNames) attributes.class = classNames;
+  if (inline.plainTitle) attributes.title = inline.plainTitle;
 
   const styles: string[] = ["display:block", "max-width:100%"];
   if (inline.width) {
@@ -185,12 +192,20 @@ export function renderOimHtml({ src, alt, title, options = {} }: RenderOimHtmlIn
   if (inline.height) {
     styles.push(`height:${/^\d+(?:\.\d+)?$/.test(inline.height) ? `${inline.height}px` : inline.height}`);
   }
-  attrs.push(`style="${escapeHtmlAttr(styles.join(";"))}"`);
+  attributes.style = styles.join(";");
 
-  const includeFallback = options.fallbackImg !== false;
-  const fallback = includeFallback
-    ? `<img src="${safeSrc}" alt="${safeAlt}" loading="lazy" style="display:block;max-width:100%;height:auto" />`
+  const fallback = options.fallbackImg !== false ? { src: resolvedSrc, alt: alt ?? "" } : null;
+  return { tag, attributes, fallback };
+}
+
+/**
+ * Renders an `<oim-player>` HTML snippet with an optional progressive-enhancement `<img>` fallback.
+ */
+export function renderOimHtml(input: RenderOimHtmlInput): string {
+  const { tag, attributes, fallback } = buildOimPlayer(input);
+  const attrs = Object.entries(attributes).map(([k, v]) => `${k}="${escapeHtmlAttr(v)}"`);
+  const img = fallback
+    ? `<img src="${escapeHtmlAttr(fallback.src)}" alt="${escapeHtmlAttr(fallback.alt)}" loading="lazy" style="${FALLBACK_IMG_STYLE}" />`
     : "";
-
-  return `<${tag} ${attrs.join(" ")}>${fallback}</${tag}>`;
+  return `<${tag} ${attrs.join(" ")}>${img}</${tag}>`;
 }

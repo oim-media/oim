@@ -127,11 +127,17 @@ describe("remarkOim", () => {
 
     remarkOim({ allowDynamicColors: true })(tree);
 
-    expect(tree.children![0].type).toBe("html");
-    expect(tree.children![0].value).toContain('<oim-player src="./arch.oim.png"');
-    expect(tree.children![0].value).toContain('lang="en"');
-    expect(tree.children![0].value).toContain('palette="dark"');
-    expect(tree.children![0].value).toContain("allow-dynamic-colors");
+    // An element node (not raw HTML), so MDX can compile it.
+    const block = tree.children![0];
+    expect(block.type).toBe("oimPlayer");
+    expect(block.data!.hName).toBe("oim-player");
+    expect(block.data!.hProperties).toMatchObject({
+      src: "./arch.oim.png",
+      lang: "en",
+      palette: "dark",
+      "allow-dynamic-colors": "true",
+    });
+    expect((block.data!.hChildren as { tagName: string }[])[0].tagName).toBe("img");
 
     // Plain PNG untouched
     expect(tree.children![1].type).toBe("paragraph");
@@ -139,8 +145,8 @@ describe("remarkOim", () => {
 
     // Inline .oim replaced inside nested paragraph
     const inlineNode = tree.children![2].children![0].children![1];
-    expect(inlineNode.type).toBe("html");
-    expect(inlineNode.value).toContain('<oim-player src="/badge.oim"');
+    expect(inlineNode.type).toBe("oimPlayer");
+    expect(inlineNode.data!.hProperties).toMatchObject({ src: "/badge.oim" });
   });
 });
 

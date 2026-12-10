@@ -15,8 +15,10 @@ export {
   isOimUrl,
   parseOimTitleOptions,
   renderOimHtml,
+  buildOimPlayer,
   escapeHtmlAttr,
   type OimMarkdownOptions,
   type ParsedOimTitle,
   type RenderOimHtmlInput,
+  type OimPlayerElement,
 } from "./render.js";

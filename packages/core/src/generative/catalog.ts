@@ -253,7 +253,7 @@ function fieldGenerators(): GeneratorSpec[] {
   const shared: ParamSchema[] = [
     { key: "bands", kind: "range", group: "SHAPE", label: { es: "Franjas", en: "Bands" }, min: 3, max: 12, step: 1, default: 8 },
     { key: "blur", kind: "range", group: "SHAPE", label: { es: "Desenfoque", en: "Blur" }, min: 0, max: 80, step: 2, default: 32 },
-    { key: "spread", kind: "range", group: "SHAPE", label: { es: "Extensión", en: "Spread" }, min: 0, max: 1, step: 0.05, default: 0.75 },
+    { key: "spread", kind: "range", group: "SHAPE", label: { es: "Extensión", en: "Spread" }, min: 0, max: 1, step: 0.05, default: 0.9 },
   ];
   const anchor: ParamSchema = {
     key: "anchor", kind: "enum", group: "DIRECTION", label: { es: "Anclaje", en: "Anchor" },

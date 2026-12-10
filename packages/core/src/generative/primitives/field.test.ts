@@ -38,14 +38,19 @@ describe("renderField", () => {
   });
 
   it("overdraws past the canvas by twice the blur", () => {
-    // Outermost ring: d starts at cx - r. It must reach the far corner plus 2 x blur (32 px at 1080).
-    const svg = renderField({ kind: "rings", blur: 32, bands: 4 }, ctxOf(1080, 1080));
-    const r = 540 - Number(svg.match(/d="M(-?[\d.]+)/)![1]);
-    expect(r).toBeGreaterThanOrEqual(Math.hypot(540, 540) + 64 - 0.1);
     // A wave band starts at the far edge and runs past both sides.
     const wave = numbers(renderField({ kind: "waves", blur: 32, bands: 4 }, ctxOf(1080, 1080)));
     expect(Math.min(...wave)).toBeLessThanOrEqual(-64);
     expect(Math.max(...wave)).toBeGreaterThanOrEqual(1080 + 64);
+  });
+
+  // Review 10 Dec: portal, waves, fan and blobs left the corners bare (worst with blur 0).
+  it("the outermost band covers the whole canvas for every kind, even without blur", () => {
+    for (const kind of KINDS) for (const blur of [0, 32]) {
+      const svg = renderField({ kind, blur, amplitude: 1, count: 3, wobble: 0, bands: 3 }, ctxOf(1080, 1080));
+      const o = 2 * blur;
+      expect(svg.match(/<path d="([^"]+)"/)![1], `${kind} blur ${blur}`).toBe(`M${-o} ${-o}H${1080 + o}V${1080 + o}H${-o}Z`);
+    }
   });
 
   it("is deterministic for a seed", () => {

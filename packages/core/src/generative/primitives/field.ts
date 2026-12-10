@@ -62,7 +62,7 @@ export const renderField: Primitive = (rawParams, ctx: RenderContext) => {
   const { width: w, height: h } = ctx;
   const bands = Math.round(clamp(p.bands, 3, 12, 8));
   const blur = (clamp(p.blur, 0, 80, 32) * w) / 1080;
-  const spread = clamp(p.spread, 0, 1, 0.75);
+  const spread = clamp(p.spread, 0, 1, 0.9);
   const o = 2 * blur;
   const anchor = p.anchor ?? "bottom";
   const along = anchor === "left" || anchor === "right" ? h : w;
@@ -127,7 +127,10 @@ export const renderField: Primitive = (rawParams, ctx: RenderContext) => {
   };
 
   let paths = "";
-  for (let i = 0; i < bands; i++) paths += `<path d="${shape(i / bands)}" fill="${ctx.ramp(i, bands)}"/>`;
+  // The outermost band is the whole overdrawn canvas: an outline (a rounded portal, a wave
+  // trough, a fan valley) would leave the corners bare.
+  const frame = `M${f(-o)} ${f(-o)}H${f(w + o)}V${f(h + o)}H${f(-o)}Z`;
+  for (let i = 0; i < bands; i++) paths += `<path d="${i === 0 ? frame : shape(i / bands)}" fill="${ctx.ramp(i, bands)}"/>`;
   if (blur <= 0) return `<g>${paths}</g>`;
   return `<g filter="url(#${ctx.defs.registerBlur(Math.round(blur * 100) / 100)})">${paths}</g>`;
 };

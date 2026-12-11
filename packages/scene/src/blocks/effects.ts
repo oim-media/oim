@@ -24,6 +24,11 @@ export type EffectContext = {
   layerId: string;
   /** The CSS of a colour as the document paints it (a palette variable or a literal). */
   colorCss: (color: unknown) => string | undefined;
+  /**
+   * A length in canvas px as CSS. The scene lays layers out in canvas-relative units,
+   * so a blur or shadow in plain px would not shrink with the display; px by default.
+   */
+  len?: (px: number) => string;
 };
 
 export type EffectDef =
@@ -64,20 +69,21 @@ export function effectsToStyle(effects: readonly Effect[] | undefined, ctx: Effe
   const filter: string[] = [];
   const textShadow: string[] = [];
   const defs: EffectDef[] = [];
+  const len = ctx.len ?? ((px: number) => `${px}px`);
   for (const fx of effects ?? []) {
     if (fx.kind === "blur") {
-      filter.push(`blur(${fx.radius}px)`);
+      filter.push(`blur(${len(fx.radius)})`);
     } else if (fx.kind === "glow") {
       const c = ctx.colorCss(fx.color) || GLOW_FALLBACK;
       const r = fx.radius;
-      if (ctx.isText) textShadow.push(`0px 0px ${r * 0.4}px ${c}`, `0px 0px ${r}px ${c}`);
-      else filter.push(`drop-shadow(0px 0px ${r * 0.4}px ${c}) drop-shadow(0px 0px ${r}px ${c})`);
+      if (ctx.isText) textShadow.push(`${len(0)} ${len(0)} ${len(r * 0.4)} ${c}`, `${len(0)} ${len(0)} ${len(r)} ${c}`);
+      else filter.push(`drop-shadow(${len(0)} ${len(0)} ${len(r * 0.4)} ${c}) drop-shadow(${len(0)} ${len(0)} ${len(r)} ${c})`);
     } else if (fx.kind === "shadow") {
       const bound = fx.color && typeof fx.color === "object" ? (fx.color as { var: string; fallback?: string }) : undefined;
       const c = fx.opacity !== undefined
         ? shadowColorCss({ shadowColor: bound ? bound.fallback : (fx.color as string), shadowOpacity: fx.opacity * 100, shadowColorRole: bound?.var })
         : ctx.colorCss(fx.color ?? "#000000") || "#000000";
-      const part = `${fx.x || 0}px ${fx.y || 0}px ${fx.blur || 0}px ${c}`;
+      const part = `${len(fx.x || 0)} ${len(fx.y || 0)} ${len(fx.blur || 0)} ${c}`;
       if (ctx.isText) textShadow.push(part);
       else filter.push(`drop-shadow(${part})`);
     } else if (fx.kind === "grain") {

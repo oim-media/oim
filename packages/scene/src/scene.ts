@@ -138,6 +138,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       grainable: (GRAIN_LAYER_TYPES as readonly string[]).includes(layer.type),
       layerId: layer.id,
       colorCss: (color) => colors.css(color),
+      len: canvasLen,
     });
     el.style.filter = style.filter;
     effectFilter.set(el, style.filter);

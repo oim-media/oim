@@ -25,7 +25,7 @@ describe("a gradient, pattern or generative fill on a figure is cut to the figur
 
   it("a blurred figure is cut in a child, so the blur on the layer softens the cut past its box", () => {
     const el = paint({ geometry: { kind: "ellipse" }, fills: [radial], effects: [{ kind: "blur", radius: 20 }] });
-    expect(el.style.filter).toBe("blur(20px)");
+    expect(el.style.filter).toBe("blur(5cqw)");
     expect(mask(el)).toBe("");
     expect(el.style.backgroundClip).toBe("text");
     const fill = el.querySelector<HTMLElement>(":scope > [data-oim-figure-fill]")!;

@@ -13,8 +13,8 @@
       "id": "neg",
       "type": "text",
       "position": [
-        0.0,
-        0.0
+        -25.0,
+        -10.0
       ],
       "style": {
         "width": "37.5cqw",
@@ -34,8 +34,8 @@
       "id": "fuera",
       "type": "text",
       "position": [
-        100.0,
-        100.0
+        250.0,
+        150.0
       ],
       "style": {
         "width": "0.0cqw",

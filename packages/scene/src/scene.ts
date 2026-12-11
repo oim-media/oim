@@ -60,16 +60,16 @@ export type Scene = {
   setMode(mode: { language?: string; palette?: string }): void;
   play(): void;
   pause(): void;
+  /** Puts the load and loop animations at `t` ms from the start, playing or paused as the scene is. */
   seek(t: number): void;
+  /** How far, in ms, the scene's load and loop animations have played. */
+  time(): number;
   destroy(): void;
 };
 
 /** The frame is the parent's, so a child can be placed again from canvas units. */
 type Entry = { el: HTMLElement; layer: Layer; frame: Frame };
 
-const notYet = (name: string) => () => {
-  throw new Error(`scene.${name} is not implemented yet`);
-};
 
 /** The file's language that the reader's own matches (exactly, then by its main tag), else the file's first. */
 const main = (tag: string) => tag.toLowerCase().split("-")[0];
@@ -231,6 +231,15 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   const still = !!_options.disableAnimations;
   let paused = still || !!_options.paused;
   const timers: TimedTextAnimation[] = [];
+  // The text timers of each element, so a repaint of that text (a language change) can replace them.
+  const timersOf = new Map<HTMLElement, TimedTextAnimation[]>();
+  // The scene's own clock in ms: how far its load and loop animations have played. It stops while paused.
+  const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+  let clockBase = 0;
+  let clockSince: number | null = paused ? null : nowMs();
+  const time = () => clockBase + (clockSince === null ? 0 : nowMs() - clockSince);
+  // A scene that has never played shows every animation at rest (its end, a loop's start), not at its clock's 0.
+  let started = !paused;
   const len = (px: number) => `${+((px / width) * 100).toFixed(4)}cqw`;
   const animate = (el: HTMLElement, frames: Keyframe[], timing: KeyframeAnimationOptions): Animation | undefined => {
     if (typeof el.animate !== "function") return undefined;
@@ -257,8 +266,19 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     return runs;
   };
   const animationsOf = (layer: Layer, on: string) => (layer.animations ?? []).filter((a) => a.on === on && canAnimate(a));
-  const bindAnimations = (el: HTMLElement, layer: Layer) => {
-    for (const a of [...animationsOf(layer, "load"), ...animationsOf(layer, "loop")]) {
+  /**
+   * The animations that rebuild a text's content in units (timed text, entrances).
+   * They run again whenever the text is repainted, which drops those units.
+   */
+  const textAnimationsOf = (layer: Layer) =>
+    [...animationsOf(layer, "load"), ...animationsOf(layer, "loop")].filter((a) => isTimedText(a) || isEntrance(a));
+  const bindTextAnimations = (el: HTMLElement, layer: Layer) => {
+    for (const run of timersOf.get(el) ?? []) {
+      run.stop();
+      timers.splice(timers.indexOf(run), 1);
+    }
+    timersOf.delete(el);
+    for (const a of textAnimationsOf(layer)) {
       if (isTimedText(a)) {
         // Same as an entrance: the text's marks give way to plain units in one block.
         const body = el.ownerDocument.createElement("div");
@@ -284,6 +304,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
           : applyGlitchText(body, words, a.preset as "glitch-cyberpunk" | "glitch-slice", num("speed"), delay, num("intensity"));
         if (paused) run.pause();
         timers.push(run);
+        timersOf.set(el, [...(timersOf.get(el) ?? []), run]);
         continue;
       }
       if (isEntrance(a)) {
@@ -298,8 +319,13 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
         const stagger = typeof a.stagger === "number" ? a.stagger / 1000 : typeof a.params?.speed === "number" ? a.params.speed : undefined;
         applyEntrance(body, words, a.preset as EntranceEffect, stagger, (a.delay ?? 0) / 1000, (span, start) =>
           void animate(span, frames, { duration: ENTRANCE_MS, delay: start * 1000, easing: "linear", fill: "both" }));
-        continue;
       }
+    }
+  };
+  const bindAnimations = (el: HTMLElement, layer: Layer) => {
+    bindTextAnimations(el, layer);
+    for (const a of [...animationsOf(layer, "load"), ...animationsOf(layer, "loop")]) {
+      if (isTimedText(a) || isEntrance(a)) continue;
       animateLayer(el, layer, a, animationTiming(a));
     }
     // A press plays once, from the pointer's first touch; it leaves no end state behind.
@@ -417,6 +443,14 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   const animations = () => root.getAnimations?.({ subtree: true }) ?? [];
   // A paused scene also stills its CSS loops, which started with the element.
   if (paused) for (const a of animations()) a.pause();
+  /** Puts these animations and timers at `ms` of the scene's clock, keeping them paused if the scene is. */
+  const moveTo = (runs: Iterable<Animation>, timed: Iterable<TimedTextAnimation>, ms: number) => {
+    for (const run of runs) {
+      run.currentTime = ms;
+      if (paused) run.pause();
+    }
+    for (const t of timed) t.seek(ms);
+  };
   const api: Scene = {
     elementOf: (id) => entries.get(id)?.el ?? null,
     update(id, changes) {
@@ -439,14 +473,45 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       // shortcut: only the language; a palette change still needs a new mount (baked colours), until a host asks for it live.
       if (language === undefined) return;
       lang = languageOf(document.languages, language);
+      const at = time();
       for (const { el, layer } of entries.values()) {
         const keys = [...(layer.type === "text" || layer.type === "image" ? ["text", "image"] : []), ...(layer.languages ? ["languages"] : [])];
         if (keys.length) paintBlocks(el, layer, new Set(keys));
+        // The repaint dropped the units a text animation runs on: they run again on the new text,
+        // from where the scene is, instead of the text losing its animation or starting it over.
+        if (layer.type !== "text" || still || !textAnimationsOf(layer).length) continue;
+        bindTextAnimations(el, layer);
+        if (!started) continue;
+        const units = (el.getAnimations?.({ subtree: true }) ?? []).filter((run) => (run.effect as KeyframeEffect | null)?.target !== el);
+        moveTo(units, timersOf.get(el) ?? [], at);
       }
     },
-    play() { if (still) return; paused = false; for (const a of animations()) a.play(); lotties.forEach((l) => l.play()); for (const t of timers) t.play(); },
-    pause() { paused = true; for (const a of animations()) a.pause(); lotties.forEach((l) => l.pause()); for (const t of timers) t.pause(); },
-    seek: notYet("seek"),
+    play() {
+      if (still) return;
+      if (clockSince === null) clockSince = nowMs();
+      paused = false;
+      started = true;
+      for (const a of animations()) a.play();
+      lotties.forEach((l) => l.play());
+      for (const t of timers) t.play();
+    },
+    pause() {
+      clockBase = time();
+      clockSince = null;
+      paused = true;
+      for (const a of animations()) a.pause();
+      lotties.forEach((l) => l.pause());
+      for (const t of timers) t.pause();
+    },
+    // Load and loop animations only: a Lottie keeps its own clock.
+    seek(ms) {
+      if (still) return;
+      clockBase = Math.max(0, ms);
+      clockSince = paused ? null : nowMs();
+      started = true;
+      moveTo(animations(), timers, clockBase);
+    },
+    time,
     destroy() {
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
@@ -454,6 +519,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       lotties.forEach((l) => l.destroy());
       lotties.clear();
       for (const t of timers.splice(0)) t.stop();
+      timersOf.clear();
       letterbox.remove();
       entries.clear();
     },

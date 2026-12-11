@@ -50,7 +50,13 @@ export function applyWaveText(
  * the `oim-player-paused` class only reaches CSS animations. `pause()` stops
  * the timer and freezes the clock, so `play()` resumes where it was.
  */
-export interface TimedTextAnimation { pause(): void; play(): void; stop(): void }
+export interface TimedTextAnimation {
+  pause(): void;
+  play(): void;
+  stop(): void;
+  /** Moves the clock to `ms` from its start and draws that moment, playing or paused. */
+  seek(ms: number): void;
+}
 
 function timedText(everyMs: number, frame: (seconds: number) => void, onStop?: () => void): TimedTextAnimation {
   let elapsed = 0, since = performance.now(), id: ReturnType<typeof setInterval> | null = null;
@@ -58,8 +64,9 @@ function timedText(everyMs: number, frame: (seconds: number) => void, onStop?: (
   const tick = () => frame(now() / 1e3);
   const play = () => { if (id !== null) return; since = performance.now(); id = setInterval(tick, everyMs); };
   const pause = () => { if (id === null) return; elapsed = now(); clearInterval(id); id = null; };
+  const seek = (ms: number) => { elapsed = Math.max(0, ms); since = performance.now(); tick(); };
   play();
-  return { pause, play, stop: () => { pause(); onStop?.(); } };
+  return { pause, play, stop: () => { pause(); onStop?.(); }, seek };
 }
 
 export function applyTypewriterText(el: HTMLElement, text: string, speed = 20, delay = 0, cursor = true): TimedTextAnimation {

@@ -58,7 +58,7 @@ export class ImageEngine extends EngineShell {
   _scene: Scene | null = null;
 
   // A partial repaint (onlyIds) is a full one: the scene updates its layers itself.
-  async renderSlots(_options?: { onlyIds?: Set<string> }): Promise<void> {
+  async renderSlots(_options?: { onlyIds?: Set<string>; keepTime?: boolean }): Promise<void> {
     // What the file holds; a host that set only `metadata` (the 1.x view) gets that, upgraded.
     const file = this.fileMetadata ?? this.metadata;
     if (!file || !this.host || this.poster === 'only' || !this._overlay) return;
@@ -94,6 +94,8 @@ export class ImageEngine extends EngineShell {
       // The overlay is the canvas at its own size; `--oim-fit` scales it to the host.
       overlay.style.setProperty('--oim-overlay-w', doc.canvas.width + 'px');
       overlay.style.setProperty('--oim-overlay-h', doc.canvas.height + 'px');
+      // A new palette is a new scene of the same file: it goes on from where the old one was.
+      const resumeAt = _options?.keepTime && this._scene ? this._scene.time() : 0;
       this._scene?.destroy();
       overlay.innerHTML = '';
       this._scene = mount(overlay, doc, {
@@ -116,6 +118,7 @@ export class ImageEngine extends EngineShell {
           return !event.defaultPrevented;
         },
       });
+      if (resumeAt > 0) this._scene.seek(resumeAt);
     } else {
       this._scene?.destroy();
       this._scene = null;
@@ -135,8 +138,9 @@ export class ImageEngine extends EngineShell {
   }
 
   applyPalette(): void {
-    // The scene bakes the palette into its root and its images: a new palette is a new scene.
-    if (this._scene) void this.renderSlots();
+    // The scene bakes the palette into its root and its images: a new palette is a new scene,
+    // put at the old one's time so a theme change does not start every animation over.
+    if (this._scene) void this.renderSlots({ keepTime: true });
   }
 
   setLang(lang: string): void {

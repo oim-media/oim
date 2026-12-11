@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.39.5
+
+- `@oim-media/core`: the 2.0 upgrade keeps the palette role of the canvas colour (`backgroundColorRole`) as `{ var, fallback }`; it was dropped, so a dark palette left the background light while the texts turned light and disappeared.
+
 ## 1.39.4
 
 - `oim_flutter`: `text.letterSpacing` is design px (it was read as em, piling glyphs on one another); a radial gradient fill is CSS's farthest-corner ellipse, not a circle.

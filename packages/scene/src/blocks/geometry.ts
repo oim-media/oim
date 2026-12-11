@@ -90,11 +90,15 @@ function boxOutline(el: HTMLElement, layer: Pick<Layer, "box" | "corners">, stro
   return svg;
 }
 
-export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "fills" | "strokes" | "box" | "animations" | "corners">, ctx: { colors: PaintColors }): Outline {
+export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "fills" | "strokes" | "box" | "animations" | "corners" | "effects">, ctx: { colors: PaintColors }): Outline {
   el.querySelectorAll(":scope > svg[data-oim-figure]").forEach((node) => node.remove());
   // A picture clipped earlier goes back to the layer before the figure is drawn again.
   el.querySelectorAll(":scope > [data-oim-figure-clip]").forEach((box) => box.replaceWith(...box.querySelectorAll(":scope > img")));
   setMask(el, undefined);
+  // A blurred figure moved its fill to a child (setBlurredFigure): the layer paints its own again.
+  const moved = el.querySelectorAll(":scope > [data-oim-figure-fill]");
+  if (moved.length) Object.assign(el.style, { backgroundClip: "", WebkitBackgroundClip: "" });
+  moved.forEach((node) => node.remove());
   const stroke = colorStrokeOf({ strokes: (layer.strokes ?? []).filter((s) => !s.align) }, ctx.colors);
   const outline = geometryOutline(layer.geometry, layer.box, strokeInset(layer, ctx.colors));
   // A gradient, pattern or generative fill is painted by applyFills on the element: kept, and cut to the figure.
@@ -131,7 +135,12 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
 
   const first = layer.fills?.[0];
   const fill = outline.fillable && first && "kind" in first && first.kind === "color" ? ctx.colors.css(first.value) : undefined;
-  if (rich) setMask(el, `<svg xmlns="${SVG}" viewBox="${figure.viewBox}" preserveAspectRatio="none"><path d="${silhouettePath(figure).replace(/[^\d\sMmLlHhVvCcSsQqTtAaZzEe.,+-]/g, "")}"/></svg>`);
+  if (rich) {
+    const d = silhouettePath(figure).replace(/[^\d\sMmLlHhVvCcSsQqTtAaZzEe.,+-]/g, "");
+    const svg = `<svg xmlns="${SVG}" viewBox="${figure.viewBox}" preserveAspectRatio="none"><path d="${d}"/></svg>`;
+    if (blurRadius(layer) > 0) setBlurredFigure(el, svg);
+    else setMask(el, svg);
+  }
   else {
     el.style.backgroundColor = "transparent";
     el.style.backgroundImage = "";
@@ -185,4 +194,25 @@ function setMask(el: HTMLElement, svg: string | undefined): void {
     el.style.setProperty(`${prefix}mask-size`, svg ? "100% 100%" : "");
     el.style.setProperty(`${prefix}mask-repeat`, svg ? "no-repeat" : "");
   }
+}
+
+/** The layer's own blur radius in px (the sum of its blur effects), 0 without one. */
+function blurRadius(layer: Pick<Layer, "effects">): number {
+  return (layer.effects ?? []).reduce((r, fx) => r + (fx.kind === "blur" ? Number(fx.radius) || 0 : 0), 0);
+}
+
+/**
+ * CSS applies the mask after the filter, and Chrome clips what a mask lets through
+ * to the box: a blurred figure cut by its own mask comes out with a hard edge. So
+ * the cut fill moves to a child that inherits the layer's background (animation
+ * included), the layer stops painting its own (background-clip: text, and a shape
+ * has no text), and the blur on the layer softens the cut figure past its box.
+ */
+function setBlurredFigure(el: HTMLElement, svg: string): void {
+  const fill = el.ownerDocument.createElement("div");
+  fill.dataset.oimFigureFill = "";
+  Object.assign(fill.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", pointerEvents: "none", backgroundColor: "inherit", backgroundImage: "inherit", backgroundSize: "inherit", backgroundPosition: "inherit", backgroundRepeat: "inherit" });
+  setMask(fill, svg);
+  Object.assign(el.style, { backgroundClip: "text", WebkitBackgroundClip: "text" });
+  el.insertBefore(fill, el.firstChild);
 }

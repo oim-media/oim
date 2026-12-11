@@ -31,6 +31,10 @@ describe("parseCssGradient", () => {
     });
     expect(parseCssGradient("radial-gradient(circle, #fff 0%, #000 100%)")?.type).toBe("radial");
     expect(parseCssGradient("conic-gradient(from 90deg, #f00, #00f)")).toMatchObject({ type: "conic", angle: 90 });
+    expect(parseCssGradient("conic-gradient(from 0deg at 50% 50%, #968EF1 0%, #EB7D81 30%, #1C1C1C 50%)")).toEqual({
+      type: "conic", angle: 0, stops: [{ color: "#968EF1", at: 0 }, { color: "#EB7D81", at: 0.3 }, { color: "#1C1C1C", at: 0.5 }],
+    });
+    expect(parseCssGradient("conic-gradient(at center, #f00, #00f)")?.type).toBe("conic");
   });
 
   it("refuses what it does not understand", () => {

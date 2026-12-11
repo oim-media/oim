@@ -23,6 +23,27 @@ describe("a gradient, pattern or generative fill on a figure is cut to the figur
     expect(mask(el)).toContain("data:image/svg+xml");
   });
 
+  it("a blurred figure is cut in a child, so the blur on the layer softens the cut past its box", () => {
+    const el = paint({ geometry: { kind: "ellipse" }, fills: [radial], effects: [{ kind: "blur", radius: 20 }] });
+    expect(el.style.filter).toBe("blur(20px)");
+    expect(mask(el)).toBe("");
+    expect(el.style.backgroundClip).toBe("text");
+    const fill = el.querySelector<HTMLElement>(":scope > [data-oim-figure-fill]")!;
+    expect(fill.style.backgroundImage).toBe("inherit");
+    expect(mask(fill)).toContain("data:image/svg+xml");
+  });
+
+  it("without the blur the layer is cut again by its own mask", () => {
+    const host = document.createElement("div");
+    const doc = (fx: object[]) => ({ oim: "2.0.0-draft.1", canvas: { width: 400, height: 200 }, languages: ["es"], layers: [{ id: "s", type: "shape", box: { x: 0, y: 0, width: 100, height: 100 }, geometry: { kind: "ellipse" }, fills: [radial], effects: fx }] });
+    const scene = mount(host, doc([{ kind: "blur", radius: 20 }]) as never);
+    scene.update("s", { effects: [] });
+    const el = host.querySelector<HTMLElement>('[data-oim-id="s"]')!;
+    expect(el.querySelector("[data-oim-figure-fill]")).toBeNull();
+    expect(el.style.backgroundClip).toBe("");
+    expect(mask(el)).toContain("data:image/svg+xml");
+  });
+
   it("an icon with a gradient keeps the gradient, masked by its paths", () => {
     const el = paint({ geometry: icon, fills: [radial] });
     expect(el.style.backgroundImage).toContain("radial-gradient");

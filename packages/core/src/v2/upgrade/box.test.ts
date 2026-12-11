@@ -16,6 +16,9 @@ const at = (slot: object, canvas = { natural_width: 1000, natural_height: 500 })
   upgrade({ oim: "1.27.9", canvas, slots: [{ id: "a", type: "geo", ...slot }] }).document.layers[1];
 
 describe("upgrade: the box the player painted", () => {
+  it("a negative position is a percentage off the canvas, not a fraction", () => {
+    expect(at({ position: [-26, -10], width_px: 100, height_px: 50 }).box).toMatchObject({ x: -260, y: -50 });
+  });
   it("a position under 1 on both axes is a fraction, as the player reads it", () => {
     const layer = at({ position: [0.5, 0.25], width_px: 100, height_px: 50 });
     expect(layer.box).toMatchObject({ x: 500, y: 125 });

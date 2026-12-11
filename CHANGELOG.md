@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.39.3
+
+- `@oim-media/core`: the 2.0 upgrade reads a negative 1.x position as a percentage off the canvas; it was read as a fraction, so a layer placed off an edge jumped thousands of px and the export failed.
+
 ## 1.39.2
 
 - `@oim-media/core`: `compileRaw` keeps a layer's position off the canvas as the editor places it (a blob bleeding off an edge); it was clamped to the canvas and the layer moved.

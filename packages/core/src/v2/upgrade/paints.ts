@@ -238,7 +238,9 @@ const TEXTURE_KEYS: [spanish: string, english: string][] = [
 /** The background of the canvas, which 1.x kept in some twenty undeclared root keys. */
 export function canvasFills(ctx: UpgradeContext, meta: V1Object): Paint[] {
   const type = ctx.take(meta, "backgroundType");
-  const color = colorOf(ctx, meta, "backgroundColor");
+  // The editor binds the canvas colour to a palette role (`surface` by default), like any fill:
+  // without the role the background stays put while the text follows the palette.
+  const color = colorOf(ctx, meta, "backgroundColor", "backgroundColorRole");
   const gradient = gradientOf(ctx, meta, "backgroundGradient", "root");
   // The gradient string already says all of this.
   for (const key of ["backgroundGradientAngle", "backgroundGradientStart", "backgroundGradientEnd", "backgroundGradientType"]) {

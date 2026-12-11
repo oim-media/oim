@@ -32,6 +32,13 @@ class TextSpacingAndRadialTest {
     }
 
     @Test
+    fun aFontWithoutWeightIsNormal() {
+        val doc = OimBinaryCodec.parseDocumentJson(JSONObject("""{"oim":"2.0.0","canvas":{"width":1080,"height":1920},"layers":[
+            {"id":"k","type":"text","box":{"x":0,"y":0,"width":900,"height":60},"text":{"content":"a","font":{"family":"Figtree","size":36}}}]}"""))
+        assertEquals(400, doc.layers.first { it.id == "k" }.style.fontWeight)
+    }
+
+    @Test
     fun radialGradientIsTheBoxShapedEllipseCssDraws() {
         val fill = OimGradientFill(type = "radial", stops = listOf(OimGradientStop("#FFFFFF", 0f), OimGradientStop("#000000", 1f)))
         val shader = (oimGradientBrush(fill, emptyMap()) as ShaderBrush).createShader(Size(1600f, 1100f))

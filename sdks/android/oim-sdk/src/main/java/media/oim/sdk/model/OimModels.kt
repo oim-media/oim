@@ -337,7 +337,7 @@ data class OimLayerStyle(
     val fontSizeRatio: Float = 0.032f,
     val fontSizeDim: OimDimension? = null,
     val fontFamily: String? = null,
-    val fontWeight: Int = 600,
+    val fontWeight: Int = 400,
     val fontStyleItalic: Boolean = false,
     val lineHeightFactor: Float? = null,
     val letterSpacingEm: Float = 0f,

@@ -2071,9 +2071,10 @@ object OimBinaryCodec {
                 "medium" -> 500
                 "normal", "regular" -> 400
                 "light" -> 300
-                else -> raw.toIntOrNull() ?: 600
+                else -> raw.toIntOrNull() ?: 400
             }
-            else -> 600
+            // No weight is CSS normal (400), as the web reads it.
+            else -> 400
         }
     }
 

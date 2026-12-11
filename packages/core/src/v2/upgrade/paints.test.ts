@@ -166,6 +166,23 @@ describe("the background of the canvas", () => {
     expect(canvas({ backgroundType: "color", backgroundColor: "#F6F1E7" }).document.canvas.fills).toEqual([{ kind: "color", value: "#F6F1E7" }]);
   });
 
+  // The editor saves the role of the canvas colour as `backgroundColorRole`; dropping it left the
+  // background fixed while the text followed the palette, so a dark mode hid the text.
+  it("a colour bound to a role follows the palette, with its literal as fallback", () => {
+    const result = canvas({
+      backgroundType: "color", backgroundColor: "#F6F1E7", backgroundColorRole: "surface",
+      palettes: { light: { surface: "#F6F1E7" }, dark: { surface: "#14110F" } }, defaultPalette: "light",
+    });
+    expect(result.document.canvas.fills).toEqual([{ kind: "color", value: { var: "surface", fallback: "#F6F1E7" } }]);
+    expect(result.unhandled).toEqual([]);
+  });
+
+  it("a role with no colour still binds, and a gradient that falls back to the colour keeps its role", () => {
+    expect(canvas({ backgroundType: "color", backgroundColorRole: "surface" }).document.canvas.fills).toEqual([{ kind: "color", value: { var: "surface" } }]);
+    expect(canvas({ backgroundType: "gradient", backgroundColor: "#fff", backgroundColorRole: "surface" }).document.canvas.fills)
+      .toEqual([{ kind: "color", value: { var: "surface", fallback: "#fff" } }]);
+  });
+
   it("an image background paints nothing: the photo is the file's base picture, not a fill", () => {
     const result = canvas({ backgroundType: "image", backgroundColor: "#FFFFFF" });
     expect(result.document.canvas.fills ?? []).toEqual([]);

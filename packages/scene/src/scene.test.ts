@@ -134,6 +134,16 @@ describe("mount", () => {
     expect(host.querySelector<HTMLElement>(".oim-scene")!.style.getPropertyValue(`--oim-palette-${role}`)).toBe("#abcdef");
   });
 
+  it("a canvas colour bound to a role reads the active palette, so a dark palette darkens the background", () => {
+    const withPalettes = { oim: "2.0.0-draft.1", languages: ["es"], layers: [],
+      canvas: { width: 1000, height: 500, fills: [{ kind: "color", value: { var: "surface", fallback: "#F6F1E7" } }] },
+      variables: { modes: { palette: ["light", "dark"] }, defaults: { palette: "light" }, values: { surface: { light: "#F6F1E7", dark: "#14110F" } } } };
+    const host = document.createElement("div");
+    mount(host, withPalettes as unknown as OimDocument, { palette: "dark" });
+    expect(host.querySelector<HTMLElement>(".oim-scene")!.style.getPropertyValue("--oim-palette-surface")).toBe("#14110F");
+    expect(host.querySelector<HTMLElement>(".oim-scene > .oim-canvas")!.style.backgroundColor).toContain("var(--oim-palette-surface");
+  });
+
   it("a text is written in the reader's language when the file has it, else in the file's first", () => {
     const text = { id: "t", type: "text", box: { x: 0, y: 0 }, text: { content: { es: "Hola", en: "Hello" } } } as Layer;
     const file = { oim: "2.0.0-draft.1", canvas: { width: 1000, height: 500 }, languages: ["es", "en"], layers: [text] } as unknown as OimDocument;

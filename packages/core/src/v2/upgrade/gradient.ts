@@ -66,7 +66,13 @@ export function parseCssGradient(css: unknown): Gradient | null {
   let angle: number | undefined;
   const head = parts[0].toLowerCase();
   const degrees = /^(?:from\s+)?(-?[\d.]+)deg$/.exec(head);
-  if (degrees) {
+  // The editor writes conic heads as "from Xdeg at 50% 50%"; only the centre
+  // position is accepted, as 2.0 has no field for any other.
+  const conicHead = type === "conic" ? /^(?:from\s+(-?[\d.]+)deg)?\s*(?:at\s+(?:center|50%\s+50%))?$/.exec(head) : null;
+  if (conicHead && head.trim() !== "" && /^(from|at)\b/.test(head)) {
+    if (conicHead[1] !== undefined) angle = Number(conicHead[1]);
+    parts.shift();
+  } else if (degrees) {
     angle = Number(degrees[1]);
     parts.shift();
   } else if (head in SIDES) {

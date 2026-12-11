@@ -323,7 +323,7 @@ bool _appendLayer(
     if (font['weight'] != null) style['fontWeight'] = font['weight'];
     if (font['italic'] == true) style['fontStyle'] = 'italic';
     if (text['lineHeight'] is num) style['lineHeight'] = text['lineHeight'];
-    if (text['letterSpacing'] is num) style['letterSpacing'] = '${text['letterSpacing']}em';
+    if (text['letterSpacing'] is num) style['letterSpacing'] = _cqw(text['letterSpacing'] as num, canvasW); // design px, like fontSize
     if (text['transform'] != null) style['textTransform'] = text['transform'];
     if (text['decoration'] != null) style['textDecoration'] = text['decoration'];
     final maxWidth = text['maxWidth'];
@@ -664,7 +664,7 @@ String? _gradientToCss(Map grad, Map<String, dynamic> varDefaults) {
   }
   if (stopStrs.isEmpty) return null;
   if (type == 'radial') {
-    return 'radial-gradient(circle, ${stopStrs.join(', ')})';
+    return 'radial-gradient(${stopStrs.join(', ')})'; // no shape: CSS's farthest-corner ellipse, as core's gradientCss
   }
   if (type == 'linear') {
     final angle = (grad['angle'] as num?)?.toDouble() ?? 180.0;

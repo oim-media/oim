@@ -107,7 +107,9 @@ Gradient? parseCssGradient(Object? value, Size size) {
   final resolved = _fillPositions(positions, colors.length);
 
   if (!linear) {
-    return RadialGradient(colors: colors, stops: resolved, radius: circle ? 0.5 : 0.7071);
+    if (circle) return RadialGradient(colors: colors, stops: resolved, radius: 0.5);
+    // CSS's default ellipse reaches the box's corners on both axes; Flutter's radius is a circle of the short side.
+    return RadialGradient(colors: colors, stops: resolved, radius: 0.7071, transform: const _StretchToBox());
   }
   // CSS angle: 0deg points up, clockwise; the line is long enough to reach the corners.
   final r = angle * math.pi / 180;
@@ -136,4 +138,19 @@ List<double> _fillPositions(List<double?> raw, int n) {
     }
   }
   return p.cast<double>();
+}
+
+/// Stretches a circular gradient along the box's long axis so it becomes the box-shaped ellipse CSS draws.
+class _StretchToBox extends GradientTransform {
+  const _StretchToBox();
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
+    final w = bounds.width, h = bounds.height;
+    if (w <= 0 || h <= 0 || w == h) return null;
+    final c = bounds.center;
+    return Matrix4.translationValues(c.dx, c.dy, 0)
+      ..scaleByDouble(w > h ? w / h : 1.0, h > w ? h / w : 1.0, 1.0, 1.0)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1);
+  }
 }

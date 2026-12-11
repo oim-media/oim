@@ -831,9 +831,9 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final fontStyle = style['fontStyle'] == 'italic' ? FontStyle.italic : FontStyle.normal;
     // Web sets `letter-spacing` verbatim: a bare number is invalid CSS and the browser ignores it,
     // so only a length with its unit spaces the letters (the editor measured textRuns that way).
-    final spacingMatch = RegExp(r'^\s*(-?[\d.]+)(px|em)\s*$').firstMatch(style['letterSpacing']?.toString() ?? '');
+    final spacingMatch = RegExp(r'^\s*(-?[\d.]+)(px|em|cqw)\s*$').firstMatch(style['letterSpacing']?.toString() ?? '');
     final spacingValue = spacingMatch == null ? null : double.tryParse(spacingMatch[1]!);
-    final letterSpacing = spacingValue == null ? null : (spacingMatch![2] == 'em' ? spacingValue * fontSize : spacingValue);
+    final letterSpacing = spacingValue == null ? null : switch (spacingMatch![2]) { 'em' => spacingValue * fontSize, 'cqw' => spacingValue / 100 * containerWidth, _ => spacingValue };
     final lineHeight = (style['lineHeight'] as num?)?.toDouble();
 
     final family = style['fontFamily']?.toString();

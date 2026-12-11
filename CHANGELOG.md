@@ -3,6 +3,11 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.39.2
+
+- `@oim-media/core`: `compileRaw` keeps a layer's position off the canvas as the editor places it (a blob bleeding off an edge); it was clamped to the canvas and the layer moved.
+- `@oim-media/scene`: blur, shadow and glow lengths are canvas-relative, so they scale with the displayed size instead of staying in fixed px.
+
 ## 1.39.1
 
 - `@oim-media/core`: the 2.0 upgrade reads `conic-gradient(from Xdeg at 50% 50%, ...)`, which the editor writes; such a fill was refused and the layer fell back to its flat colour.

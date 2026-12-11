@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.39.6
+
+- `@oim-media/player-oim`: changing the language or the theme keeps animations going: the scene keeps its clock, a language change replays a text's entrance or timed text on the new words at the current time, and a palette change no longer restarts the scene.
+
 ## 1.39.5
 
 - `@oim-media/core`: the 2.0 upgrade keeps the palette role of the canvas colour (`backgroundColorRole`) as `{ var, fallback }`; it was dropped, so a dark palette left the background light while the texts turned light and disappeared.

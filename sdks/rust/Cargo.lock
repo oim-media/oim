@@ -265,7 +265,7 @@ dependencies = [
 
 [[package]]
 name = "oim-media"
-version = "1.39.5"
+version = "1.39.6"
 dependencies = [
  "base64",
  "flate2",

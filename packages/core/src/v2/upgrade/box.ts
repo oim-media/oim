@@ -48,12 +48,12 @@ export function convertBox(ctx: UpgradeContext, slot: V1Slot, layer: DraftLayer)
   const { raw, style } = slot;
   const { width: W, height: H } = ctx.canvas;
 
-  // The player reads a position as a fraction when neither axis passes 1.
+  // The player reads a position as a fraction when both axes lie in [0, 1]; a negative one is a percentage off the canvas.
   const position = ctx.take(raw, "position");
   const [px, py] = Array.isArray(position) ? position : [];
   let fx = finite(px) ?? 0;
   let fy = finite(py) ?? 0;
-  if (fx > 1 || fy > 1) {
+  if (fx > 1 || fy > 1 || fx < 0 || fy < 0) {
     fx /= 100;
     fy /= 100;
   }

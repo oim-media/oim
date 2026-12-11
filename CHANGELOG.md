@@ -3,6 +3,11 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.39.1
+
+- `@oim-media/core`: the 2.0 upgrade reads `conic-gradient(from Xdeg at 50% 50%, ...)`, which the editor writes; such a fill was refused and the layer fell back to its flat colour.
+- `@oim-media/scene`: a blurred figure with a gradient, pattern or generative fill blurs past its silhouette instead of being cut back to a hard edge by its own mask.
+
 ## 1.39.0
 
 - `@oim-media/core`: five generative fills, `field-rings`, `field-waves`, `field-blobs`, `field-fan` and `field-portal` (banded, blurred colour fields on a new `field` primitive). `GeneratorSpec.defaultColors` gives a generator its opening colours. Older players draw these ids as `stacked-waves`.

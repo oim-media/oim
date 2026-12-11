@@ -3,6 +3,11 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.39.4
+
+- `oim_flutter`: `text.letterSpacing` is design px (it was read as em, piling glyphs on one another); a radial gradient fill is CSS's farthest-corner ellipse, not a circle.
+- Android SDK: `letterSpacing` in design px on all text; radial gradients as CSS's ellipse; a blurred gradient shape blurs in software (it stayed sharp below API 31); a layer larger than the canvas keeps its size and place; a texture no longer cuts a blur that spills past its box; a font without weight is 400, not 600.
+
 ## 1.39.3
 
 - `@oim-media/core`: the 2.0 upgrade reads a negative 1.x position as a percentage off the canvas; it was read as a fraction, so a layer placed off an edge jumped thousands of px and the export failed.

@@ -206,7 +206,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       else show(el);
     }
     const figure = has("fills", "geometry", "strokes");
-    const outline = layer.type === "shape" ? (figure ? applyGeometry(el, layer, { colors }) : geometryOutline(layer.geometry, layer.box, strokeInset(layer, colors))) : geometryOutline(undefined);
+    const outline = layer.type === "shape" ? (figure || has("effects", "box") ? applyGeometry(el, layer, { colors }) : geometryOutline(layer.geometry, layer.box, strokeInset(layer, colors))) : geometryOutline(undefined);
     if (has("effects", "geometry")) el.style.clipPath = filterClip(layer, outline);
     if (layer.type === "shape" && (figure || has("effects"))) liftShadow(el, effectFilter.get(el) ?? "");
     if (has("corners", "geometry")) applyCorners(el, layer, !!outline.round);

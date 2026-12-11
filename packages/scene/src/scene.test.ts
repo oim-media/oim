@@ -158,28 +158,28 @@ describe("layer effects", () => {
   const onText = (effects: NonNullable<Layer["effects"]>) =>
     mount(document.createElement("div"), doc([{ id: "t", type: "text", box: { x: 0, y: 0, width: 400, height: 100 }, text: { content: { es: "Hola" } }, effects } as Layer])).elementOf("t")!;
 
-  it("a blur is the element's CSS filter, at its radius", () => {
-    expect(onShape([{ kind: "blur", radius: 4 }]).style.filter).toBe("blur(4px)");
+  it("a blur is the element's CSS filter, at its radius as a share of the canvas width, so it scales with the display", () => {
+    expect(onShape([{ kind: "blur", radius: 4 }]).style.filter).toBe("blur(0.4cqw)");
   });
 
   it("a shadow on a shape follows its silhouette: a drop-shadow, with the opacity in the colour", () => {
     const el = onShape([{ kind: "shadow", x: 10, y: 20, blur: 5, color: "#000000", opacity: 0.5 }]);
-    expect(el.style.filter).toBe("drop-shadow(10px 20px 5px rgba(0, 0, 0, 0.5))");
+    expect(el.style.filter).toBe("drop-shadow(1cqw 2cqw 0.5cqw rgba(0, 0, 0, 0.5))");
     expect(el.style.textShadow).toBe("");
   });
 
   it("a shadow on a text follows its glyphs: a text-shadow, not a filter", () => {
     const el = onText([{ kind: "shadow", x: 2, y: 3, blur: 4, color: "#000000", opacity: 0.25 }]);
-    expect(el.style.textShadow).toBe("2px 3px 4px rgba(0, 0, 0, 0.25)");
+    expect(el.style.textShadow).toBe("0.2cqw 0.3cqw 0.4cqw rgba(0, 0, 0, 0.25)");
     expect(el.style.filter).toBe("");
   });
 
   it("a glow on a text is two text-shadows at 0.4 and 1 of its radius", () => {
-    expect(onText([{ kind: "glow", radius: 10, color: "#f00" }]).style.textShadow).toBe("0px 0px 4px #f00, 0px 0px 10px #f00");
+    expect(onText([{ kind: "glow", radius: 10, color: "#f00" }]).style.textShadow).toBe("0cqw 0cqw 0.4cqw #f00, 0cqw 0cqw 1cqw #f00");
   });
 
   it("a glow on a shape is two drop-shadows at 0.4 and 1 of its radius", () => {
-    expect(onShape([{ kind: "glow", radius: 10, color: "#f00" }]).style.filter).toBe("drop-shadow(0px 0px 4px #f00) drop-shadow(0px 0px 10px #f00)");
+    expect(onShape([{ kind: "glow", radius: 10, color: "#f00" }]).style.filter).toBe("drop-shadow(0cqw 0cqw 0.4cqw #f00) drop-shadow(0cqw 0cqw 1cqw #f00)");
   });
 
   it("a backdrop blur filters what is behind the layer: the backdrop-filter", () => {
@@ -190,12 +190,12 @@ describe("layer effects", () => {
 
   it("effects keep their order in the filter", () => {
     expect(onShape([{ kind: "blur", radius: 2 }, { kind: "shadow", y: 4, blur: 6, color: "#000000" }]).style.filter)
-      .toBe("blur(2px) drop-shadow(0px 4px 6px #000000)");
+      .toBe("blur(0.2cqw) drop-shadow(0cqw 0.4cqw 0.6cqw #000000)");
   });
 
   it("an update without effects clears the filter the earlier effects set", () => {
     const scene = mount(document.createElement("div"), doc([shape({ effects: [{ kind: "blur", radius: 4 }] })]));
-    expect(scene.elementOf("a")!.style.filter).toBe("blur(4px)");
+    expect(scene.elementOf("a")!.style.filter).toBe("blur(0.4cqw)");
     scene.update("a", { effects: [] });
     expect(scene.elementOf("a")!.style.filter).toBe("");
   });
@@ -527,7 +527,7 @@ describe("color-grade", () => {
     const grade = { kind: "color-grade", preset: "sepia", intensity: 50 };
     const scene = mount(host, doc([shape({ id: "g", effects: [{ kind: "blur", radius: 2 }, grade] } as Partial<Layer>)]));
     scene.update("g", { effects: [{ kind: "blur", radius: 2 }, grade] } as Partial<Layer>);
-    expect(scene.elementOf("g")!.style.filter).toBe("blur(2px) url(#oim-grade-g)");
+    expect(scene.elementOf("g")!.style.filter).toBe("blur(0.2cqw) url(#oim-grade-g)");
     const filters = host.querySelectorAll("filter#oim-grade-g");
     expect(filters.length).toBe(1);
     expect(filters[0].getAttribute("color-interpolation-filters")).toBe("sRGB");
@@ -543,7 +543,7 @@ describe("filter effect", () => {
     const effects = [{ kind: "filter", brightness: 1.2, saturate: 0 }, { kind: "blur", radius: 3 }];
     const scene = mount(host, doc([shape({ id: "p", effects } as Partial<Layer>)]));
     scene.update("p", { effects } as Partial<Layer>);
-    expect(scene.elementOf("p")!.style.filter).toBe("brightness(120%) saturate(0%) blur(3px)");
+    expect(scene.elementOf("p")!.style.filter).toBe("brightness(120%) saturate(0%) blur(0.3cqw)");
   });
 });
 

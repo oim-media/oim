@@ -231,14 +231,12 @@ export function compileRaw(request: CompileInput, opts: { round?: boolean } = {}
       style[type === "text" ? "textShadow" : "boxShadow"] = parts.join(", ");
     }
 
-    // The position is clamped to the canvas, as the backend always did, except for a turned box: before its
-    // turn it may stand off the canvas (a vertical label at the edge), and clamping moved its outline.
-    const turned = num(style.rotation ?? (s.style as Json | undefined)?.rotation) % 360 !== 0;
-    const inCanvas = (v: number) => (turned ? v : Math.max(0, Math.min(100, v)));
+    // The position is kept as the editor places it, off the canvas included: a blob bleeding off an edge
+    // or a turned label at the edge. Clamping it to the canvas (as the backend once did) moved the layer.
     const slot: Json = {
       id: s.id,
       type,
-      position: [rnd(inCanvas(pct(num(s.x_px)))), rnd(inCanvas((num(s.y_px) / h) * 100))],
+      position: [rnd(pct(num(s.x_px))), rnd((num(s.y_px) / h) * 100)],
       style,
     };
     if (truthy(s.content)) slot.content = own(s.content);

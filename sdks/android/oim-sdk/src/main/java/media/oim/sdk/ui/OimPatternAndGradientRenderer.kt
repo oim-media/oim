@@ -28,13 +28,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
@@ -233,11 +243,16 @@ internal fun oimGradientBrush(gradient: OimGradientFill, palette: Map<String, St
     return object : ShaderBrush() {
         override fun createShader(size: Size): Shader {
             val brush = if (gradient.type == "radial") {
-                Brush.radialGradient(
+                // CSS's default radial is an ellipse reaching the corners: radii w/√2 and h/√2.
+                val w = size.width.coerceAtLeast(1f)
+                val h = size.height.coerceAtLeast(1f)
+                val shader = (Brush.radialGradient(
                     colorStops = colorStops,
-                    center = Offset(size.width / 2f, size.height / 2f),
-                    radius = maxOf(size.width, size.height) * 0.7f
-                )
+                    center = Offset(w / 2f, h / 2f),
+                    radius = w * 0.70710677f
+                ) as ShaderBrush).createShader(size)
+                shader.setLocalMatrix(AndroidMatrix().apply { setScale(1f, h / w, w / 2f, h / 2f) })
+                return shader
             } else {
                 val rad = Math.toRadians((gradient.angleDeg - 90f).toDouble())
                 val dx = cos(rad).toFloat()
@@ -542,4 +557,39 @@ internal fun scatteredPresetTile(pattern: OimPatternFill): OimPatternFill {
         }
     }
     return pattern.copy(tileViewBox = listOf(0f, 0f, 160f, 160f), tilePaths = items)
+}
+
+/**
+ * The gradient in [shape], blurred like CSS `filter: blur(sigmaPx)` and left to spill past the box.
+ * Software blur (Modifier.blur needs API 31 and is lost when a view is drawn to a bitmap), at a reduced
+ * resolution: a blur this wide hides it, and the kernel stays within blurBitmapGaussian's 64px cap.
+ * Cached until the size changes, so a looping scale on the layer does not recompute it.
+ */
+internal fun Modifier.blurredGradient(
+    gradient: OimGradientFill,
+    palette: Map<String, String>,
+    shape: Shape,
+    sigmaPx: Float
+): Modifier = drawWithCache {
+    // Sized to the layer: drawn as is, a ShaderBrush would size itself to the smaller bitmap.
+    val brush = (oimGradientBrush(gradient, palette) as? ShaderBrush)?.let { ShaderBrush(it.createShader(size)) }
+    val pad = kotlin.math.ceil(sigmaPx * 3f).toInt()
+    val down = kotlin.math.ceil(sigmaPx / 16f).toInt().coerceAtLeast(1)
+    val fullW = size.width.toInt() + pad * 2
+    val fullH = size.height.toInt() + pad * 2
+    val bmp = Bitmap.createBitmap((fullW / down).coerceAtLeast(1), (fullH / down).coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+    if (brush != null) {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        CanvasDrawScope().draw(this, layoutDirection, ComposeCanvas(bmp.asImageBitmap()), Size(bmp.width.toFloat(), bmp.height.toFloat())) {
+            scale(1f / down, pivot = Offset.Zero) {
+                translate(pad.toFloat(), pad.toFloat()) { drawOutline(outline, brush) }
+            }
+        }
+    }
+    val blurred = blurBitmapGaussian(bmp, sigmaPx / down)
+    if (blurred !== bmp) bmp.recycle()
+    val image = blurred.asImageBitmap()
+    onDrawBehind {
+        drawImage(image, dstOffset = IntOffset(-pad, -pad), dstSize = IntSize(fullW, fullH))
+    }
 }

@@ -195,7 +195,8 @@ object OimTextures {
                 if (!isText) alpha = (effect.intensity / 100f).coerceIn(0f, 1f)
             }
             val maskPaint = Paint().apply { blendMode = BlendMode.DstIn }
-            val bounds = Rect(0f, 0f, size.width, size.height)
+            // Half a box of margin on each side: a blurred layer spills past its box, and the layer must not cut it.
+            val bounds = Rect(-size.width / 2f, -size.height / 2f, size.width * 1.5f, size.height * 1.5f)
             drawIntoCanvas { canvas ->
                 canvas.saveLayer(bounds, Paint())
                 drawContent()

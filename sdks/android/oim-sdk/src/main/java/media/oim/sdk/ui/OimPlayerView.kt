@@ -149,6 +149,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import media.oim.sdk.animation.GlitchRenderState
 import media.oim.sdk.animation.KeyframeState
@@ -566,7 +567,9 @@ fun OimPlayerView(
                                     anchorX = layer.anchorX.toFloat(),
                                     anchorY = layer.anchorY.toFloat(),
                                     canvasWidthPx = canvasWidthPx,
-                                    canvasHeightPx = canvasHeightPx
+                                    canvasHeightPx = canvasHeightPx,
+                                    boxWidthPx = (layer.widthDim as? media.oim.sdk.model.OimDimension.Px)?.let { (it.value * scaleFactor).roundToInt() },
+                                    boxHeightPx = (layer.heightDim as? media.oim.sdk.model.OimDimension.Px)?.let { (it.value * scaleFactor).roundToInt() }
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -967,6 +970,8 @@ private fun OimAnchoredLayerBox(
     anchorY: Float,
     canvasWidthPx: Float,
     canvasHeightPx: Float,
+    boxWidthPx: Int? = null,
+    boxHeightPx: Int? = null,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -974,7 +979,13 @@ private fun OimAnchoredLayerBox(
         content = content,
         modifier = modifier
     ) { measurables, constraints ->
-        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        // A layer may be larger than the canvas (a halo 1600 wide on 1080): capped at the canvas it shrank and moved.
+        val looseConstraints = constraints.copy(
+            minWidth = 0,
+            minHeight = 0,
+            maxWidth = maxOf(constraints.maxWidth, boxWidthPx ?: 0),
+            maxHeight = maxOf(constraints.maxHeight, boxHeightPx ?: 0)
+        )
         val placeables = measurables.map { it.measure(looseConstraints) }
         layout(constraints.maxWidth, constraints.maxHeight) {
             placeables.forEach { placeable ->
@@ -1404,14 +1415,20 @@ private fun OimLayerNode(
                             .then(interactiveMod)
                             .testTag("oim_layer_${layer.id}")
                     ) {
+                        // A blurred gradient spills past its outline, so it draws itself (blurredGradient) unclipped.
+                        val blurredGradient = layer.style.gradientFill != null && isLayerBlurHandledInternally(layer) && layerBlurSigmaPx > 0.2f
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(clipShape)
+                                .then(if (blurredGradient) Modifier else Modifier.clip(clipShape))
                                 .then(if (fillColor.alpha > 0f) Modifier.background(fillColor) else Modifier)
                         ) {
                             layer.style.gradientFill?.let { grad ->
-                                OimGradientBox(gradient = grad, palette = palette, modifier = Modifier.fillMaxSize())
+                                if (blurredGradient) {
+                                    Box(Modifier.fillMaxSize().blurredGradient(grad, palette, clipShape, layerBlurSigmaPx))
+                                } else {
+                                    OimGradientBox(gradient = grad, palette = palette, modifier = Modifier.fillMaxSize())
+                                }
                             }
                             layer.style.patternFill?.let { pat ->
                                 OimPatternCanvas(
@@ -1573,7 +1590,7 @@ private fun OimLayerNode(
                     fontWeight = fontWeight,
                     fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
                     fontSize = pixelLockedSp,
-                    letterSpacing = (layer.style.letterSpacingEm * 10f).sp,
+                    letterSpacing = layer.style.letterSpacingEm.em,
                     color = textColor,
                     onTextLayout = { buttonLayout = it },
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -1739,8 +1756,7 @@ private fun OimLayerNode(
                                 boxHeightPx = boxHCanvasPx,
                                 fontSizePx = fontSizeCanvasPx,
                                 lineHeight = layer.style.lineHeightFactor ?: 1.25f,
-                                // v2 letterSpacing is in design px (despite the field name); Paint wants em.
-                                letterSpacingEm = layer.style.letterSpacingEm / fontSizeCanvasPx,
+                                letterSpacingEm = layer.style.letterSpacingEm,
                                 typeface = nativeTypeface,
                                 fillColor = textColor,
                                 outerStrokeColor = outerColor,
@@ -1766,6 +1782,7 @@ private fun OimLayerNode(
                                 fontWeight = fontWeight,
                                 fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
                                 fontSize = pixelLockedSp,
+                                letterSpacing = layer.style.letterSpacingEm.em,
                                 lineHeight = lineHeightSp,
                                 textAlign = resolvedTextAlign,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false), textMotion = TextMotion.Animated
@@ -1833,6 +1850,7 @@ private fun OimLayerNode(
                                 fontWeight = fontWeight,
                                 fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
                                 fontSize = pixelLockedSp,
+                                letterSpacing = layer.style.letterSpacingEm.em,
                                 lineHeight = lineHeightSp,
                                 style = baseTextStyle,
                                 color = effColor,
@@ -1900,6 +1918,7 @@ private fun OimLayerNode(
                                 fontWeight = fontWeight,
                                 fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
                                 fontSize = pixelLockedSp,
+                                letterSpacing = layer.style.letterSpacingEm.em,
                                 lineHeight = lineHeightSp,
                                 style = strokeTextStyle,
                                 color = borderColor,
@@ -2324,10 +2343,10 @@ private fun tintAnnotatedTextSilhouette(src: AnnotatedString, tint: Color): Anno
 }
 
 private fun isLayerBlurHandledInternally(layer: OimLayer): Boolean {
+    // A colour or a lone gradient fill: blurred in software (Modifier.blur is a no-op below API 31).
     if (layer.kind == OimLayerKind.GEO &&
         layer.style.imageFill == null &&
         layer.style.patternFill == null &&
-        layer.style.gradientFill == null &&
         layer.style.generativeFill == null
     ) {
         return true

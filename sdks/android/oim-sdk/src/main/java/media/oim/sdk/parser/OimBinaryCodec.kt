@@ -1310,7 +1310,8 @@ object OimBinaryCodec {
                     fontWeight = parseFontWeight(fontObj?.opt("weight")),
                     fontStyleItalic = fontObj?.optBoolean("italic", false) ?: false,
                     lineHeightFactor = lineHeightFactor,
-                    letterSpacingEm = textObj?.optDouble("letterSpacing", 0.0)?.toFloat() ?: 0f,
+                    // 2.0 letterSpacing is in design px; stored as em of the base font size.
+                    letterSpacingEm = ((textObj?.optDouble("letterSpacing", 0.0) ?: 0.0) / (fontSizePx ?: 32.0)).toFloat(),
                     textColorHex = textColorHex,
                     colorRole = if (kind == OimLayerKind.TEXT) fillColorRole else null,
                     fillColorHex = shapeFillHex,

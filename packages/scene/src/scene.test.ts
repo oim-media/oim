@@ -603,3 +603,25 @@ describe("length bindings", () => {
     expect(style(text({ var: "s", fallback: 40 }, { var: "w", fallback: 300 }))).toEqual(literal);
   });
 });
+
+describe("a looping image and the language", () => {
+  // The picture lives in the track's copies; a language change used to add one
+  // more, still, on top of them (the first change only: later ones removed it).
+  it("a language change replaces the picture in every copy and adds none", () => {
+    const host = document.createElement("div");
+    const belt = {
+      id: "trees", type: "image", box: { x: 0, y: 0, width: 1000, height: 500 },
+      image: { src: { value: "data:image/png;base64,AA==", modes: { en: "data:image/png;base64,BB==" } } },
+      motion: { loop: { speedPxSec: 30, direction: "right_to_left" } },
+    } as unknown as Layer;
+    const scene = mount(host, { ...doc([belt]), languages: ["es", "en"] } as OimDocument, { language: "es" });
+    const imgs = () => [...scene.elementOf("trees")!.querySelectorAll("img")];
+    const before = imgs().length;
+    expect(before).toBeGreaterThan(1);
+    scene.setMode({ language: "en" });
+    expect(imgs().length).toBe(before);
+    expect(imgs().every((i) => i.src.endsWith("BB=="))).toBe(true);
+    scene.setMode({ language: "es" });
+    expect(imgs().length).toBe(before);
+  });
+});

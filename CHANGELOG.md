@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.39.7
+
+- `@oim-media/player-oim`: changing the language no longer adds a still copy of an image that loops (a parallax belt): the new picture goes into every copy of the track.
+
 ## 1.39.6
 
 - `@oim-media/player-oim`: changing the language or the theme keeps animations going: the scene keeps its clock, a language change replays a text's entrance or timed text on the new words at the current time, and a palette change no longer restarts the scene.

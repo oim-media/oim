@@ -31,6 +31,7 @@ import { applyEntrance, ENTRANCE_MS, entranceFrames } from "./blocks/presets.js"
 import type { EntranceEffect } from "../../core/src/text-effects.js";
 import { bindInteractions, resolveActions, type StateAction } from "./blocks/interactions.js";
 import { applyLoop } from "./blocks/motion.js";
+import { TRACK_CLASS } from "../../core/src/parallaxCss.js";
 import { REVEAL_DEFAULT, revealFrames } from "../../core/src/reveal.js";
 import { unsupportedUse } from "./coverage.js";
 import { resolveLengthBindings } from "../../core/src/v2/length-bindings.js";
@@ -221,9 +222,14 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       if (data) lotties.set(layer.id, playLottie(el, data, { loop: layer.lottie?.loop ?? true, paused: () => paused }));
     }
     if (layer.type === "image" && has("image")) {
-      el.querySelectorAll(":scope > img[data-oim-fill]").forEach((node) => node.remove());
+      // A looping layer keeps its picture in every copy of its track (applyLoop), not on itself.
+      const track = el.querySelector<HTMLElement>(`:scope > .${TRACK_CLASS}`);
+      const holders = track ? (Array.from(track.children) as HTMLElement[]) : [el];
       const picture = pictureOf(layer.image, lang);
-      if (picture !== undefined) el.appendChild(pictureNode(el, { src: picture, fit: layer.image?.fit, crop: layer.image?.crop, filters: layer.image?.filters }));
+      for (const holder of holders) {
+        holder.querySelectorAll(":scope > img[data-oim-fill]").forEach((node) => node.remove());
+        if (picture !== undefined) holder.appendChild(pictureNode(holder, { src: picture, fit: layer.image?.fit, crop: layer.image?.crop, filters: layer.image?.filters }));
+      }
     }
   };
 

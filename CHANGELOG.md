@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.39.8
+
+- `@oim-media/scene` / `@oim-media/player-oim`: without `mode="full"` the player is still, and a layer that fades in on a loop now shows at its most visible frame instead of staying invisible.
+
 ## 1.39.7
 
 - `@oim-media/player-oim`: changing the language no longer adds a still copy of an image that loops (a parallax belt): the new picture goes into every copy of the track.

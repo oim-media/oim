@@ -17,6 +17,7 @@
  */
 
 import { filterClipPath } from "../filter-shape.js";
+import { frameSilhouette } from "../frame-silhouette.js";
 
 export interface TextureMask {
   /** CSS `mask-image` value. */
@@ -33,7 +34,10 @@ const SAFE_URL = /^(data:image\/|blob:|https:\/\/)[^"'\\\n\r()]*$/;
  * is already its silhouette (a rectangle, a container).
  * `svg` is the layer's SVG markup; `image` its picture source with `fit`;
  * `geoShape` with `width`/`height` a geometric shape, masked by its outline
- * (the same one a filter clips to).
+ * (the same one a filter clips to). `svgPath` with its `svgViewBox` is a
+ * shape drawn as a free path (a preset converted to a path): masked by that
+ * path, stretched to the box as the figure is drawn. A caller leaves it out
+ * for an open stroke with no fill, which has no inside to keep the grain in.
  */
 export function layerTextureMask(layer: {
   type?: string;
@@ -41,6 +45,8 @@ export function layerTextureMask(layer: {
   image?: string;
   fit?: "cover" | "contain" | "fill" | string;
   geoShape?: string;
+  svgPath?: string;
+  svgViewBox?: string;
   width?: number;
   height?: number;
 }): TextureMask | null {
@@ -52,6 +58,14 @@ export function layerTextureMask(layer: {
     return { image: `url("${layer.image}")`, size };
   }
   const { geoShape, width, height } = layer;
+  // A free path with no catalogue shape: frameSilhouette checks the path data and the viewBox.
+  if ((!geoShape || geoShape === "custom") && layer.svgPath) {
+    const figure = frameSilhouette({ svgPath: layer.svgPath, svgViewBox: layer.svgViewBox });
+    if (figure?.d) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${figure.viewBox}" preserveAspectRatio="none"><path d="${figure.d}"/></svg>`;
+      return { image: `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`, size: "100% 100%" };
+    }
+  }
   if (geoShape && geoShape !== "rect" && geoShape !== "rectangle" && width && height) {
     const d = filterClipPath({ geoShape }, { x: 0, y: 0, width, height });
     if (d) {

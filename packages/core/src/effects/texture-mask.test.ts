@@ -49,4 +49,21 @@ describe("layerTextureMask", () => {
     expect(layerTextureMask({ type: "shape", geoShape: "nope", width: 200, height: 100 })).toBeNull();
     expect(layerTextureMask({ type: "shape", geoShape: "circle" })).toBeNull();
   });
+
+  // 13 Dec 2026: a heart converted to a path got its grain over the whole box.
+  it("a free path is masked by the path, in its own viewBox, stretched to the box", () => {
+    const m = layerTextureMask({ type: "geo", svgPath: "M 50 10 L 90 90 L 10 90 Z", svgViewBox: "0 0 100 100", width: 200, height: 300 })!;
+    const svg = decodeURIComponent(m.image.slice('url("data:image/svg+xml;charset=utf-8,'.length, -2));
+    expect(svg).toContain('viewBox="0 0 100 100"');
+    expect(svg).toContain('preserveAspectRatio="none"');
+    expect(svg).toContain('<path d="M 50 10 L 90 90 L 10 90 Z"/>');
+    expect(m.size).toBe("100% 100%");
+  });
+
+  it("a catalogue shape wins over a path, and a path that is not path data gets no mask", () => {
+    const circle = layerTextureMask({ type: "shape", geoShape: "circle", svgPath: "M0 0L1 1Z", width: 200, height: 100 })!;
+    expect(decodeURIComponent(circle.image)).toContain('viewBox="0 0 200 100"');
+    expect(layerTextureMask({ type: "geo", svgPath: '"/><script>', width: 200, height: 100 })).toBeNull();
+    expect(layerTextureMask({ type: "geo", svgPath: "M0 0L10 10Z", svgViewBox: "bad", width: 200, height: 100 })!.image).toContain(encodeURIComponent('viewBox="0 0 100 100"'));
+  });
 });

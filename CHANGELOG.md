@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- `@oim-media/core`: new optional `style.pathNetwork`, the editable points of a free path, with a radius per corner. `networkToPathData` outlines it and `pathDataToNetwork` reads existing path data. Players are unchanged: the editor writes the outline into `svgPath`.
+
 ## 1.39.8
 
 - `@oim-media/scene` / `@oim-media/player-oim`: without `mode="full"` the player is still, and a layer that fades in on a loop now shows at its most visible frame instead of staying invisible.

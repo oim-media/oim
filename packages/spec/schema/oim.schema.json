@@ -202,23 +202,23 @@
       "type": "object",
       "properties": {
         "enabled": {
-          "$ref": "#/$defs/__schema159"
+          "$ref": "#/$defs/__schema165"
         },
         "intensity": {
-          "$ref": "#/$defs/__schema160"
+          "$ref": "#/$defs/__schema166"
         },
         "baseFrequency": {
-          "$ref": "#/$defs/__schema161"
+          "$ref": "#/$defs/__schema167"
         },
         "blendMode": {
-          "$ref": "#/$defs/__schema162"
+          "$ref": "#/$defs/__schema168"
         },
         "color": {
-          "$ref": "#/$defs/__schema163"
+          "$ref": "#/$defs/__schema169"
         }
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema164"
+        "$ref": "#/$defs/__schema170"
       },
       "deprecated": true,
       "description": "Retired in 1.12.0 (contract audit, 10 Oct 2026): the background grain is baked into the base image."
@@ -662,122 +662,125 @@
         "svgRawXml": {
           "type": "string"
         },
-        "artisticPreset": {
+        "pathNetwork": {
           "$ref": "#/$defs/__schema69"
         },
+        "artisticPreset": {
+          "$ref": "#/$defs/__schema75"
+        },
         "curveAmount": {
-          "$ref": "#/$defs/__schema70"
+          "$ref": "#/$defs/__schema76"
         },
         "curveType": {
-          "$ref": "#/$defs/__schema71"
+          "$ref": "#/$defs/__schema77"
         },
         "extrusionDepth": {
-          "$ref": "#/$defs/__schema72"
+          "$ref": "#/$defs/__schema78"
         },
         "extrusionAngle": {
-          "$ref": "#/$defs/__schema73"
+          "$ref": "#/$defs/__schema79"
         },
         "extrusionColor": {
-          "$ref": "#/$defs/__schema74"
+          "$ref": "#/$defs/__schema80"
         },
         "extrusionShading": {
           "type": "boolean"
         },
         "outerStrokeColor": {
-          "$ref": "#/$defs/__schema76"
-        },
-        "outerStrokeWidth": {
-          "$ref": "#/$defs/__schema77"
-        },
-        "innerStrokeColor": {
-          "$ref": "#/$defs/__schema78"
-        },
-        "innerStrokeWidth": {
-          "$ref": "#/$defs/__schema79"
-        },
-        "maskMode": {
-          "$ref": "#/$defs/__schema80"
-        },
-        "maskShape": {
-          "$ref": "#/$defs/__schema81"
-        },
-        "maskBgColor": {
           "$ref": "#/$defs/__schema82"
         },
-        "maskStrokeColor": {
+        "outerStrokeWidth": {
           "$ref": "#/$defs/__schema83"
         },
-        "maskStrokeWidth": {
+        "innerStrokeColor": {
           "$ref": "#/$defs/__schema84"
         },
-        "filterPreset": {
+        "innerStrokeWidth": {
           "$ref": "#/$defs/__schema85"
         },
-        "cssAnimation": {
+        "maskMode": {
           "$ref": "#/$defs/__schema86"
         },
-        "filterBlur": {
+        "maskShape": {
           "$ref": "#/$defs/__schema87"
         },
-        "filterBrightness": {
+        "maskBgColor": {
           "$ref": "#/$defs/__schema88"
         },
-        "filterContrast": {
+        "maskStrokeColor": {
           "$ref": "#/$defs/__schema89"
         },
-        "filterSaturate": {
+        "maskStrokeWidth": {
           "$ref": "#/$defs/__schema90"
         },
-        "filterHueRotate": {
+        "filterPreset": {
           "$ref": "#/$defs/__schema91"
         },
-        "textAnimationType": {
+        "cssAnimation": {
           "$ref": "#/$defs/__schema92"
         },
-        "textAnimationSpeed": {
+        "filterBlur": {
           "$ref": "#/$defs/__schema93"
         },
-        "textAnimationDelay": {
+        "filterBrightness": {
           "$ref": "#/$defs/__schema94"
         },
-        "textAnimationIntensity": {
+        "filterContrast": {
           "$ref": "#/$defs/__schema95"
+        },
+        "filterSaturate": {
+          "$ref": "#/$defs/__schema96"
+        },
+        "filterHueRotate": {
+          "$ref": "#/$defs/__schema97"
+        },
+        "textAnimationType": {
+          "$ref": "#/$defs/__schema98"
+        },
+        "textAnimationSpeed": {
+          "$ref": "#/$defs/__schema99"
+        },
+        "textAnimationDelay": {
+          "$ref": "#/$defs/__schema100"
+        },
+        "textAnimationIntensity": {
+          "$ref": "#/$defs/__schema101"
         },
         "typewriterCursor": {
           "type": "boolean"
         },
         "textHighlight": {
-          "$ref": "#/$defs/__schema97"
+          "$ref": "#/$defs/__schema103"
         },
         "dropCap": {
-          "$ref": "#/$defs/__schema98"
+          "$ref": "#/$defs/__schema104"
         },
         "marks": {
-          "$ref": "#/$defs/__schema99"
+          "$ref": "#/$defs/__schema105"
         },
         "customBlobPath": {
           "type": "string"
         },
         "maskFeather": {
-          "$ref": "#/$defs/__schema103"
+          "$ref": "#/$defs/__schema109"
         },
         "maskSvgPath": {
           "type": "string"
         },
         "cuts": {
-          "$ref": "#/$defs/__schema105"
+          "$ref": "#/$defs/__schema111"
         },
         "trimStart": {
-          "$ref": "#/$defs/__schema106"
+          "$ref": "#/$defs/__schema112"
         },
         "trimEnd": {
-          "$ref": "#/$defs/__schema107"
+          "$ref": "#/$defs/__schema113"
         },
         "trimDuration": {
-          "$ref": "#/$defs/__schema108"
+          "$ref": "#/$defs/__schema114"
         },
         "groupId": {
-          "$ref": "#/$defs/__schema109"
+          "$ref": "#/$defs/__schema115"
         },
         "rotation": {
           "type": "number"
@@ -789,55 +792,55 @@
           "type": "boolean"
         },
         "opacity": {
-          "$ref": "#/$defs/__schema113"
+          "$ref": "#/$defs/__schema119"
         },
         "isVisible": {
           "type": "boolean"
         },
         "textGradientType": {
-          "$ref": "#/$defs/__schema115"
-        },
-        "fillColorRole": {
-          "$ref": "#/$defs/__schema116"
-        },
-        "strokeColorRole": {
-          "$ref": "#/$defs/__schema117"
-        },
-        "colorRole": {
-          "$ref": "#/$defs/__schema118"
-        },
-        "textStrokeColorRole": {
-          "$ref": "#/$defs/__schema119"
-        },
-        "effectColorRole": {
-          "$ref": "#/$defs/__schema120"
-        },
-        "maskBgColorRole": {
           "$ref": "#/$defs/__schema121"
         },
-        "maskStrokeColorRole": {
+        "fillColorRole": {
           "$ref": "#/$defs/__schema122"
         },
-        "fillGenerative": {
+        "strokeColorRole": {
           "$ref": "#/$defs/__schema123"
         },
-        "fillGradient": {
+        "colorRole": {
           "$ref": "#/$defs/__schema124"
         },
-        "fillPatternType": {
+        "textStrokeColorRole": {
           "$ref": "#/$defs/__schema125"
         },
-        "fillPatternColor": {
+        "effectColorRole": {
           "$ref": "#/$defs/__schema126"
         },
-        "fillPatternColorRole": {
+        "maskBgColorRole": {
           "$ref": "#/$defs/__schema127"
         },
-        "fillPatternBgColor": {
+        "maskStrokeColorRole": {
           "$ref": "#/$defs/__schema128"
         },
-        "fillPatternBgColorRole": {
+        "fillGenerative": {
           "$ref": "#/$defs/__schema129"
+        },
+        "fillGradient": {
+          "$ref": "#/$defs/__schema130"
+        },
+        "fillPatternType": {
+          "$ref": "#/$defs/__schema131"
+        },
+        "fillPatternColor": {
+          "$ref": "#/$defs/__schema132"
+        },
+        "fillPatternColorRole": {
+          "$ref": "#/$defs/__schema133"
+        },
+        "fillPatternBgColor": {
+          "$ref": "#/$defs/__schema134"
+        },
+        "fillPatternBgColorRole": {
+          "$ref": "#/$defs/__schema135"
         },
         "fillPatternSpeed": {
           "type": "number"
@@ -846,49 +849,49 @@
           "type": "number"
         },
         "fillPatternDirection": {
-          "$ref": "#/$defs/__schema132"
-        },
-        "fillPatternSvgs": {
-          "$ref": "#/$defs/__schema133"
-        },
-        "fillPatternColors": {
-          "$ref": "#/$defs/__schema135"
-        },
-        "fillPatternSizes": {
-          "$ref": "#/$defs/__schema136"
-        },
-        "fillPatternCounts": {
           "$ref": "#/$defs/__schema138"
         },
-        "fillPatternDispersions": {
-          "$ref": "#/$defs/__schema140"
+        "fillPatternSvgs": {
+          "$ref": "#/$defs/__schema139"
         },
-        "backgroundType": {
+        "fillPatternColors": {
+          "$ref": "#/$defs/__schema141"
+        },
+        "fillPatternSizes": {
           "$ref": "#/$defs/__schema142"
         },
-        "backgroundPatternColor": {
-          "$ref": "#/$defs/__schema143"
-        },
-        "backgroundPatternColorRole": {
+        "fillPatternCounts": {
           "$ref": "#/$defs/__schema144"
         },
-        "backgroundPatternBgColor": {
-          "$ref": "#/$defs/__schema145"
-        },
-        "backgroundPatternBgColorRole": {
+        "fillPatternDispersions": {
           "$ref": "#/$defs/__schema146"
         },
-        "backgroundPatternColors": {
-          "$ref": "#/$defs/__schema147"
-        },
-        "fillType": {
+        "backgroundType": {
           "$ref": "#/$defs/__schema148"
         },
-        "fillImage": {
+        "backgroundPatternColor": {
           "$ref": "#/$defs/__schema149"
         },
-        "fillImageCrop": {
+        "backgroundPatternColorRole": {
           "$ref": "#/$defs/__schema150"
+        },
+        "backgroundPatternBgColor": {
+          "$ref": "#/$defs/__schema151"
+        },
+        "backgroundPatternBgColorRole": {
+          "$ref": "#/$defs/__schema152"
+        },
+        "backgroundPatternColors": {
+          "$ref": "#/$defs/__schema153"
+        },
+        "fillType": {
+          "$ref": "#/$defs/__schema154"
+        },
+        "fillImage": {
+          "$ref": "#/$defs/__schema155"
+        },
+        "fillImageCrop": {
+          "$ref": "#/$defs/__schema156"
         },
         "fillImageFlipX": {
           "type": "boolean"
@@ -898,7 +901,7 @@
         }
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema153"
+        "$ref": "#/$defs/__schema159"
       }
     },
     "__schema6": {
@@ -1852,6 +1855,111 @@
       "pattern": "^-?\\d+(\\.\\d+)?([\\s,]+-?\\d+(\\.\\d+)?){3}$"
     },
     "__schema69": {
+      "type": "object",
+      "properties": {
+        "vertices": {
+          "$ref": "#/$defs/__schema70"
+        },
+        "segments": {
+          "$ref": "#/$defs/__schema73"
+        }
+      },
+      "required": [
+        "vertices",
+        "segments"
+      ]
+    },
+    "__schema70": {
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema71"
+      }
+    },
+    "__schema71": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "mirror": {
+          "type": "string",
+          "enum": [
+            "angle-length",
+            "angle",
+            "none"
+          ]
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "__schema73": {
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema74"
+      }
+    },
+    "__schema74": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "tangentStart": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "tangentEnd": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "tangentStart",
+        "tangentEnd"
+      ]
+    },
+    "__schema75": {
       "type": "string",
       "enum": [
         "neon-cyberpunk",
@@ -1863,12 +1971,12 @@
         "custom"
       ]
     },
-    "__schema70": {
+    "__schema76": {
       "type": "number",
       "minimum": -100,
       "maximum": 100
     },
-    "__schema71": {
+    "__schema77": {
       "type": "string",
       "enum": [
         "arc",
@@ -1876,41 +1984,41 @@
         "arch"
       ]
     },
-    "__schema72": {
+    "__schema78": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
     },
-    "__schema73": {
+    "__schema79": {
       "type": "number",
       "minimum": 0,
       "maximum": 360
     },
-    "__schema74": {
-      "$ref": "#/$defs/cssColor"
-    },
-    "__schema76": {
-      "$ref": "#/$defs/cssColor"
-    },
-    "__schema77": {
-      "type": "number",
-      "minimum": 0
-    },
-    "__schema78": {
-      "$ref": "#/$defs/cssColor"
-    },
-    "__schema79": {
-      "type": "number",
-      "minimum": 0
-    },
     "__schema80": {
+      "$ref": "#/$defs/cssColor"
+    },
+    "__schema82": {
+      "$ref": "#/$defs/cssColor"
+    },
+    "__schema83": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema84": {
+      "$ref": "#/$defs/cssColor"
+    },
+    "__schema85": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema86": {
       "type": "string",
       "enum": [
         "window",
         "cutout"
       ]
     },
-    "__schema81": {
+    "__schema87": {
       "type": "string",
       "enum": [
         "circle",
@@ -1938,17 +2046,17 @@
         "arch"
       ]
     },
-    "__schema82": {
+    "__schema88": {
       "$ref": "#/$defs/cssColor"
     },
-    "__schema83": {
+    "__schema89": {
       "$ref": "#/$defs/cssColor"
     },
-    "__schema84": {
+    "__schema90": {
       "type": "number",
       "minimum": 0
     },
-    "__schema85": {
+    "__schema91": {
       "type": "string",
       "enum": [
         "none",
@@ -1970,37 +2078,37 @@
         "vhs"
       ]
     },
-    "__schema86": {
+    "__schema92": {
       "type": "string",
       "maxLength": 128,
       "pattern": "^background-animation-(?:right|left|up|down|zoom-in|zoom-out|pulse|none) \\d+(?:\\.\\d+)?s linear infinite$"
     },
-    "__schema87": {
+    "__schema93": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
     },
-    "__schema88": {
+    "__schema94": {
       "type": "number",
       "minimum": 0,
       "maximum": 500
     },
-    "__schema89": {
+    "__schema95": {
       "type": "number",
       "minimum": 0,
       "maximum": 500
     },
-    "__schema90": {
+    "__schema96": {
       "type": "number",
       "minimum": 0,
       "maximum": 500
     },
-    "__schema91": {
+    "__schema97": {
       "type": "number",
       "minimum": 0,
       "maximum": 360
     },
-    "__schema92": {
+    "__schema98": {
       "type": "string",
       "enum": [
         "none",
@@ -2017,22 +2125,22 @@
         "rise-words"
       ]
     },
-    "__schema93": {
+    "__schema99": {
       "type": "number",
       "minimum": 0,
       "maximum": 200
     },
-    "__schema94": {
+    "__schema100": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
     },
-    "__schema95": {
+    "__schema101": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
     },
-    "__schema97": {
+    "__schema103": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -2070,7 +2178,7 @@
         }
       }
     },
-    "__schema98": {
+    "__schema104": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -2104,20 +2212,20 @@
         }
       }
     },
-    "__schema99": {
+    "__schema105": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/$defs/__schema100"
+        "$ref": "#/$defs/__schema106"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema101"
+        "$ref": "#/$defs/__schema107"
       }
     },
-    "__schema100": {
+    "__schema106": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{0,23}$"
     },
-    "__schema101": {
+    "__schema107": {
       "type": "object",
       "properties": {
         "color": {
@@ -2200,12 +2308,12 @@
         }
       }
     },
-    "__schema103": {
+    "__schema109": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
     },
-    "__schema105": {
+    "__schema111": {
       "maxItems": 32,
       "type": "array",
       "items": {
@@ -2273,31 +2381,31 @@
       ],
       "additionalProperties": {}
     },
-    "__schema106": {
+    "__schema112": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
-    },
-    "__schema107": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100
-    },
-    "__schema108": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100
-    },
-    "__schema109": {
-      "type": "string",
-      "maxLength": 128
     },
     "__schema113": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
     },
+    "__schema114": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
     "__schema115": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "__schema119": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "__schema121": {
       "type": "string",
       "enum": [
         "none",
@@ -2305,108 +2413,6 @@
         "metallic-chrome",
         "sunset-gold",
         "neon-glow"
-      ]
-    },
-    "__schema116": {
-      "type": "string",
-      "enum": [
-        "primary",
-        "on-primary",
-        "secondary",
-        "on-secondary",
-        "surface",
-        "on-surface",
-        "outline",
-        "accent",
-        "text-primary",
-        "text-secondary",
-        "text-muted",
-        "text-on-accent"
-      ]
-    },
-    "__schema117": {
-      "type": "string",
-      "enum": [
-        "primary",
-        "on-primary",
-        "secondary",
-        "on-secondary",
-        "surface",
-        "on-surface",
-        "outline",
-        "accent",
-        "text-primary",
-        "text-secondary",
-        "text-muted",
-        "text-on-accent"
-      ]
-    },
-    "__schema118": {
-      "type": "string",
-      "enum": [
-        "primary",
-        "on-primary",
-        "secondary",
-        "on-secondary",
-        "surface",
-        "on-surface",
-        "outline",
-        "accent",
-        "text-primary",
-        "text-secondary",
-        "text-muted",
-        "text-on-accent"
-      ]
-    },
-    "__schema119": {
-      "type": "string",
-      "enum": [
-        "primary",
-        "on-primary",
-        "secondary",
-        "on-secondary",
-        "surface",
-        "on-surface",
-        "outline",
-        "accent",
-        "text-primary",
-        "text-secondary",
-        "text-muted",
-        "text-on-accent"
-      ]
-    },
-    "__schema120": {
-      "type": "string",
-      "enum": [
-        "primary",
-        "on-primary",
-        "secondary",
-        "on-secondary",
-        "surface",
-        "on-surface",
-        "outline",
-        "accent",
-        "text-primary",
-        "text-secondary",
-        "text-muted",
-        "text-on-accent"
-      ]
-    },
-    "__schema121": {
-      "type": "string",
-      "enum": [
-        "primary",
-        "on-primary",
-        "secondary",
-        "on-secondary",
-        "surface",
-        "on-surface",
-        "outline",
-        "accent",
-        "text-primary",
-        "text-secondary",
-        "text-muted",
-        "text-on-accent"
       ]
     },
     "__schema122": {
@@ -2427,6 +2433,108 @@
       ]
     },
     "__schema123": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "on-primary",
+        "secondary",
+        "on-secondary",
+        "surface",
+        "on-surface",
+        "outline",
+        "accent",
+        "text-primary",
+        "text-secondary",
+        "text-muted",
+        "text-on-accent"
+      ]
+    },
+    "__schema124": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "on-primary",
+        "secondary",
+        "on-secondary",
+        "surface",
+        "on-surface",
+        "outline",
+        "accent",
+        "text-primary",
+        "text-secondary",
+        "text-muted",
+        "text-on-accent"
+      ]
+    },
+    "__schema125": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "on-primary",
+        "secondary",
+        "on-secondary",
+        "surface",
+        "on-surface",
+        "outline",
+        "accent",
+        "text-primary",
+        "text-secondary",
+        "text-muted",
+        "text-on-accent"
+      ]
+    },
+    "__schema126": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "on-primary",
+        "secondary",
+        "on-secondary",
+        "surface",
+        "on-surface",
+        "outline",
+        "accent",
+        "text-primary",
+        "text-secondary",
+        "text-muted",
+        "text-on-accent"
+      ]
+    },
+    "__schema127": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "on-primary",
+        "secondary",
+        "on-secondary",
+        "surface",
+        "on-surface",
+        "outline",
+        "accent",
+        "text-primary",
+        "text-secondary",
+        "text-muted",
+        "text-on-accent"
+      ]
+    },
+    "__schema128": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "on-primary",
+        "secondary",
+        "on-secondary",
+        "surface",
+        "on-surface",
+        "outline",
+        "accent",
+        "text-primary",
+        "text-secondary",
+        "text-muted",
+        "text-on-accent"
+      ]
+    },
+    "__schema129": {
       "$ref": "#/$defs/generativeFill"
     },
     "generativeFill": {
@@ -2511,12 +2619,12 @@
       ],
       "additionalProperties": {}
     },
-    "__schema124": {
+    "__schema130": {
       "type": "string",
       "maxLength": 2048,
       "pattern": "^(?:repeating-)?(?:linear|radial|conic)-gradient\\((?:[0-9A-Za-z#.,%/\\s+-]|(?:rgba?|hsla?)\\([0-9A-Za-z.,%/\\s+-]*\\)|var\\(\\s*--[A-Za-z0-9_-]+\\s*(?:,(?:[0-9A-Za-z#.,%/\\s+-]|(?:rgba?|hsla?)\\([0-9A-Za-z.,%/\\s+-]*\\))*)?\\))*\\)$"
     },
-    "__schema125": {
+    "__schema131": {
       "type": "string",
       "enum": [
         "clouds",
@@ -2535,47 +2643,47 @@
         "heart"
       ]
     },
-    "__schema126": {
-      "$ref": "#/$defs/cssColor"
-    },
-    "__schema127": {
-      "type": "string",
-      "enum": [
-        "primary",
-        "on-primary",
-        "secondary",
-        "on-secondary",
-        "surface",
-        "on-surface",
-        "outline",
-        "accent",
-        "text-primary",
-        "text-secondary",
-        "text-muted",
-        "text-on-accent"
-      ]
-    },
-    "__schema128": {
-      "$ref": "#/$defs/cssColor"
-    },
-    "__schema129": {
-      "type": "string",
-      "enum": [
-        "primary",
-        "on-primary",
-        "secondary",
-        "on-secondary",
-        "surface",
-        "on-surface",
-        "outline",
-        "accent",
-        "text-primary",
-        "text-secondary",
-        "text-muted",
-        "text-on-accent"
-      ]
-    },
     "__schema132": {
+      "$ref": "#/$defs/cssColor"
+    },
+    "__schema133": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "on-primary",
+        "secondary",
+        "on-secondary",
+        "surface",
+        "on-surface",
+        "outline",
+        "accent",
+        "text-primary",
+        "text-secondary",
+        "text-muted",
+        "text-on-accent"
+      ]
+    },
+    "__schema134": {
+      "$ref": "#/$defs/cssColor"
+    },
+    "__schema135": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "on-primary",
+        "secondary",
+        "on-secondary",
+        "surface",
+        "on-surface",
+        "outline",
+        "accent",
+        "text-primary",
+        "text-secondary",
+        "text-muted",
+        "text-on-accent"
+      ]
+    },
+    "__schema138": {
       "type": "string",
       "enum": [
         "right",
@@ -2588,46 +2696,46 @@
         "none"
       ]
     },
-    "__schema133": {
+    "__schema139": {
       "maxItems": 16,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema134"
+        "$ref": "#/$defs/__schema140"
       }
     },
-    "__schema134": {
+    "__schema140": {
       "type": "string",
       "maxLength": 8000
     },
-    "__schema135": {
+    "__schema141": {
       "maxItems": 16,
       "type": "array",
       "items": {
         "$ref": "#/$defs/cssColor"
       }
     },
-    "__schema136": {
-      "maxItems": 16,
-      "type": "array",
-      "items": {
-        "type": "number"
-      }
-    },
-    "__schema138": {
-      "maxItems": 16,
-      "type": "array",
-      "items": {
-        "type": "number"
-      }
-    },
-    "__schema140": {
-      "maxItems": 16,
-      "type": "array",
-      "items": {
-        "type": "number"
-      }
-    },
     "__schema142": {
+      "maxItems": 16,
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "__schema144": {
+      "maxItems": 16,
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "__schema146": {
+      "maxItems": 16,
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "__schema148": {
       "type": "string",
       "enum": [
         "color",
@@ -2638,10 +2746,10 @@
         "image"
       ]
     },
-    "__schema143": {
+    "__schema149": {
       "$ref": "#/$defs/cssColor"
     },
-    "__schema144": {
+    "__schema150": {
       "type": "string",
       "enum": [
         "primary",
@@ -2658,10 +2766,10 @@
         "text-on-accent"
       ]
     },
-    "__schema145": {
+    "__schema151": {
       "$ref": "#/$defs/cssColor"
     },
-    "__schema146": {
+    "__schema152": {
       "type": "string",
       "enum": [
         "primary",
@@ -2678,14 +2786,14 @@
         "text-on-accent"
       ]
     },
-    "__schema147": {
+    "__schema153": {
       "maxItems": 16,
       "type": "array",
       "items": {
         "$ref": "#/$defs/cssColor"
       }
     },
-    "__schema148": {
+    "__schema154": {
       "type": "string",
       "enum": [
         "none",
@@ -2696,12 +2804,12 @@
         "image"
       ]
     },
-    "__schema149": {
+    "__schema155": {
       "type": "string",
       "maxLength": 10000000,
       "pattern": "^data:image\\/"
     },
-    "__schema150": {
+    "__schema156": {
       "type": "object",
       "properties": {
         "x": {
@@ -2726,27 +2834,27 @@
         "zoom"
       ]
     },
-    "__schema153": {},
+    "__schema159": {},
     "position": {
       "type": "array",
       "prefixItems": [
         {
-          "$ref": "#/$defs/__schema154"
+          "$ref": "#/$defs/__schema160"
         },
         {
-          "$ref": "#/$defs/__schema155"
+          "$ref": "#/$defs/__schema161"
         }
       ],
       "items": false,
       "minItems": 2,
       "maxItems": 2
     },
-    "__schema154": {
+    "__schema160": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
     },
-    "__schema155": {
+    "__schema161": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
@@ -2910,23 +3018,23 @@
         "data"
       ]
     },
-    "__schema159": {
+    "__schema165": {
       "default": false,
       "type": "boolean"
     },
-    "__schema160": {
+    "__schema166": {
       "default": 15,
       "type": "number",
       "minimum": 1,
       "maximum": 100
     },
-    "__schema161": {
+    "__schema167": {
       "default": 0.8,
       "type": "number",
       "minimum": 0.1,
       "maximum": 2
     },
-    "__schema162": {
+    "__schema168": {
       "default": "overlay",
       "type": "string",
       "enum": [
@@ -2936,11 +3044,11 @@
         "soft-light"
       ]
     },
-    "__schema163": {
+    "__schema169": {
       "type": "string",
       "maxLength": 64,
       "pattern": "^#[0-9a-fA-F]{3,8}$|^rgba?\\([\\d.,\\s%]+\\)$"
     },
-    "__schema164": {}
+    "__schema170": {}
   }
 }

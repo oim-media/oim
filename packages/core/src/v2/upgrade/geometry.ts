@@ -76,6 +76,8 @@ function shapeGeometry(ctx: UpgradeContext, slot: V1Slot, media: string | undefi
   const name = ctx.take(style, "geoShape");
   ctx.take(style, "geoType");
   const path = ctx.take(style, "svgPath");
+  // The editable points only feed the editor; svgPath already carries their outline.
+  ctx.take(style, "pathNetwork");
   const blob = ctx.take(style, "customBlobPath");
   const rawViewBox = ctx.take(style, "svgViewBox");
   const viewBox = viewBoxOf(rawViewBox);
@@ -155,7 +157,7 @@ export function convertGeometry(ctx: UpgradeContext, slot: V1Slot, layer: DraftL
   if (drawsMarkup(slot) && layer.geometry?.kind === "paths" && first && "kind" in first && first.kind === "color") {
     for (const path of layer.geometry.paths) path.fill = "currentColor";
   }
-  else for (const key of ["geoShape", "geoType", "svgPath", "customBlobPath", "svgViewBox", "svgRawXml", "svgLayers"]) ctx.take(style, key);
+  else for (const key of ["geoShape", "geoType", "svgPath", "pathNetwork", "customBlobPath", "svgViewBox", "svgRawXml", "svgLayers"]) ctx.take(style, key);
   // The canvas background repeated its own drawing: it travels as the pattern's tile, on a plain rect.
   const canvasBackground = slot.raw.is_background_pattern === true || slot.raw.id === "background-pattern-slot";
   if (canvasBackground && layer.geometry?.kind === "paths" && first && "kind" in first && first.kind === "pattern") {

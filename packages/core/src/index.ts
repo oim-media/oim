@@ -39,6 +39,8 @@ export * from "./geoShapes.js";
 export * from "./preset-path.js";
 // path-data.ts: the one SVG path parser for mask outlines, shared by player and editor.
 export * from "./path-data.js";
+// path-network.ts: editable points of a free path, and the one function that outlines them (1.40.0).
+export * from "./path-network.js";
 // mask-outline.ts: the silhouette a mask cuts with, drawn from the catalogue (contract 1.32.0).
 export * from "./mask-outline.js";
 // filter-shape.ts: the clip of a filter layer, shared by editor, player and export (1.32.0).

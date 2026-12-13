@@ -151,6 +151,7 @@ Colours are validated against the strict `cssColor` pattern (hexadecimal `#RGB` 
   - Frame shapes (1.19.0, `frame_shapes` capability): `"pill" | "octagon" | "pentagon" | "cross" | "moon" | "cloud" | "drop" | "bolt" | "bubble" | "flower" | "burst" | "arch"`.
 - `svgPath`: Validated SVG path data (`^[MmLlHhVvCcSsQqTtAaZz0-9eE.,\s+-]*$`, max 20,000 chars) for custom frames (`1.19.0`).
 - `svgViewBox`: Four-number coordinate box (`^-?\d+(\.\d+)?([\s,]+-?\d+(\.\d+)?){3}$`, max 64 chars).
+- `pathNetwork`: Editable points of a free path (`1.40.0`): `{ vertices: { x, y, cornerRadius?, mirror? }[], segments: { start, end, tangentStart: [dx, dy], tangentEnd: [dx, dy] }[] }` in `svgViewBox` units, at most 2,000 of each. Renderers ignore it: the editor writes `networkToPathData(pathNetwork)` into `svgPath`, each corner rounded by its own `cornerRadius`.
 - `strokeColor`: Colour of the border or stroke.
 - `strokeWidth`: Stroke thickness in canvas units (minimum 0).
 - `strokeStyle`: `"solid" | "dashed" | "dotted"`.

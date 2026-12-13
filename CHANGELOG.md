@@ -3,7 +3,7 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.40.0
 
 - `@oim-media/core`: new optional `style.pathNetwork`, the editable points of a free path, with a radius per corner. `networkToPathData` outlines it and `pathDataToNetwork` reads existing path data. Players are unchanged: the editor writes the outline into `svgPath`.
 

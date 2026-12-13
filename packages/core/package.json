@@ -58,7 +58,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@types/node": "^25.9.12",
+    "@types/node": "^25.9.13",
     "ajv": "^8.20.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",

@@ -82,6 +82,20 @@ function languageOf(languages: string[], reader: string | undefined): string {
     ?? languages[0];
 }
 
+/** Where in its run (0..1) a keyframe list is most opaque; the first such frame. A list without opacity, 0. */
+const mostVisibleOffset = (frames: Keyframe[]): number => {
+  let best = 0;
+  let bestOpacity = -1;
+  frames.forEach((f, i) => {
+    if (f.opacity === undefined || f.opacity === null) return;
+    const opacity = Number(f.opacity);
+    if (opacity <= bestOpacity) return;
+    bestOpacity = opacity;
+    best = typeof f.offset === "number" ? f.offset : frames.length > 1 ? i / (frames.length - 1) : 0;
+  });
+  return best;
+};
+
 export function mount(container: HTMLElement, input: OimDocument, _options: SceneOptions = {}): Scene {
   const document = resolveLengthBindings(input);
   const { width, height } = document.canvas;
@@ -254,6 +268,8 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     // The loop is paused, not cancelled: a cancelled run leaves getAnimations(), so play() would never start it.
     run.finished?.catch(() => {});
     if (paused) timing.iterations === Infinity ? run.pause() : run.finish?.();
+    // A still scene never plays, so a loop that fades in would stay invisible: it rests at its most opaque frame.
+    if (still && timing.iterations === Infinity && typeof timing.duration === "number") run.currentTime = mostVisibleOffset(frames) * timing.duration;
     return run;
   };
   /** Runs an animation on a layer's box, and its trim tracks on the figure's own outline. */

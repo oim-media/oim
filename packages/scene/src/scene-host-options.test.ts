@@ -84,6 +84,23 @@ describe("what the host decides", () => {
     expect(runs[0].play).not.toHaveBeenCalled();
   });
 
+  it("disableAnimations: a loop that fades in rests where it is seen, not at its invisible first frame", () => {
+    const runs: { currentTime: number | null; pause: ReturnType<typeof vi.fn> }[] = [];
+    HTMLElement.prototype.animate = function () {
+      const run = { currentTime: null, play: vi.fn(), pause: vi.fn(), cancel: vi.fn(), finish: vi.fn() };
+      runs.push(run);
+      return run as unknown as Animation;
+    } as typeof HTMLElement.prototype.animate;
+    const keyframes = [{ t: 0, v: 0 }, { t: 0.25, v: 1 }, { t: 0.75, v: 1 }, { t: 1, v: 0 }];
+    const loop = shape({ id: "a", animations: [{ on: "loop", tracks: [{ property: "opacity", keyframes }], duration: 8000, iterations: Infinity }] } as unknown as Partial<Layer>);
+    mount(document.createElement("div"), doc([loop]), { disableAnimations: true });
+    expect(runs[0].currentTime).toBe(2000);
+    // Paused only to wait for the viewport, the same loop still starts from its beginning.
+    runs.length = 0;
+    mount(document.createElement("div"), doc([loop]), { paused: true });
+    expect(runs[0].currentTime).toBeNull();
+  });
+
   it("registerFonts: false leaves the fonts to the host", () => {
     const fonts = [{ family: "Inter", name: "oim-f-Inter", weight: 400, style: "normal", format: "woff", data: "d09GRgABAAAA" }];
     mount(document.createElement("div"), doc([], { fonts }), { registerFonts: false });

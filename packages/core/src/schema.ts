@@ -334,6 +334,21 @@ export const dropCapSchema = z.object({
 // package's public surface. `published-surface.test.ts` guards that line.
 const languageCodeSchema = z.string().max(10);
 
+const finite = z.number().finite();
+const pathNetworkSchema = z.object({
+  vertices: z.array(z.object({
+    x: finite, y: finite,
+    cornerRadius: finite.min(0).optional(),
+    mirror: z.enum(["angle-length", "angle", "none"]).optional(),
+  })).max(2000),
+  segments: z.array(z.object({
+    start: z.number().int().min(0), end: z.number().int().min(0),
+    tangentStart: z.tuple([finite, finite]), tangentEnd: z.tuple([finite, finite]),
+  })).max(2000),
+}).refine((n) => n.segments.every((s) => s.start < n.vertices.length && s.end < n.vertices.length), {
+  message: "pathNetwork: a segment points at a vertex that does not exist",
+});
+
 export const styleSchema = z.object({
   // Canonical stack of unified effects
   effects: z.array(oimEffectSchema).max(8).optional(),
@@ -511,6 +526,9 @@ export const styleSchema = z.object({
   // 1.19.0: the custom frame's coordinate box; four numbers only.
   svgViewBox: z.string().max(64).regex(/^-?\d+(\.\d+)?([\s,]+-?\d+(\.\d+)?){3}$/).optional(),
   svgRawXml: z.string().optional(),
+  // 1.40.0: the editable points of a free path (path-network.ts). The editor writes
+  // networkToPathData(pathNetwork) into svgPath, which is what every renderer draws.
+  pathNetwork: pathNetworkSchema.optional(),
 
   // Vector text and artistic relief (artistic-text)
   artisticPreset: z.enum([

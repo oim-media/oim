@@ -133,6 +133,8 @@ const CONCEPTO: Record<string, string> = {
   geoShape: "geometric-shape-type",
   // 1.19.0: a frame's own outline, distinct from the blob's `customBlobPath`.
   svgPath: "custom-svg-path",
+  // 1.40.0: the editable points svgPath is drawn from (path-network.ts).
+  pathNetwork: "custom-path-points",
   svgViewBox: "custom-svg-view-box",
   svgRawXml: "svg-raw-xml",
 

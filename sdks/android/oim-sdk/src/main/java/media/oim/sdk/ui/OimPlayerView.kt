@@ -1835,7 +1835,19 @@ private fun OimLayerNode(
                         val plainOrBaseAnnotated = textRender.plainText
                         val fillAnnotated = textRender.fillText
                         val glitchState = animatedTextRender.glitchState
-                        val baseTextStyle = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false), textMotion = TextMotion.Animated)
+                        val layerTextDecoration = when (layer.style.textDecoration?.lowercase()) {
+                            "underline" -> TextDecoration.Underline
+                            "line-through" -> TextDecoration.LineThrough
+                            "underline line-through", "line-through underline" -> TextDecoration.combine(
+                                listOf(TextDecoration.Underline, TextDecoration.LineThrough)
+                            )
+                            else -> null
+                        }
+                        val baseTextStyle = TextStyle(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            textMotion = TextMotion.Animated,
+                            textDecoration = layerTextDecoration
+                        )
                         val textGradientBrush = remember(layer.style.gradientFill, palette) {
                             layer.style.gradientFill?.let { oimGradientBrush(it, palette) }
                         }

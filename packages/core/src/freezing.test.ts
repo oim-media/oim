@@ -90,6 +90,10 @@ const CONCEPTO: Record<string, string> = {
   // -- paint
   fillColor: "fill-color",
   strokeStyle: "stroke-style",
+  // 1.41.0: ends, corners and custom dash of a figure's stroke.
+  strokeCap: "stroke-cap",
+  strokeJoin: "stroke-join",
+  strokeDash: "stroke-dash",
   textStrokeColor: "text-stroke-color",
   outline: "outline",
   blendMode: "blend-mode",

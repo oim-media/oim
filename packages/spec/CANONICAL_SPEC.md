@@ -155,6 +155,9 @@ Colours are validated against the strict `cssColor` pattern (hexadecimal `#RGB` 
 - `strokeColor`: Colour of the border or stroke.
 - `strokeWidth`: Stroke thickness in canvas units (minimum 0).
 - `strokeStyle`: `"solid" | "dashed" | "dotted"`.
+- `strokeCap`: `"butt" | "round" | "square"` (`1.41.0`): the ends of an open figure's stroke. Absent: `round`.
+- `strokeJoin`: `"miter" | "round" | "bevel"` (`1.41.0`): the corners of a figure's stroke. Absent: `round`.
+- `strokeDash`: `[dash, gap]` in px (`1.41.0`): the pattern of a `dashed` stroke, in place of the default one. Ignored unless `strokeStyle` is `dashed`.
 - `borderRadius`: Uniform numeric radius or four-value spatial form (e.g. `8` or `"1.0cqw 2.0cqw 0.0cqw 0.5cqw"`).
 
 ### 4.4. Transform, Framing, Accessibility and Hierarchy

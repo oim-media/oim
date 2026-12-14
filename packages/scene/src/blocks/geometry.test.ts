@@ -37,6 +37,22 @@ describe("applyGeometry", () => {
     expect(svg.firstElementChild!.getAttribute("d")).toContain("L0 160");
   });
 
+  it("the stroke's cap, join and dash are drawn; absent, ends and corners stay round", () => {
+    const box = { x: 0, y: 0, width: 200, height: 100 };
+    const geometry = { kind: "paths", viewBox: [0, 0, 400, 200], paths: [{ d: "M0 0L400 200" }] } as Layer["geometry"];
+    const el = document.createElement("div");
+    applyGeometry(el, shape(geometry, { box, strokes: [{ paint: { kind: "color", value: "#000" }, width: 2, style: "dashed", cap: "butt", join: "miter", dash: [10, 4] }] } as Partial<Layer>), { colors });
+    const path = el.querySelector("svg path")!;
+    expect(path.getAttribute("stroke-linecap")).toBe("butt");
+    expect(path.getAttribute("stroke-linejoin")).toBe("miter");
+    // In the figure's units: the viewBox is twice the box, so is the dash.
+    expect(path.getAttribute("stroke-dasharray")).toBe("20,8");
+    const plain = document.createElement("div");
+    applyGeometry(plain, shape(geometry, { box, strokes: [{ paint: { kind: "color", value: "#000" }, width: 2 }] } as Partial<Layer>), { colors });
+    expect(plain.querySelector("svg path")!.getAttribute("stroke-linecap")).toBe("round");
+    expect(plain.querySelector("svg path")!.getAttribute("stroke-linejoin")).toBe("round");
+  });
+
   it("a stroked preset is drawn half its stroke inside the box, so the stroke is not cut at the edge", () => {
     const el = document.createElement("div");
     const box = { x: 0, y: 0, width: 128, height: 126 };

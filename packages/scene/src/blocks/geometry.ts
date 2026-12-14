@@ -163,9 +163,11 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
     const [, , vbW, vbH] = figure.viewBox.trim().split(" ").map(Number);
     const scale = ((vbW / (layer.box.width || vbW)) + (vbH / (layer.box.height || vbH))) / 2;
     shape.setAttribute("stroke-width", String(+(Number(stroke.width) * scale).toFixed(4)));
-    shape.setAttribute("stroke-linejoin", "round");
-    shape.setAttribute("stroke-linecap", "round");
-    if (stroke.style === "dashed") shape.setAttribute("stroke-dasharray", "6,4");
+    shape.setAttribute("stroke-linejoin", stroke.join ?? "round");
+    shape.setAttribute("stroke-linecap", stroke.cap ?? "round");
+    // The dash is in px like the width: in the figure's units it is scaled the same way.
+    if (stroke.style === "dashed" && stroke.dash) shape.setAttribute("stroke-dasharray", stroke.dash.map((n) => +(n * scale).toFixed(4)).join(","));
+    else if (stroke.style === "dashed") shape.setAttribute("stroke-dasharray", "6,4");
     else if (stroke.style === "dotted") shape.setAttribute("stroke-dasharray", "2,3");
     if (dash) setTrim(shape, dash);
   }

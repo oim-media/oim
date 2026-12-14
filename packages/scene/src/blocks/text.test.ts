@@ -115,7 +115,10 @@ describe("applyText marks, highlight, drop cap and decoration", () => {
     expect(el.querySelector("span")?.textContent).toBe("H");
   });
 
-  it("the decoration the file declares is drawn", () => {
-    expect(paint(textLayer({ decoration: "underline" })).style.textDecoration).toBe("underline");
+  it("the decoration the file declares is drawn on the block child (flex items do not inherit text-decoration)", () => {
+    const el = paint(textLayer({ decoration: "underline" }));
+    expect(el.style.textDecoration).toBe("underline");
+    const body = el.firstElementChild as HTMLElement | null;
+    expect(body?.style.textDecoration).toBe("underline");
   });
 });

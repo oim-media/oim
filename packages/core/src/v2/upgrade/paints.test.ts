@@ -134,6 +134,12 @@ describe("strokes", () => {
     expect(layer({ strokeColor: "#000", strokeWidth: 1, strokeStyle: "dashed" }).strokes?.[0].style).toBe("dashed");
   });
 
+  it("cap, join and a custom dash travel with the stroke; the dash only on a dashed one", () => {
+    const s = layer({ strokeColor: "#000", strokeWidth: 2, strokeStyle: "dashed", strokeCap: "butt", strokeJoin: "miter", strokeDash: [10, 4] }).strokes?.[0];
+    expect(s).toMatchObject({ style: "dashed", cap: "butt", join: "miter", dash: [10, 4] });
+    expect(layer({ strokeColor: "#000", strokeWidth: 2, strokeDash: [10, 4] }).strokes?.[0]).not.toHaveProperty("dash");
+  });
+
   it("text outline, outer and inner strokes are all strokes", () => {
     expect(layer({ textStrokeColor: "#e8ff00", textStrokeWidth: 3 }, "text").strokes).toEqual([{ paint: { kind: "color", value: "#e8ff00" }, width: 3 }]);
     expect(layer({ outerStrokeColor: "#000", outerStrokeWidth: 4, innerStrokeColor: "#fff", innerStrokeWidth: 1 }, "artistic-text").strokes).toEqual([

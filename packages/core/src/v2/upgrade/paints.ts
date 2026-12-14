@@ -187,7 +187,15 @@ export function convertPaints(ctx: UpgradeContext, slot: V1Slot, layer: DraftLay
   else if (hollowText) layer.fills = [{ kind: "color", value: "transparent" }];
 
   const strokeStyle = ctx.take(style, "strokeStyle");
-  const dashed = strokeStyle === "dashed" || strokeStyle === "dotted" ? { style: strokeStyle as Stroke["style"] } : {};
+  const cap = ctx.take(style, "strokeCap");
+  const join = ctx.take(style, "strokeJoin");
+  const dash = ctx.take(style, "strokeDash");
+  const dashed: Partial<Stroke> = {
+    ...(strokeStyle === "dashed" || strokeStyle === "dotted" ? { style: strokeStyle as Stroke["style"] } : {}),
+    ...(cap === "butt" || cap === "round" || cap === "square" ? { cap } : {}),
+    ...(join === "miter" || join === "round" || join === "bevel" ? { join } : {}),
+    ...(strokeStyle === "dashed" && Array.isArray(dash) && dash.length === 2 && dash.every((n) => typeof n === "number" && n >= 0) ? { dash: dash as [number, number] } : {}),
+  };
   // 1.x passed borderColor and borderWidth to CSS without a border-style, so
   // they painted nothing unless the file also carried a visible borderStyle.
   const borderStyle = ctx.take(style, "borderStyle");

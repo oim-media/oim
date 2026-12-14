@@ -150,6 +150,11 @@ export const strokeSchema = z
     width: length,
     align: z.enum(["center", "inside", "outside"]).optional(),
     style: z.enum(["solid", "dashed", "dotted"]).optional(),
+    // How the ends of an open figure and its corners are drawn. Absent: round, as before 1.41.
+    cap: z.enum(["butt", "round", "square"]).optional(),
+    join: z.enum(["miter", "round", "bevel"]).optional(),
+    // Dash and gap of a dashed stroke, in px; overrides the fixed pattern of `style`.
+    dash: z.tuple([z.number().min(0).max(10000), z.number().min(0).max(10000)]).optional(),
   })
   .strict();
 

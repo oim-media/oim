@@ -483,6 +483,9 @@ export const styleSchema = z.object({
   // `transparent` is included on purpose: the editor writes it.
   fillColor: cssColor.optional(),
   strokeStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
+  strokeCap: z.enum(["butt", "round", "square"]).optional(),
+  strokeJoin: z.enum(["miter", "round", "bevel"]).optional(),
+  strokeDash: z.tuple([z.number().min(0).max(10000), z.number().min(0).max(10000)]).optional(),
   textStrokeColor: cssColor.optional(),
 
   // Shadow. `shadowEnabled` takes precedence: the rest only counts if it is true.

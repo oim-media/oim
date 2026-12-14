@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Stroke ends, corners and dash: 1.x `strokeCap`, `strokeJoin`, `strokeDash` → 2.0 `Stroke.cap`, `join`, `dash`. The player draws them on figures; absent, ends and corners stay round as before.
+
 ## 1.40.1
 
 - A filled free path keeps its texture inside the path: `layerTextureMask` accepts `svgPath` + `svgViewBox`, and the scene masks with it (#384).

@@ -2,7 +2,7 @@
 
 > This document describes **1.x** (legacy, no longer painted by readers). The current format is OIM 2.0: see [CANONICAL_SPEC_2.md](CANONICAL_SPEC_2.md).
 
-**Contract version:** 1.40.1  
+**Contract version:** 1.41.0  
 **Date:** 2026-11-02 (reviewed against `packages/core/src/schema.ts`; the source of truth is the schema, this document summarises it)  
 **Status:** Normative / In force  
 **License:** Apache-2.0  
@@ -151,7 +151,7 @@ Colours are validated against the strict `cssColor` pattern (hexadecimal `#RGB` 
   - Frame shapes (1.19.0, `frame_shapes` capability): `"pill" | "octagon" | "pentagon" | "cross" | "moon" | "cloud" | "drop" | "bolt" | "bubble" | "flower" | "burst" | "arch"`.
 - `svgPath`: Validated SVG path data (`^[MmLlHhVvCcSsQqTtAaZz0-9eE.,\s+-]*$`, max 20,000 chars) for custom frames (`1.19.0`).
 - `svgViewBox`: Four-number coordinate box (`^-?\d+(\.\d+)?([\s,]+-?\d+(\.\d+)?){3}$`, max 64 chars).
-- `pathNetwork`: Editable points of a free path (`1.40.1`): `{ vertices: { x, y, cornerRadius?, mirror? }[], segments: { start, end, tangentStart: [dx, dy], tangentEnd: [dx, dy] }[] }` in `svgViewBox` units, at most 2,000 of each. Renderers ignore it: the editor writes `networkToPathData(pathNetwork)` into `svgPath`, each corner rounded by its own `cornerRadius`.
+- `pathNetwork`: Editable points of a free path (`1.41.0`): `{ vertices: { x, y, cornerRadius?, mirror? }[], segments: { start, end, tangentStart: [dx, dy], tangentEnd: [dx, dy] }[] }` in `svgViewBox` units, at most 2,000 of each. Renderers ignore it: the editor writes `networkToPathData(pathNetwork)` into `svgPath`, each corner rounded by its own `cornerRadius`.
 - `strokeColor`: Colour of the border or stroke.
 - `strokeWidth`: Stroke thickness in canvas units (minimum 0).
 - `strokeStyle`: `"solid" | "dashed" | "dotted"`.

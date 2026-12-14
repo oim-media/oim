@@ -3,7 +3,7 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.41.0
 
 - Stroke ends, corners and dash: 1.x `strokeCap`, `strokeJoin`, `strokeDash` → 2.0 `Stroke.cap`, `join`, `dash`. The player draws them on figures; absent, ends and corners stay round as before.
 

@@ -2590,7 +2590,7 @@ dependencies = [
 
 [[package]]
 name = "oim-viewer"
-version = "1.40.1"
+version = "1.41.0"
 dependencies = [
  "reqwest",
  "serde",

@@ -100,6 +100,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
@@ -1662,14 +1663,8 @@ private fun OimLayerNode(
             val textWidthMod = (if (widthDp != null || blockHighlight != null) Modifier.fillMaxWidth() else Modifier)
                 .then(
                     if (blockHighlight != null) with(density) {
-                        // CSS padding grows the stretched body past the box: 8px wider, overflowing right.
-                        val padX = (4f * scaleFactor).roundToInt()
+                        // The band spans the box exactly (the body stretches inside it, padding included).
                         Modifier
-                            .layout { m, c ->
-                                val w = c.maxWidth + 2 * padX
-                                val pl = m.measure(c.copy(minWidth = w, maxWidth = w))
-                                layout(c.maxWidth, pl.height) { pl.place(0, 0) }
-                            }
                             .background(blockHighlight)
                             .padding(horizontal = (4f * scaleFactor).toDp(), vertical = (2f * scaleFactor).toDp())
                     } else Modifier
@@ -1677,13 +1672,7 @@ private fun OimLayerNode(
             // Only the fill paints the band; the other passes keep the same box without it.
             val textBandlessMod = if (blockHighlight == null) textWidthMod else Modifier.fillMaxWidth().then(
                 with(density) {
-                    val padX = (4f * scaleFactor).roundToInt()
                     Modifier
-                        .layout { m, c ->
-                            val w = c.maxWidth + 2 * padX
-                            val pl = m.measure(c.copy(minWidth = w, maxWidth = w))
-                            layout(c.maxWidth, pl.height) { pl.place(0, 0) }
-                        }
                         .padding(horizontal = (4f * scaleFactor).toDp(), vertical = (2f * scaleFactor).toDp())
                 }
             )
@@ -1835,14 +1824,10 @@ private fun OimLayerNode(
                         val plainOrBaseAnnotated = textRender.plainText
                         val fillAnnotated = textRender.fillText
                         val glitchState = animatedTextRender.glitchState
-                        val layerTextDecoration = when (layer.style.textDecoration?.lowercase()) {
-                            "underline" -> TextDecoration.Underline
-                            "line-through" -> TextDecoration.LineThrough
-                            "underline line-through", "line-through underline" -> TextDecoration.combine(
-                                listOf(TextDecoration.Underline, TextDecoration.LineThrough)
-                            )
-                            else -> null
-                        }
+                        val decorationTokens = layer.style.textDecoration?.lowercase()?.split(' ').orEmpty()
+                        // The underline is drawn by hand (Modifier.underline): Compose puts it lower than browsers do.
+                        val drawsUnderline = "underline" in decorationTokens
+                        val layerTextDecoration = if ("line-through" in decorationTokens) TextDecoration.LineThrough else null
                         val baseTextStyle = TextStyle(
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                             textMotion = TextMotion.Animated,
@@ -1949,7 +1934,8 @@ private fun OimLayerNode(
                             style = textGradientBrush?.let { baseTextStyle.copy(brush = it) } ?: baseTextStyle,
                             color = if (textGradientBrush != null) Color.Unspecified else textColor,
                             // shortcut: the band sits under the fill only, so it covers a glyph stroke's outer half; paint it first if strokes need it.
-                            modifier = textWidthMod.markHighlights(fillAnnotated, { fillLayout }, scaleFactor),
+                            modifier = textWidthMod.markHighlights(fillAnnotated, { fillLayout }, scaleFactor)
+                                .let { if (drawsUnderline) it.underline({ fillLayout }, if (textGradientBrush != null) Color.Unspecified else textColor) else it },
                             onTextLayout = { fillLayout = it },
                             textAlign = resolvedTextAlign
                         )
@@ -2892,6 +2878,23 @@ internal fun mediaFilterCss(f: OimFilterSpec): String = buildList {
 private val MARK_TAG_REGEX = Regex("^\\{(/?)([a-z][a-z0-9-]{0,23})\\}")
 
 private const val MARK_HIGHLIGHT_TAG = "oim-hl"
+
+/**
+ * CSS `text-decoration: underline` as Chrome draws it for Inter: from 0.0625em below each line's
+ * baseline, 0.083em thick, across the line's ink.
+ * shortcut: fixed em ratios measured on Inter, not read from each font's post table; fine until a vector with another font disagrees.
+ */
+private fun Modifier.underline(layout: () -> TextLayoutResult?, color: Color): Modifier = drawBehind {
+    val l = layout() ?: return@drawBehind
+    val em = l.layoutInput.style.fontSize.toPx()
+    val paint = if (color.isSpecified) color else Color.Black
+    for (line in 0 until l.lineCount) {
+        val left = l.getLineLeft(line)
+        val right = l.getLineRight(line)
+        if (right <= left) continue
+        drawRect(paint, Offset(left, l.getLineBaseline(line) + 0.0625f * em), Size(right - left, 0.083f * em))
+    }
+}
 
 /**
  * marked-text.ts: a mark's highlight is a box behind its letters, padded (2px 4px) and rounded

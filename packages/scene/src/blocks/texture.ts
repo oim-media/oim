@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { Effect, PaintColors } from "@oim-media/core/v2";
+import { geometryOutline, type Effect, type Layer, type PaintColors } from "@oim-media/core/v2";
 import { TEXTURE_CATALOG } from "../../../core/src/effects/catalog.js";
 import type { TexturePreset } from "../../../core/src/effects/types.js";
 import { layerTextureMask } from "../../../core/src/effects/texture-mask.js";
@@ -26,6 +26,20 @@ export type TextureContext = {
   /** Canvas pixels in the painter's length (px in the player, cqw in the scene). */
   len: (px: number) => string;
 };
+
+/**
+ * What keeps a layer's texture inside its figure: a preset by name, a free path
+ * (a shape converted to a path) by its path data. A path with no fill is an open
+ * stroke with no inside, so its grain stays on the box, as a line preset's does.
+ */
+export function textureMaskOf(layer: Pick<Layer, "type" | "geometry" | "box" | "fills">): TextureContext["mask"] {
+  const box = { type: layer.type, width: layer.box.width, height: layer.box.height };
+  if (layer.type !== "shape") return box;
+  const outline = geometryOutline(layer.geometry, layer.box);
+  if (outline.preset) return { ...box, geoShape: outline.preset };
+  if (outline.path && (layer.fills?.length ?? 0) > 0) return { ...box, svgPath: outline.path.d, svgViewBox: outline.path.viewBox };
+  return box;
+}
 
 /** A texture effect: a tile from the core's catalogue, blended over the layer. Shared by the 1.x painter and the scene. */
 export function applyTextureEffect(el: HTMLElement, eff: Texture, ctx: TextureContext): void {

@@ -22,7 +22,7 @@ import { pictureOf } from "./blocks/image.js";
 import { applyStrokes } from "./blocks/strokes.js";
 import { applyCompositing } from "./blocks/compositing.js";
 import { applyText } from "./blocks/text.js";
-import { applyTextureEffect } from "./blocks/texture.js";
+import { applyTextureEffect, textureMaskOf } from "./blocks/texture.js";
 import { resolveLineHeight } from "../../core/src/typography.js";
 import { animationFrames, animationTiming, canAnimate, isEntrance, isTimedText, trimFrames } from "./blocks/animations.js";
 import { applyGlitchText, applyTypewriterText, applyWaveText, type TimedTextAnimation } from "./blocks/text-timed.js";
@@ -178,7 +178,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
           colors,
           lineHeight: resolveLineHeight({ lineHeight: layer.text?.lineHeight }),
           // A shape's grain stays inside its figure (core layerTextureMask), as in the editor.
-          mask: { type: layer.type, geoShape: layer.type === "shape" ? geometryOutline(layer.geometry, layer.box).preset : undefined, width: layer.box.width, height: layer.box.height },
+          mask: textureMaskOf(layer),
           len,
         });
       }

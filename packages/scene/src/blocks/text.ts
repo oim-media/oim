@@ -36,18 +36,20 @@ export function applyText(el: HTMLElement, layer: Pick<Layer, "text">, ctx: Text
   // A language with no words of its own shows what 1.x showed: English, else Spanish, else the first words.
   const content = text?.content ?? {};
   const words = content[ctx.lang] || content.en || content.es || Object.values(content).find(Boolean) || "";
-  if (!text?.marks && !text?.highlight && !text?.dropCap) el.textContent = words;
+  const css = typographyCss(layer, ctx.lang) ?? {};
+  if (!text?.marks && !text?.highlight && !text?.dropCap && !css.textDecoration) el.textContent = words;
   else {
-    // One block holds the runs, so the marks' spans flow as one paragraph inside the flex column.
+    // One block holds the runs, so the marks' spans flow as one paragraph inside the flex column
+    // and CSS text-decoration paints on the block child instead of being dropped across the flex boundary.
     // shortcut: highlight padding and the drop cap's margin are px, right at 1:1; write them in cqw when a scaled file shows it.
     el.textContent = "";
     const body = el.ownerDocument.createElement("div");
     body.style.alignSelf = "stretch"; // the whole box, as the player's text wrapper: a block highlight spans it
-    applyTextHighlight(body, text.highlight);
-    if (!applyDropCap(body, words, text.dropCap, text.marks)) renderMarkedText(body, words, text.marks);
+    if (css.textDecoration) body.style.textDecoration = css.textDecoration;
+    applyTextHighlight(body, text?.highlight);
+    if (!applyDropCap(body, words, text?.dropCap, text?.marks)) renderMarkedText(body, words, text?.marks);
     el.appendChild(body);
   }
-  const css = typographyCss(layer, ctx.lang) ?? {};
   const style = el.style;
   style.whiteSpace = "pre-wrap";
   style.padding = "0 0.25em 0 0";

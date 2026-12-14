@@ -1377,6 +1377,7 @@ object OimBinaryCodec {
                         ?.takeIf { it.optBoolean("enabled", false) }?.optInt("lines", 2) ?: 0,
                     dropCapColorHex = textObj?.optJSONObject("dropCap")?.optString("color", "")?.ifBlank { null },
                     dropCapMarginRight = textObj?.optJSONObject("dropCap")?.optDouble("marginRight", 8.0)?.toFloat() ?: 8f,
+                    textDecoration = textObj?.optString("decoration", "")?.ifBlank { null },
                     textRuns = parseTextRuns(textObj?.optJSONObject("runs"))
                 ),
                 animation = animSpec,

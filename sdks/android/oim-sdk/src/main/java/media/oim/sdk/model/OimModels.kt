@@ -384,6 +384,8 @@ data class OimLayerStyle(
     val dropCapLines: Int = 0,
     val dropCapColorHex: String? = null,
     val dropCapMarginRight: Float = 8f,
+    /** v2 `text.decoration` (`underline`, `line-through`). */
+    val textDecoration: String? = null,
     val textAnimationType: String? = null,
     val textAnimationSpeed: Double? = null,
     val textAnimationDelay: Double? = null,

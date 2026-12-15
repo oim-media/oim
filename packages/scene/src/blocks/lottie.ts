@@ -5,11 +5,34 @@
  */
 
 import { loadLottie } from "../runtime/lottie-loader.js";
+import { isSafeImageDataUri } from "../runtime/sanitize.js";
 
 export type LottieRun = { play(): void; pause(): void; destroy(): void };
 
+function sanitizeLottieJson(raw: Record<string, unknown>): Record<string, unknown> {
+  // Never allow Lottie font definitions: lottie_light injects <link rel="stylesheet">
+  // directly into document.body (escaping Shadow DOM) or raw <style> CSS via fPath/fFamily.
+  if ("fonts" in raw) delete raw.fonts;
+  if (Array.isArray(raw.assets)) {
+    raw.assets = raw.assets.filter((asset) => {
+      if (!asset || typeof asset !== "object") return false;
+      const a = asset as Record<string, unknown>;
+      // Vector precomp assets are safe.
+      if (Array.isArray(a.layers)) return true;
+      // Embedded raster data URI assets (`e === 1`) are allowed only if safe raster data URI.
+      if (a.e === 1 && typeof a.p === "string" && isSafeImageDataUri(a.p)) {
+        a.u = "";
+        return true;
+      }
+      // Drop any external URL or non-raster image asset (enforces zero-network sandbox).
+      return false;
+    });
+  }
+  return raw;
+}
+
 /**
- * The animation a lottie layer carries, parsed; undefined for anything else.
+ * The animation a lottie layer carries, parsed and sanitized; undefined for anything else.
  * Only inline JSON (or a JSON data URL): a file never makes the player fetch a URL.
  */
 export function lottieData(src: string | undefined): object | undefined {
@@ -27,7 +50,9 @@ export function lottieData(src: string | undefined): object | undefined {
   if (!text.startsWith("{")) return undefined;
   try {
     const data = JSON.parse(text);
-    return data && typeof data === "object" && Array.isArray(data.layers) ? data : undefined;
+    return data && typeof data === "object" && Array.isArray(data.layers)
+      ? sanitizeLottieJson(data as Record<string, unknown>)
+      : undefined;
   } catch {
     return undefined;
   }

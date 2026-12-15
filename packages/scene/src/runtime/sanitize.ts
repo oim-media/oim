@@ -188,13 +188,15 @@ export function isSandboxImageSrc(src: string): boolean {
  */
 export function neutralizeExternalCssUrls(css: string): string {
   if (typeof css !== 'string') return css;
+  // Strip CSS comments first so multiline comments (`url(/*\n*/"https://...")`) cannot evade regex matching.
+  const uncommented = css.replace(/\/\*[\s\S]*?\*\//g, '');
   // Three ways to request a resource that do not spell `url(`: `@import`
   // with a string, `image-set()` with a string, and a CSS escape that
   // rebuilds `url`. Patching each spelling is a race against the grammar, so
   // any of them drops the whole value. The editor writes none of them.
-  if (css.indexOf(String.fromCharCode(92)) !== -1 || /@import|image-set\s*\(/i.test(css)) return '';
-  if (css.indexOf('(') === -1) return css;
-  return css.replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi, function (whole, _q, target) {
+  if (uncommented.indexOf(String.fromCharCode(92)) !== -1 || /@import|image-set\s*\(/i.test(uncommented)) return '';
+  if (uncommented.indexOf('(') === -1) return uncommented;
+  return uncommented.replace(/url\(\s*(['"]?)([\s\S]*?)\1\s*\)/gi, function (whole, _q, target) {
     const t = String(target).trim().toLowerCase();
     return t.indexOf('#') === 0 || t.indexOf('data:') === 0 ? whole : 'none';
   });
@@ -207,7 +209,7 @@ export function neutralizeExternalCssUrls(css: string): string {
  * The value arrives entity-decoded, so `&#104;ttps` reads as `https`.
  */
 export function requestsOutsideByCss(value: string): boolean {
-  const v = typeof value === 'string' ? value : '';
+  const v = typeof value === 'string' ? value.replace(/\/\*[\s\S]*?\*\//g, '') : '';
   if (v.indexOf(String.fromCharCode(92)) !== -1 || /image-set\s*\(|@import/i.test(v)) return true;
   const re = /url\(\s*['"]?\s*([^'")\s]*)/gi;
   let m: RegExpExecArray | null;

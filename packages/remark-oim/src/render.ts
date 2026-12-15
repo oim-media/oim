@@ -63,6 +63,10 @@ export function isOimUrl(url: string, extensions: readonly string[] = DEFAULT_EX
   if (!url || typeof url !== "string") return false;
   const trimmed = url.trim();
   if (!trimmed) return false;
+  // Reject dangerous or non-http(s) URL schemes (e.g. javascript:, data:, vbscript:)
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && !/^https?:/i.test(trimmed)) {
+    return false;
+  }
   const withoutHash = trimmed.split("#", 1)[0];
   const pathname = withoutHash.split("?", 1)[0].toLowerCase();
   return extensions.some((ext) => pathname.endsWith(ext.toLowerCase()));

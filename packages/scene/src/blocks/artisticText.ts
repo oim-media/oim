@@ -61,12 +61,23 @@ export function buildArtisticTextModelFromLayer(layer: V2Layer, lang: string, li
   const art = t.artistic ?? {};
   const content = t.content;
   const text = content[lang] || content.es || content.en || Object.values(content)[0] || "CARTEL";
-  const num = (v: unknown, fallback: number) => (typeof v === "number" ? v : v && typeof v === "object" && typeof (v as { value?: unknown }).value === "number" ? (v as { value: number }).value : fallback);
-  const box = layer.box as { width?: number; height?: number };
-  const width = box.width || 400;
-  const height = box.height || 120;
+  const finiteNum = (v: unknown, fallback: number): number =>
+    typeof v === "number" && Number.isFinite(v) ? v : fallback;
+  const num = (v: unknown, fallback: number) =>
+    typeof v === "number" && Number.isFinite(v)
+      ? v
+      : v && typeof v === "object" && typeof (v as { value?: unknown }).value === "number" && Number.isFinite((v as { value: number }).value)
+        ? (v as { value: number }).value
+        : fallback;
+  const box = layer.box as { width?: unknown; height?: unknown };
+  const width = finiteNum(box.width, 400) || 400;
+  const height = finiteNum(box.height, 120) || 120;
   const sized = t.font?.size;
-  const fontSize = (sized && typeof sized === "object" && "modes" in sized ? (sized.modes as Record<string, number>)[lang] : undefined) ?? num(sized, 48);
+  const modeSize =
+    sized && typeof sized === "object" && "modes" in sized
+      ? (sized.modes as Record<string, unknown>)[lang]
+      : undefined;
+  const fontSize = finiteNum(modeSize, num(sized, 48));
   const weight = t.font?.weight;
   const fill = layer.fills?.[0] as { kind?: string; value?: unknown; preset?: string } | undefined;
   const strokeOf = (align: string) => layer.strokes?.find((s) => s.align === align) as { paint: { value?: unknown }; width: unknown } | undefined;
@@ -223,49 +234,55 @@ export function generateArtisticTextSvgString(
   // as a space. Each line keeps its full layer stack (extrusion, outer
   // stroke, face) and is shifted from the centre by artisticTextLines, the
   // same layout the editor uses.
+  const safeWidth = typeof model.width === "number" && Number.isFinite(model.width) ? model.width : 400;
+  const safeHeight = typeof model.height === "number" && Number.isFinite(model.height) ? model.height : 120;
+  const safeFontSize = typeof model.fontSize === "number" && Number.isFinite(model.fontSize) ? model.fontSize : 48;
+  const safeOuterStroke = typeof model.outerStrokeWidth === "number" && Number.isFinite(model.outerStrokeWidth) ? model.outerStrokeWidth : 0;
+  const safeInnerStroke = typeof model.innerStrokeWidth === "number" && Number.isFinite(model.innerStrokeWidth) ? model.innerStrokeWidth : 0;
+
   const lineSvg = (escapedText: string): string => {
   let contentSvg = "";
   if (model.isCurved) {
     const extSvg = model.extrusionLayers
       .map(
         (l) =>
-          `<text font-family="${fontFamily}" font-size="${model.fontSize}" font-weight="${fontWeight}" ${letterSpacing} fill="${escapeAttr(l.color)}" stroke="${escapeAttr(l.color)}" stroke-width="${model.outerStrokeWidth > 0 ? model.outerStrokeWidth : 1}" stroke-linejoin="round" transform="translate(${l.dx}, ${l.dy})" opacity="${l.opacity}"><textPath href="#${pathId}" startOffset="50%" text-anchor="middle">${escapedText}</textPath></text>`
+          `<text font-family="${fontFamily}" font-size="${safeFontSize}" font-weight="${fontWeight}" ${letterSpacing} fill="${escapeAttr(l.color)}" stroke="${escapeAttr(l.color)}" stroke-width="${safeOuterStroke > 0 ? safeOuterStroke : 1}" stroke-linejoin="round" transform="translate(${l.dx}, ${l.dy})" opacity="${l.opacity}"><textPath href="#${pathId}" startOffset="50%" text-anchor="middle">${escapedText}</textPath></text>`
       )
       .join("\n");
 
     const outerStrokeSvg =
-      model.outerStrokeWidth > 0 && model.outerStrokeColor
-        ? `<text font-family="${fontFamily}" font-size="${model.fontSize}" font-weight="${fontWeight}" ${letterSpacing} fill="none" stroke="${escapeAttr(model.outerStrokeColor)}" stroke-width="${model.outerStrokeWidth * 2}" stroke-linejoin="round"><textPath href="#${pathId}" startOffset="50%" text-anchor="middle">${escapedText}</textPath></text>`
+      safeOuterStroke > 0 && model.outerStrokeColor
+        ? `<text font-family="${fontFamily}" font-size="${safeFontSize}" font-weight="${fontWeight}" ${letterSpacing} fill="none" stroke="${escapeAttr(model.outerStrokeColor)}" stroke-width="${safeOuterStroke * 2}" stroke-linejoin="round"><textPath href="#${pathId}" startOffset="50%" text-anchor="middle">${escapedText}</textPath></text>`
         : "";
 
-    const frontSvg = `<text font-family="${fontFamily}" font-size="${model.fontSize}" font-weight="${fontWeight}" ${letterSpacing} fill="${escapeAttr(frontFill)}" stroke="${escapeAttr(model.innerStrokeWidth > 0 ? (model.innerStrokeColor || "#FFFFFF") : "none")}" stroke-width="${model.innerStrokeWidth > 0 ? model.innerStrokeWidth : 0}" paint-order="stroke fill" stroke-linejoin="round"><textPath href="#${pathId}" startOffset="50%" text-anchor="middle">${escapedText}</textPath></text>`;
+    const frontSvg = `<text font-family="${fontFamily}" font-size="${safeFontSize}" font-weight="${fontWeight}" ${letterSpacing} fill="${escapeAttr(frontFill)}" stroke="${escapeAttr(safeInnerStroke > 0 ? (model.innerStrokeColor || "#FFFFFF") : "none")}" stroke-width="${safeInnerStroke > 0 ? safeInnerStroke : 0}" paint-order="stroke fill" stroke-linejoin="round"><textPath href="#${pathId}" startOffset="50%" text-anchor="middle">${escapedText}</textPath></text>`;
 
     contentSvg = `${extSvg}\n${outerStrokeSvg}\n${frontSvg}`;
   } else {
     const extSvg = model.extrusionLayers
       .map(
         (l) =>
-          `<text x="50%" y="50%" font-family="${fontFamily}" font-size="${model.fontSize}" font-weight="${fontWeight}" ${letterSpacing} text-anchor="middle" dominant-baseline="central" fill="${escapeAttr(l.color)}" stroke="${escapeAttr(l.color)}" stroke-width="${model.outerStrokeWidth > 0 ? model.outerStrokeWidth : 1}" stroke-linejoin="round" transform="translate(${l.dx}, ${l.dy})" opacity="${l.opacity}">${escapedText}</text>`
+          `<text x="50%" y="50%" font-family="${fontFamily}" font-size="${safeFontSize}" font-weight="${fontWeight}" ${letterSpacing} text-anchor="middle" dominant-baseline="central" fill="${escapeAttr(l.color)}" stroke="${escapeAttr(l.color)}" stroke-width="${safeOuterStroke > 0 ? safeOuterStroke : 1}" stroke-linejoin="round" transform="translate(${l.dx}, ${l.dy})" opacity="${l.opacity}">${escapedText}</text>`
       )
       .join("\n");
 
     const outerStrokeSvg =
-      model.outerStrokeWidth > 0 && model.outerStrokeColor
-        ? `<text x="50%" y="50%" font-family="${fontFamily}" font-size="${model.fontSize}" font-weight="${fontWeight}" ${letterSpacing} text-anchor="middle" dominant-baseline="central" fill="none" stroke="${escapeAttr(model.outerStrokeColor)}" stroke-width="${model.outerStrokeWidth * 2}" stroke-linejoin="round">${escapedText}</text>`
+      safeOuterStroke > 0 && model.outerStrokeColor
+        ? `<text x="50%" y="50%" font-family="${fontFamily}" font-size="${safeFontSize}" font-weight="${fontWeight}" ${letterSpacing} text-anchor="middle" dominant-baseline="central" fill="none" stroke="${escapeAttr(model.outerStrokeColor)}" stroke-width="${safeOuterStroke * 2}" stroke-linejoin="round">${escapedText}</text>`
         : "";
 
-    const frontSvg = `<text x="50%" y="50%" font-family="${fontFamily}" font-size="${model.fontSize}" font-weight="${fontWeight}" ${letterSpacing} text-anchor="middle" dominant-baseline="central" fill="${escapeAttr(frontFill)}" stroke="${escapeAttr(model.innerStrokeWidth > 0 ? (model.innerStrokeColor || "#FFFFFF") : "none")}" stroke-width="${model.innerStrokeWidth > 0 ? model.innerStrokeWidth : 0}" paint-order="stroke fill" stroke-linejoin="round">${escapedText}</text>`;
+    const frontSvg = `<text x="50%" y="50%" font-family="${fontFamily}" font-size="${safeFontSize}" font-weight="${fontWeight}" ${letterSpacing} text-anchor="middle" dominant-baseline="central" fill="${escapeAttr(frontFill)}" stroke="${escapeAttr(safeInnerStroke > 0 ? (model.innerStrokeColor || "#FFFFFF") : "none")}" stroke-width="${safeInnerStroke > 0 ? safeInnerStroke : 0}" paint-order="stroke fill" stroke-linejoin="round">${escapedText}</text>`;
 
     contentSvg = `${extSvg}\n${outerStrokeSvg}\n${frontSvg}`;
   }
   return contentSvg;
   };
 
-  const contentSvg = artisticTextLines(model.text || "", model.fontSize, model.lineHeight)
+  const contentSvg = artisticTextLines(model.text || "", safeFontSize, model.lineHeight)
     .map((line) => `<g transform="translate(0, ${line.offset})">${lineSvg(escapeText(line.text))}</g>`)
     .join("\n");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${model.width} ${model.height}" preserveAspectRatio="xMidYMid meet" overflow="visible" style="pointer-events:none;">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${safeWidth} ${safeHeight}" preserveAspectRatio="xMidYMid meet" overflow="visible" style="pointer-events:none;">
   <defs>
     ${gradientSvg}
     ${model.isCurved ? `<path id="${pathId}" d="${escapeAttr(model.curvePathD)}" fill="none" />` : ""}

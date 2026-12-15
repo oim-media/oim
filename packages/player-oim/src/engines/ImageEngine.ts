@@ -194,7 +194,7 @@ export class ImageEngine extends EngineShell {
     this.disableAnimations = mode.disableAnimations;
     this.disableActions = mode.disableActions;
     this.dropdownBlur = options.dropdownBlur !== false && host.getAttribute('dropdown-blur') !== 'false';
-    this.fit = options.fit || 'contain';
+    this.fit = options.fit === 'cover' ? 'cover' : 'contain';
     this.align = options.align || 'center';
   }
 

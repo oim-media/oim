@@ -27,7 +27,7 @@ function safeColorSvg(color?: string): string {
 function createGrainSvg(color = "#ffffff", opacity = 0.35, freq = 0.75, octaves = 3): string {
   const c = safeColorSvg(color);
   const op = Math.max(0.01, Math.min(1, opacity));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="${octaves}" stitchTiles="stitch" result="n"/><feColorMatrix in="n" type="luminanceToAlpha" result="a"/><feFlood flood-color="${c}"/><feComposite in2="a" operator="in"/></filter><rect width="128" height="128" filter="url(#g)" opacity="${op}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="${octaves}" stitchTiles="stitch" result="n"/><feColorMatrix in="n" type="luminanceToAlpha" result="a"/><feComponentTransfer in="a" result="c"><feFuncA type="linear" slope="2.6" intercept="-0.8"/></feComponentTransfer><feFlood flood-color="${c}"/><feComposite in2="c" operator="in"/></filter><rect width="128" height="128" filter="url(#g)" opacity="${op}"/></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
@@ -41,14 +41,14 @@ function createDustScratchesSvg(color = "#ffffff", opacity = 0.3): string {
 function createVintagePaperSvg(color = "#ffffff", opacity = 0.25): string {
   const c = safeColorSvg(color);
   const op = Math.max(0.01, Math.min(1, opacity));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><filter id="vp"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.04" numOctaves="4" result="t"/><feColorMatrix in="t" type="luminanceToAlpha" result="a"/><feFlood flood-color="${c}"/><feComposite in2="a" operator="in"/></filter><rect width="256" height="256" filter="url(#vp)" opacity="${op}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><filter id="vp"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.04" numOctaves="4" result="t"/><feColorMatrix in="t" type="luminanceToAlpha" result="a"/><feComponentTransfer in="a" result="c"><feFuncA type="linear" slope="2.2" intercept="-0.6"/></feComponentTransfer><feFlood flood-color="${c}"/><feComposite in2="c" operator="in"/></filter><rect width="256" height="256" filter="url(#vp)" opacity="${op}"/></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 function createRoughCanvasSvg(color = "#ffffff", opacity = 0.3): string {
   const c = safeColorSvg(color);
   const op = Math.max(0.01, Math.min(1, opacity));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><filter id="rc"><feTurbulence type="fractalNoise" baseFrequency="0.35 0.35" numOctaves="3" result="t"/><feColorMatrix in="t" type="luminanceToAlpha" result="a"/><feFlood flood-color="${c}"/><feComposite in2="a" operator="in"/></filter><rect width="128" height="128" filter="url(#rc)" opacity="${op}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><filter id="rc"><feTurbulence type="fractalNoise" baseFrequency="0.35 0.35" numOctaves="3" result="t"/><feColorMatrix in="t" type="luminanceToAlpha" result="a"/><feComponentTransfer in="a" result="c"><feFuncA type="linear" slope="2.4" intercept="-0.7"/></feComponentTransfer><feFlood flood-color="${c}"/><feComposite in2="c" operator="in"/></filter><rect width="128" height="128" filter="url(#rc)" opacity="${op}"/></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 

@@ -48,10 +48,11 @@ export function applyTextureEffect(el: HTMLElement, eff: Texture, ctx: TextureCo
   const scale = eff.scale || 1.0;
   const w = ctx.len(texDef.tileWidth * scale);
   const h = ctx.len(texDef.tileHeight * scale);
-  const tile = `url("${texDef.getDataUri(eff.color, eff.intensity)}")`;
   const blend = eff.blend || texDef.defaultBlend || "overlay";
   if (ctx.text) {
-    // Under the grain: the layer's colour, or its gradient.
+    // Under the grain: the layer's colour, or its gradient. Text has no separate
+    // overlay element, so the requested intensity travels inside the tile SVG.
+    const tile = `url("${texDef.getDataUri(eff.color, eff.intensity)}")`;
     const under = ctx.under as { kind?: string; value?: never } | undefined;
     const baseColor = (under?.kind === "color" && ctx.colors.css(under.value as never)) || "#18181b";
     const underGradient = under?.kind === "gradient" ? paintCss(under as never, { colors: ctx.colors }).backgroundImage : undefined;
@@ -69,6 +70,8 @@ export function applyTextureEffect(el: HTMLElement, eff: Texture, ctx: TextureCo
     }
     return;
   }
+  // Overlay controls opacity directly; request a full-opacity tile so intensity is not squared.
+  const tile = `url("${texDef.getDataUri(eff.color, 100)}")`;
   const overlay = el.ownerDocument.createElement("div");
   overlay.className = "oim-effect-texture";
   Object.assign(overlay.style, {

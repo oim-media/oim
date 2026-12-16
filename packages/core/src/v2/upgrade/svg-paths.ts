@@ -9,11 +9,40 @@
 // XML parser or a sanitiser. Only a static profile is accepted -shapes and
 // groups- and anything else is refused with its reason, never half-read.
 
+export type PathGradientStop = {
+  offset: number;
+  color: string;
+  opacity?: number;
+};
+
+export type PathGradient =
+  | {
+      type: "linear";
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      units?: "objectBoundingBox" | "userSpaceOnUse";
+      stops: PathGradientStop[];
+    }
+  | {
+      type: "radial";
+      cx: number;
+      cy: number;
+      r: number;
+      fx?: number;
+      fy?: number;
+      units?: "objectBoundingBox" | "userSpaceOnUse";
+      stops: PathGradientStop[];
+    };
+
 export type PathEntry = {
   d: string;
   fillRule?: "evenodd";
   fill?: string;
+  fillGradient?: PathGradient;
   stroke?: string;
+  strokeGradient?: PathGradient;
   strokeWidth?: number;
   cap?: "round" | "square";
   join?: "round" | "bevel";
@@ -138,7 +167,7 @@ function shapeToPath(tag: string, a: Attrs, vb?: number[]): string | null {
 // Presentation attributes that a child inherits from its group.
 const INHERITED = ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "fill-rule"] as const;
 
-function refusal(name: string, attrs: Attrs): string | null {
+function refusal(name: string, attrs: Attrs, gradients: Map<string, PathGradient>): string | null {
   for (const key of Object.keys(attrs)) {
     const lower = key.toLowerCase();
     if (lower === "style") return `<${name}> carries a style attribute`;
@@ -146,9 +175,39 @@ function refusal(name: string, attrs: Attrs): string | null {
     if (lower === "href" || lower.endsWith(":href")) return `<${name}> carries a reference (${key})`;
   }
   for (const key of ["fill", "stroke"]) {
-    if (/url\s*\(/i.test(attrs[key] ?? "")) return `<${name}> paints with a reference (${key})`;
+    const val = attrs[key] ?? "";
+    if (/url\s*\(/i.test(val)) {
+      const m = val.trim().match(/^url\(\s*['"]?#([a-zA-Z0-9_.:-]+)['"]?\s*\)$/i);
+      if (!m || !gradients.has(m[1])) return `<${name}> paints with a reference (${key})`;
+    }
   }
   return null;
+}
+
+const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
+
+/** Parse a gradient coordinate: percentages become 0..1 in objectBoundingBox, or viewBox-scaled in userSpaceOnUse. */
+function gradCoord(raw: string | undefined, fallback: number, units: "objectBoundingBox" | "userSpaceOnUse"): number {
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const trimmed = raw.trim();
+  const value = Number.parseFloat(trimmed);
+  if (!Number.isFinite(value)) return fallback;
+  if (trimmed.endsWith("%")) return units === "objectBoundingBox" ? value / 100 : value;
+  return value;
+}
+
+function parseUnitPercent(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const trimmed = raw.trim();
+  const value = Number.parseFloat(trimmed);
+  if (!Number.isFinite(value)) return fallback;
+  return clamp01(trimmed.endsWith("%") ? value / 100 : value);
+}
+
+function resolveUrlGradient(val: string | undefined, gradients: Map<string, PathGradient>): PathGradient | undefined {
+  if (!val) return undefined;
+  const m = val.trim().match(/^url\(\s*['"]?#([a-zA-Z0-9_.:-]+)['"]?\s*\)$/i);
+  return m ? gradients.get(m[1]) : undefined;
 }
 
 export function svgToPaths(xml: unknown): SvgResult {
@@ -157,6 +216,9 @@ export function svgToPaths(xml: unknown): SvgResult {
 
   const paths: PathEntry[] = [];
   const stack: { name: string; matrix: Matrix; attrs: Attrs }[] = [];
+  const gradients = new Map<string, PathGradient>();
+  let currentGradient: { id: string; grad: PathGradient } | null = null;
+  let inDefs = 0;
   let viewBox: number[] | undefined;
   let silent = 0;
   let sawSvg = false;
@@ -168,6 +230,77 @@ export function svgToPaths(xml: unknown): SvgResult {
       continue;
     }
     if (silent > 0) continue;
+
+    // Static <defs> containing <linearGradient> / <radialGradient> and <stop>.
+    if (name === "defs") {
+      if (closing) inDefs = Math.max(0, inDefs - 1);
+      else if (!selfClosing) inDefs++;
+      continue;
+    }
+    if (name === "linearGradient" || name === "radialGradient") {
+      if (closing) {
+        if (currentGradient && currentGradient.grad.stops.length >= 2) {
+          gradients.set(currentGradient.id, currentGradient.grad);
+        }
+        currentGradient = null;
+        continue;
+      }
+      const attrs = attributesOf(rest);
+      for (const key of Object.keys(attrs)) {
+        const lower = key.toLowerCase();
+        if (lower.startsWith("on")) return { ok: false, reason: `<${name}> carries an event handler (${key})` };
+        if (lower === "href" || lower.endsWith(":href")) return { ok: false, reason: `<${name}> carries a reference (${key})` };
+      }
+      const id = attrs.id?.trim();
+      if (!id) return { ok: false, reason: `<${name}> has no id` };
+      const units: "objectBoundingBox" | "userSpaceOnUse" =
+        attrs.gradientUnits === "userSpaceOnUse" ? "userSpaceOnUse" : "objectBoundingBox";
+      const grad: PathGradient =
+        name === "linearGradient"
+          ? {
+              type: "linear",
+              x1: gradCoord(attrs.x1, 0, units),
+              y1: gradCoord(attrs.y1, 0, units),
+              x2: gradCoord(attrs.x2, units === "objectBoundingBox" ? 1 : 0, units),
+              y2: gradCoord(attrs.y2, 0, units),
+              ...(units === "userSpaceOnUse" ? { units } : {}),
+              stops: [],
+            }
+          : {
+              type: "radial",
+              cx: gradCoord(attrs.cx, 0.5, units),
+              cy: gradCoord(attrs.cy, 0.5, units),
+              r: Math.max(0, gradCoord(attrs.r, 0.5, units)),
+              ...(attrs.fx !== undefined ? { fx: gradCoord(attrs.fx, 0.5, units) } : {}),
+              ...(attrs.fy !== undefined ? { fy: gradCoord(attrs.fy, 0.5, units) } : {}),
+              ...(units === "userSpaceOnUse" ? { units } : {}),
+              stops: [],
+            };
+      if (!selfClosing) currentGradient = { id, grad };
+      continue;
+    }
+    if (name === "stop") {
+      if (closing) continue;
+      if (!currentGradient) return { ok: false, reason: "<stop> outside gradient" };
+      const attrs = attributesOf(rest);
+      for (const key of Object.keys(attrs)) {
+        if (key.toLowerCase().startsWith("on")) return { ok: false, reason: `<stop> carries an event handler (${key})` };
+      }
+      const color = (attrs["stop-color"] ?? "#000000").trim();
+      if (/[;{}<>"]|url\(|expression\(/i.test(color)) return { ok: false, reason: "<stop> has an invalid stop-color" };
+      const offset = parseUnitPercent(attrs.offset, 0);
+      const stopOpacity = attrs["stop-opacity"] !== undefined ? parseUnitPercent(attrs["stop-opacity"], 1) : undefined;
+      if (currentGradient.grad.stops.length < 32) {
+        currentGradient.grad.stops.push({
+          offset,
+          color,
+          ...(stopOpacity !== undefined && stopOpacity < 1 ? { opacity: stopOpacity } : {}),
+        });
+      }
+      continue;
+    }
+    if (inDefs > 0) return { ok: false, reason: `<${name}> inside <defs> is outside the static profile` };
+
     if (closing) {
       stack.pop();
       continue;
@@ -175,7 +308,7 @@ export function svgToPaths(xml: unknown): SvgResult {
     if (!CONTAINERS.has(name) && !SHAPES.has(name)) return { ok: false, reason: `<${name}> is outside the static profile` };
 
     const attrs = attributesOf(rest);
-    const refused = refusal(name, attrs);
+    const refused = refusal(name, attrs, gradients);
     if (refused) return { ok: false, reason: refused };
 
     const parent = stack[stack.length - 1];
@@ -199,10 +332,14 @@ export function svgToPaths(xml: unknown): SvgResult {
       const entry: PathEntry = { d };
       // SVG fills in black when nothing says otherwise; `none` is written out.
       const fill = inherited.fill ?? "black";
-      if (fill !== "none") entry.fill = fill;
+      const fillGrad = resolveUrlGradient(fill, gradients);
+      if (fillGrad) entry.fillGradient = fillGrad;
+      else if (fill !== "none") entry.fill = fill;
       const stroke = inherited.stroke;
       if (stroke && stroke !== "none") {
-        entry.stroke = stroke;
+        const strokeGrad = resolveUrlGradient(stroke, gradients);
+        if (strokeGrad) entry.strokeGradient = strokeGrad;
+        else entry.stroke = stroke;
         const width = Number.parseFloat(inherited["stroke-width"] ?? "1");
         entry.strokeWidth = Number.isFinite(width) ? width : 1;
         const cap = inherited["stroke-linecap"];

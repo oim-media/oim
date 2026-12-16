@@ -5,7 +5,7 @@
  */
 
 import { paintColors } from "@oim-media/core/v2";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TEXTURE_CATALOG } from "../../../core/src/effects/catalog.js";
 import { applyTextureEffect, textureMaskOf } from "./texture.js";
 
@@ -14,12 +14,16 @@ const ctx = (text: boolean) => ({ text, under: { kind: "color", value: "#ff0000"
 describe("applyTextureEffect", () => {
   it("a shape gets an overlay of the catalogue tile, scaled in the painter's lengths, blended and as strong as its intensity", () => {
     const el = document.createElement("div");
+    const def = TEXTURE_CATALOG["vintage-paper"];
+    const spy = vi.spyOn(def, "getDataUri");
     applyTextureEffect(el, { kind: "texture", preset: "vintage-paper", intensity: 40, blend: "multiply", scale: 2 }, ctx(false));
     const overlay = el.querySelector<HTMLElement>(".oim-effect-texture")!;
-    const def = TEXTURE_CATALOG["vintage-paper"];
     expect(overlay.style.opacity).toBe("0.4");
     expect(overlay.style.mixBlendMode).toBe("multiply");
     expect(overlay.style.backgroundSize).toBe(`${(def.tileWidth * 2) / 10}cqw ${(def.tileHeight * 2) / 10}cqw`);
+    // Tile must stay at full opacity so intensity is not squared by overlay.style.opacity.
+    expect(spy).toHaveBeenCalledWith(undefined, 100);
+    spy.mockRestore();
   });
 
   it("a text takes the tile inside its glyphs, over its own colour", () => {

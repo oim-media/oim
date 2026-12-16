@@ -41,11 +41,40 @@ export function drawingElement(doc: Document, geometry: Paths, link: DrawingLink
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     svg.style.setProperty('display', 'block');
   }
+  // Lazily created <defs> shared by layer strokeGradient and per-path gradients.
+  let defsEl: SVGDefsElement | undefined;
+  const ensureDefs = () => (defsEl ??= svg.appendChild(doc.createElementNS(NS, 'defs')) as SVGDefsElement);
+  const appendPathGradient = (g: NonNullable<Paths['paths'][number]['fillGradient']>): string => {
+    const tag = g.type === 'radial' ? 'radialGradient' : 'linearGradient';
+    const grad = ensureDefs().appendChild(doc.createElementNS(NS, tag));
+    grad.id = `oim-pg-${++gradientIds}`;
+    if (g.units) grad.setAttribute('gradientUnits', g.units);
+    if (g.type === 'linear') {
+      grad.setAttribute('x1', String(g.x1));
+      grad.setAttribute('y1', String(g.y1));
+      grad.setAttribute('x2', String(g.x2));
+      grad.setAttribute('y2', String(g.y2));
+    } else {
+      grad.setAttribute('cx', String(g.cx));
+      grad.setAttribute('cy', String(g.cy));
+      grad.setAttribute('r', String(g.r));
+      if (g.fx !== undefined) grad.setAttribute('fx', String(g.fx));
+      if (g.fy !== undefined) grad.setAttribute('fy', String(g.fy));
+    }
+    for (const st of g.stops) {
+      const stop = grad.appendChild(doc.createElementNS(NS, 'stop'));
+      stop.setAttribute('offset', `${Math.round(st.offset * 10000) / 100}%`);
+      stop.setAttribute('stop-color', safeColor(st.color) ?? '#000');
+      if (st.opacity !== undefined) stop.setAttribute('stop-opacity', String(st.opacity));
+    }
+    return `url(#${grad.id})`;
+  };
+
   // A gradient stroke goes on every path, one gradient across the viewBox, as the editor draws it.
   let strokeUrl: string | undefined;
   if (link.strokeGradient) {
     const { tag, attrs, stops } = svgGradientAttrs(link.strokeGradient, geometry.viewBox);
-    const grad = svg.appendChild(doc.createElementNS(NS, 'defs')).appendChild(doc.createElementNS(NS, tag));
+    const grad = ensureDefs().appendChild(doc.createElementNS(NS, tag));
     grad.id = `oim-sg-${++gradientIds}`;
     grad.setAttribute('gradientUnits', 'userSpaceOnUse');
     for (const [k, v] of Object.entries(attrs)) grad.setAttribute(k, String(v));
@@ -59,8 +88,13 @@ export function drawingElement(doc: Document, geometry: Paths, link: DrawingLink
   for (const p of geometry.paths) {
     const el = doc.createElementNS(NS, 'path');
     el.setAttribute('d', p.d);
-    const fill = safeColor(p.fill === 'currentColor' ? link.fill ?? 'currentColor' : p.fill);
-    const stroke = strokeUrl ?? safeColor(p.stroke === 'currentColor' ? link.stroke ?? 'currentColor' : p.stroke);
+    const fill = p.fillGradient
+      ? appendPathGradient(p.fillGradient)
+      : safeColor(p.fill === 'currentColor' ? link.fill ?? 'currentColor' : p.fill);
+    const stroke = strokeUrl
+      ?? (p.strokeGradient
+        ? appendPathGradient(p.strokeGradient)
+        : safeColor(p.stroke === 'currentColor' ? link.stroke ?? 'currentColor' : p.stroke));
     if (tile) {
       // Inside a data URI an attribute cannot reach the page.
       el.setAttribute('fill', fill ?? 'none');

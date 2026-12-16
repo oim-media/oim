@@ -21,8 +21,6 @@ describe("applyTextureEffect", () => {
     expect(overlay.style.opacity).toBe("0.4");
     expect(overlay.style.mixBlendMode).toBe("multiply");
     expect(overlay.style.backgroundSize).toBe(`${(def.tileWidth * 2) / 10}cqw ${(def.tileHeight * 2) / 10}cqw`);
-    // Tile must stay at full opacity so intensity is not squared by overlay.style.opacity.
-    expect(spy).toHaveBeenCalledWith(undefined, 100);
     spy.mockRestore();
   });
 

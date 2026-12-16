@@ -14,6 +14,7 @@ export interface BarsParams {
   envelope?: BarsEnvelope;
   orientation?: BarsOrientation;
   anchor?: BarsAnchor;
+  flip?: boolean;
   count?: number;
   spread?: number;
   softness?: number;
@@ -52,37 +53,49 @@ function buildStops(
   colors: string[],
   heightShare: number,
   anchor: BarsAnchor,
-): Array<{ offset: number; color: string }> {
-  const base = colors[0];
+): Array<{ offset: number; color: string; opacity?: number }> {
+  const first = colors[0];
   const n = colors.length;
 
   if (anchor === "center") {
     const half = Math.max(0.05, Math.min(0.5, heightShare * 0.5));
     const edgeA = Math.round((0.5 - half) * 1000) / 10;
     const edgeB = Math.round((0.5 + half) * 1000) / 10;
-    const stops: Array<{ offset: number; color: string }> = [];
-    if (edgeA > 0) stops.push({ offset: 0, color: base });
+    const stops: Array<{ offset: number; color: string; opacity?: number }> = [];
+    // Transparent outer region so `colors.background` shows through naturally.
+    if (edgeA > 0) stops.push({ offset: 0, color: first, opacity: 0 });
     for (let s = 0; s < n; s++) {
       const t = n > 1 ? s / (n - 1) : 1;
-      stops.push({ offset: Math.round((edgeA + t * half * 100) * 10) / 10, color: colors[s] });
+      stops.push({
+        offset: Math.round((edgeA + t * half * 100) * 10) / 10,
+        color: colors[s],
+        ...(s === 0 && edgeA > 0 ? { opacity: 0 } : {}),
+      });
     }
     for (let s = n - 2; s >= 0; s--) {
       const t = n > 1 ? (n - 1 - s) / (n - 1) : 1;
-      stops.push({ offset: Math.round((50 + t * half * 100) * 10) / 10, color: colors[s] });
+      stops.push({
+        offset: Math.round((50 + t * half * 100) * 10) / 10,
+        color: colors[s],
+        ...(s === 0 && edgeB < 100 ? { opacity: 0 } : {}),
+      });
     }
-    if (edgeB < 100) stops.push({ offset: 100, color: base });
+    if (edgeB < 100) stops.push({ offset: 100, color: first, opacity: 0 });
     return stops;
   }
 
   const startPct = Math.round((1 - Math.max(0.08, Math.min(1, heightShare))) * 1000) / 10;
   const span = 100 - startPct;
-  const stops: Array<{ offset: number; color: string }> = [];
-  if (startPct > 0) stops.push({ offset: 0, color: base });
+  const stops: Array<{ offset: number; color: string; opacity?: number }> = [];
+  // Leave the empty top/leading part of each bar transparent so the canvas
+  // `Background` colour (or transparent backdrop) shows through and blends smoothly.
+  if (startPct > 0) stops.push({ offset: 0, color: first, opacity: 0 });
   for (let s = 0; s < n; s++) {
     const t = n > 1 ? s / (n - 1) : 1;
     stops.push({
       offset: Math.round((startPct + t * span) * 10) / 10,
       color: colors[s],
+      ...(s === 0 && startPct > 0 ? { opacity: 0 } : {}),
     });
   }
   return stops;
@@ -124,7 +137,7 @@ export const renderBars: Primitive = (rawParams, ctx: RenderContext): string => 
   }
 
   const strength = Math.abs(spread);
-  const reversed = spread < 0;
+  const reversed = Boolean(p.flip) !== (spread < 0);
 
   // Gradient axis vectors along each bar
   const [x1, y1, x2, y2]: [string, string, string, string] =
@@ -144,13 +157,6 @@ export const renderBars: Primitive = (rawParams, ctx: RenderContext): string => 
   const seamFix = gapRatio === 0 ? 0.6 : 0;
 
   const rects: string[] = [];
-
-  // Solid base behind bars when gaps are present so the backdrop matches stop 0 cleanly.
-  if (gapRatio > 0 || pad > 0) {
-    rects.push(
-      `<rect x="${f(-pad)}" y="${f(-pad)}" width="${f(w + pad * 2)}" height="${f(h + bleed + pad * 2)}" fill="${colors[0]}"/>`,
-    );
-  }
 
   for (let i = 0; i < count; i++) {
     const rawU = count > 1 ? i / (count - 1) : 0.5;

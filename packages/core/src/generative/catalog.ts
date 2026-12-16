@@ -290,6 +290,7 @@ export const GENERATOR_CATALOG: GeneratorSpec[] = [
         ],
         default: "end",
       },
+      { key: "flip", kind: "toggle", group: "DIRECTION", label: { es: "Espejo", en: "Flip" }, default: false },
       { key: "count", kind: "range", group: "SHAPE", label: { es: "Barras", en: "Bars" }, min: 4, max: 32, step: 1, default: 12 },
       { key: "spread", kind: "range", group: "SHAPE", label: { es: "Contraste", en: "Spread" }, min: -1, max: 1, step: 0.05, default: 0.65 },
       { key: "softness", kind: "range", group: "SHAPE", label: { es: "Suavizado", en: "Softness" }, min: 0, max: 40, step: 2, default: 0 },

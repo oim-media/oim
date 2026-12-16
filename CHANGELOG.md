@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.42.2
+
+- Restored original grain contrast and layer texture overlay opacity (`film-grain-35mm`, `vintage-paper`, `rough-canvas`) so previously published `.oim` files render with their original subtle texture intensity.
+
 ## 1.42.1
 
 - `prism-bars`: base now fades to transparent so the canvas `colors.background` shows behind the bars, and added a `flip` (`Espejo` / `Flip`) toggle under `direction` to mirror the bar profile horizontally/vertically.

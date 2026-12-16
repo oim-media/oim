@@ -3,6 +3,12 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.42.0
+
+- New `prism-bars` generative background (`bars` primitive) supporting 6 envelopes (`ramp`, `crest`, `valley`, `wave`, `flat`, `pulse`), vertical/horizontal orientation, edge or center anchoring, blur softness, and bar gaps.
+- Custom SVG `<defs><linearGradient>` and `<radialGradient>` fills/strokes are now preserved as structured `fillGradient` / `strokeGradient` in OIM 2.0 `paths` geometry and rendered by `@oim-media/scene` / `@oim-media/player-oim`.
+- Improved analog grain contrast in `TEXTURE_CATALOG` (`film-grain-35mm`, `vintage-paper`, `rough-canvas`) and fixed double-opacity attenuation on non-text texture overlays.
+
 ## 1.41.0
 
 - Stroke ends, corners and dash: 1.x `strokeCap`, `strokeJoin`, `strokeDash` → 2.0 `Stroke.cap`, `join`, `dash`. The player draws them on figures; absent, ends and corners stay round as before.

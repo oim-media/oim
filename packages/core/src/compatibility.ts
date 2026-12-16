@@ -43,7 +43,7 @@
  * the format can change without the player being touched. Tying both numbers
  * together would make an internal fix look like a format break.
  */
-export const CONTRACT_VERSION = "1.41.0";
+export const CONTRACT_VERSION = "1.42.0";
 // 1.37.4: no format change; player-oim ships a separate testing build (`./testing`) for local end-to-end suites.
 // 1.37.5: no format change; player fixes (2.0 poster base with layers off, 1px overlay overscan).
 // 1.37.6: no format change; reverts the 1.37.5 overlay overscan, which moved layers off the base image.
@@ -65,6 +65,7 @@ export const CONTRACT_VERSION = "1.41.0";
 // 1.40.0: optional style.pathNetwork, the editable points of a free path (path-network.ts); renderers keep drawing svgPath.
 // 1.40.1: no format change; a filled free path's texture stays inside the path (layerTextureMask takes svgPath).
 // 1.41.0: optional strokeCap, strokeJoin and strokeDash (2.0 Stroke.cap, join, dash) on a figure's stroke.
+// 1.42.0: prism-bars generative background, per-path SVG gradients in v2 paths, and grain texture contrast/opacity fixes.
 // 1.39.0: no format change; scene skips canvas.fills backdrop when a 2.0 document carries an oim:base layer.
 // 1.37.3: no format change; image fills keep their layer's corners on the web, and Android keeps a circle's stroke outside its box.
 // 1.37.2: no format change; the Android SDK paints layer texture effects.

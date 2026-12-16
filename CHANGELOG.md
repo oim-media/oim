@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.42.1
+
+- `prism-bars`: base now fades to transparent so the canvas `colors.background` shows behind the bars, and added a `flip` (`Espejo` / `Flip`) toggle under `direction` to mirror the bar profile horizontally/vertically.
+
 ## 1.42.0
 
 - New `prism-bars` generative background (`bars` primitive) supporting 6 envelopes (`ramp`, `crest`, `valley`, `wave`, `flat`, `pulse`), vertical/horizontal orientation, edge or center anchoring, blur softness, and bar gaps.

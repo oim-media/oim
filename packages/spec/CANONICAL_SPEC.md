@@ -2,7 +2,7 @@
 
 > This document describes **1.x** (legacy, no longer painted by readers). The current format is OIM 2.0: see [CANONICAL_SPEC_2.md](CANONICAL_SPEC_2.md).
 
-**Contract version:** 1.42.0  
+**Contract version:** 1.42.1  
 **Date:** 2026-11-02 (reviewed against `packages/core/src/schema.ts`; the source of truth is the schema, this document summarises it)  
 **Status:** Normative / In force  
 **License:** Apache-2.0  
@@ -151,13 +151,13 @@ Colours are validated against the strict `cssColor` pattern (hexadecimal `#RGB` 
   - Frame shapes (1.19.0, `frame_shapes` capability): `"pill" | "octagon" | "pentagon" | "cross" | "moon" | "cloud" | "drop" | "bolt" | "bubble" | "flower" | "burst" | "arch"`.
 - `svgPath`: Validated SVG path data (`^[MmLlHhVvCcSsQqTtAaZz0-9eE.,\s+-]*$`, max 20,000 chars) for custom frames (`1.19.0`).
 - `svgViewBox`: Four-number coordinate box (`^-?\d+(\.\d+)?([\s,]+-?\d+(\.\d+)?){3}$`, max 64 chars).
-- `pathNetwork`: Editable points of a free path (`1.42.0`): `{ vertices: { x, y, cornerRadius?, mirror? }[], segments: { start, end, tangentStart: [dx, dy], tangentEnd: [dx, dy] }[] }` in `svgViewBox` units, at most 2,000 of each. Renderers ignore it: the editor writes `networkToPathData(pathNetwork)` into `svgPath`, each corner rounded by its own `cornerRadius`.
+- `pathNetwork`: Editable points of a free path (`1.42.1`): `{ vertices: { x, y, cornerRadius?, mirror? }[], segments: { start, end, tangentStart: [dx, dy], tangentEnd: [dx, dy] }[] }` in `svgViewBox` units, at most 2,000 of each. Renderers ignore it: the editor writes `networkToPathData(pathNetwork)` into `svgPath`, each corner rounded by its own `cornerRadius`.
 - `strokeColor`: Colour of the border or stroke.
 - `strokeWidth`: Stroke thickness in canvas units (minimum 0).
 - `strokeStyle`: `"solid" | "dashed" | "dotted"`.
-- `strokeCap`: `"butt" | "round" | "square"` (`1.42.0`): the ends of an open figure's stroke. Absent: `round`.
-- `strokeJoin`: `"miter" | "round" | "bevel"` (`1.42.0`): the corners of a figure's stroke. Absent: `round`.
-- `strokeDash`: `[dash, gap]` in px (`1.42.0`): the pattern of a `dashed` stroke, in place of the default one. Ignored unless `strokeStyle` is `dashed`.
+- `strokeCap`: `"butt" | "round" | "square"` (`1.42.1`): the ends of an open figure's stroke. Absent: `round`.
+- `strokeJoin`: `"miter" | "round" | "bevel"` (`1.42.1`): the corners of a figure's stroke. Absent: `round`.
+- `strokeDash`: `[dash, gap]` in px (`1.42.1`): the pattern of a `dashed` stroke, in place of the default one. Ignored unless `strokeStyle` is `dashed`.
 - `borderRadius`: Uniform numeric radius or four-value spatial form (e.g. `8` or `"1.0cqw 2.0cqw 0.0cqw 0.5cqw"`).
 
 ### 4.4. Transform, Framing, Accessibility and Hierarchy

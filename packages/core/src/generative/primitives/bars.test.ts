@@ -98,4 +98,22 @@ describe("prism-bars generator", () => {
       expect(parsed.value.paths[0].fillGradient?.type).toBe("linear");
     }
   });
+
+  it("supports flip toggle and keeps the empty base transparent so Background colour shows through", () => {
+    const normal = decode(
+      renderGenerativeSVG(
+        { generatorId: "prism-bars", seed: 1, params: { envelope: "ramp", flip: false, count: 6, spread: 0.7 }, colors: { ...palette, background: "#022C22", backgroundVisible: true } },
+        { width: 600, height: 400 },
+      ),
+    );
+    const flipped = decode(
+      renderGenerativeSVG(
+        { generatorId: "prism-bars", seed: 1, params: { envelope: "ramp", flip: true, count: 6, spread: 0.7 }, colors: { ...palette, background: "#022C22", backgroundVisible: true } },
+        { width: 600, height: 400 },
+      ),
+    );
+    expect(normal).not.toBe(flipped);
+    expect(normal).toContain('stop-opacity="0"');
+    expect(normal).toContain('fill="#022C22"');
+  });
 });

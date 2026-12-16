@@ -13,6 +13,7 @@ import { renderRadial } from "./primitives/radial.js";
 import { renderGradient } from "./primitives/gradient.js";
 import { renderIsoGrid } from "./primitives/iso-grid.js";
 import { renderField } from "./primitives/field.js";
+import { renderBars } from "./primitives/bars.js";
 import { createRng } from "./rng.js";
 import { createDefsRegistry, buildSvgDocument } from "./svg.js";
 import { createColorRamp } from "./ramp.js";
@@ -26,7 +27,8 @@ const PRIMITIVE_MAP: Record<PrimitiveName, Primitive> = {
   radial: renderRadial,
   gradient: renderGradient,
   "iso-grid": renderIsoGrid,
-  field: renderField
+  field: renderField,
+  bars: renderBars
 };
 
 const warnedUnknownGenerators = new Set<string>();

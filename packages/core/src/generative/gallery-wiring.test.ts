@@ -26,4 +26,8 @@ describe("Wiring: gallery ↔ generative catalog", () => {
   it("contains the five field generators", () => {
     for (const id of ["field-rings", "field-waves", "field-blobs", "field-fan", "field-portal"]) expect(catalogIds.has(id), id).toBe(true);
   });
+
+  it("contains the prism-bars generator", () => {
+    expect(catalogIds.has("prism-bars")).toBe(true);
+  });
 });

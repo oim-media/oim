@@ -35,7 +35,8 @@ export type PrimitiveName =
   | 'radial'
   | 'gradient'
   | 'iso-grid'
-  | 'field';
+  | 'field'
+  | 'bars';
 
 export type Primitive = (params: Record<string, unknown>, ctx: RenderContext) => string;
 

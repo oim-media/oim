@@ -242,6 +242,60 @@ export const GENERATOR_CATALOG: GeneratorSpec[] = [
   },
   // 5. FIELDS: banded, blurred colour fields (one primitive, five figures).
   ...fieldGenerators(),
+  // 6. PRISM BARS: fluted / staircase / crest / wave / pulse gradient bars.
+  {
+    id: "prism-bars",
+    layers: [{ primitive: "bars", fixed: {} }],
+    defaultColors: {
+      mode: "palette",
+      stops: ["#05060F", "#102486", "#4C5BE0", "#B387E8", "#F88AC8", "#FF4E68"],
+      direction: "forward",
+    },
+    schema: [
+      {
+        key: "envelope",
+        kind: "enum",
+        group: "VARIANTS",
+        label: { es: "Perfil", en: "Envelope" },
+        options: [
+          { value: "ramp", label: { es: "Rampa", en: "Ramp" } },
+          { value: "crest", label: { es: "Cresta", en: "Crest" } },
+          { value: "valley", label: { es: "Valle", en: "Valley" } },
+          { value: "wave", label: { es: "Onda", en: "Wave" } },
+          { value: "flat", label: { es: "Plano", en: "Flat" } },
+          { value: "pulse", label: { es: "Pulso", en: "Pulse" } },
+        ],
+        default: "ramp",
+      },
+      {
+        key: "orientation",
+        kind: "enum",
+        group: "DIRECTION",
+        label: { es: "Orientación", en: "Orientation" },
+        options: [
+          { value: "vertical", label: { es: "Vertical", en: "Vertical" } },
+          { value: "horizontal", label: { es: "Horizontal", en: "Horizontal" } },
+        ],
+        default: "vertical",
+      },
+      {
+        key: "anchor",
+        kind: "enum",
+        group: "DIRECTION",
+        label: { es: "Anclaje", en: "Anchor" },
+        options: [
+          { value: "end", label: { es: "Final", en: "End" } },
+          { value: "start", label: { es: "Inicio", en: "Start" } },
+          { value: "center", label: { es: "Centro", en: "Center" } },
+        ],
+        default: "end",
+      },
+      { key: "count", kind: "range", group: "SHAPE", label: { es: "Barras", en: "Bars" }, min: 4, max: 32, step: 1, default: 12 },
+      { key: "spread", kind: "range", group: "SHAPE", label: { es: "Contraste", en: "Spread" }, min: -1, max: 1, step: 0.05, default: 0.65 },
+      { key: "softness", kind: "range", group: "SHAPE", label: { es: "Suavizado", en: "Softness" }, min: 0, max: 40, step: 2, default: 0 },
+      { key: "gap", kind: "range", group: "SHAPE", label: { es: "Separación", en: "Gap" }, min: 0, max: 0.4, step: 0.02, default: 0 },
+    ],
+  },
 ];
 
 export function getGeneratorSpec(id: string): GeneratorSpec | undefined {

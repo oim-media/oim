@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Player: an embedded font is added to the page once, not on every mount. A gallery scrolled up and down piled up copies of each font until the tab ran out of memory.
+
 ## 1.42.2
 
 - Restored original grain contrast and layer texture overlay opacity (`film-grain-35mm`, `vintage-paper`, `rough-canvas`) so previously published `.oim` files render with their original subtle texture intensity.

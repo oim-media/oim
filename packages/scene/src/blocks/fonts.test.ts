@@ -87,6 +87,26 @@ describe("registerEmbeddedFonts", () => {
     const map = await registerEmbeddedFonts(readEmbeddedFonts({ fonts: [entry()] }), { add: vi.fn() } as any, make);
     expect(map.size).toBe(0);
   });
+
+  it("registers a variant once per page, however many players mount it", async () => {
+    const add = vi.fn();
+    const make = vi.fn((name: string) => ({ name, load: async () => {} }) as any);
+    const fonts = { add } as any;
+    const entries = readEmbeddedFonts({ fonts: [entry()] });
+    await registerEmbeddedFonts(entries, fonts, make);
+    const map = await registerEmbeddedFonts(entries, fonts, make);
+    expect(make).toHaveBeenCalledTimes(1);
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(map.get("Lora")).toBe("oim-3f9a1c2b-Lora");
+  });
+
+  it("tries a variant again after it failed to load", async () => {
+    const fonts = { add: vi.fn() } as any;
+    const entries = readEmbeddedFonts({ fonts: [entry()] });
+    await registerEmbeddedFonts(entries, fonts, () => ({ load: async () => { throw new Error("rota"); } }) as any);
+    const map = await registerEmbeddedFonts(entries, fonts, (name: string) => ({ name, load: async () => {} }) as any);
+    expect(map.get("Lora")).toBe("oim-3f9a1c2b-Lora");
+  });
 });
 
 describe("embeddedFontFamily", () => {

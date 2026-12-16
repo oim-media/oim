@@ -50,4 +50,49 @@ describe('drawingLink and drawingSvg', () => {
     expect(inline).toContain('width="100%"');
     expect(inline).not.toContain('background-image');
   });
+
+  it('per-path linearGradient and radialGradient render inside <defs> with unique ids', async () => {
+    const { drawingSvg } = await import('./drawing');
+    const g = {
+      kind: 'paths',
+      viewBox: [0, 0, 100, 100],
+      paths: [
+        {
+          d: 'M0 0H50V100H0Z',
+          fillGradient: {
+            type: 'linear',
+            x1: 0, y1: 0, x2: 0, y2: 1,
+            stops: [
+              { offset: 0, color: '#05060F' },
+              { offset: 1, color: '#FF4E68', opacity: 0.8 },
+            ],
+          },
+        },
+        {
+          d: 'M50 0H100V100H50Z',
+          fillGradient: {
+            type: 'radial',
+            cx: 0.5, cy: 0.5, r: 0.5,
+            stops: [
+              { offset: 0, color: '#C3D86B' },
+              { offset: 1, color: '#122D22' },
+            ],
+          },
+        },
+      ],
+    } as never;
+    const host = document.createElement('div');
+    host.innerHTML = drawingSvg(g, {});
+    const lin = host.querySelector('linearGradient')!;
+    const rad = host.querySelector('radialGradient')!;
+    expect(lin).toBeTruthy();
+    expect(rad).toBeTruthy();
+    expect(lin.id).not.toBe(rad.id);
+    const linStops = [...lin.querySelectorAll('stop')];
+    expect(linStops.map((s) => s.getAttribute('stop-color'))).toEqual(['#05060F', '#FF4E68']);
+    expect(linStops[1].getAttribute('stop-opacity')).toBe('0.8');
+    const paths = [...host.querySelectorAll('path')];
+    expect(paths[0].style.getPropertyValue('fill')).toBe(`url(#${lin.id})`);
+    expect(paths[1].style.getPropertyValue('fill')).toBe(`url(#${rad.id})`);
+  });
 });

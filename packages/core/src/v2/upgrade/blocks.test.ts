@@ -231,6 +231,39 @@ describe("geometry, corners and images", () => {
     expect(icon.fills[0].kind).toBe("gradient");
   });
 
+  it("a custom SVG with internal <defs><linearGradient> preserves its per-path gradients in v2", () => {
+    const xml = '<svg viewBox="0 0 1280 960"><defs><linearGradient id="b0" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#05060F"/><stop offset="100%" stop-color="#FF4E68" stop-opacity="0.9"/></linearGradient></defs><rect x="0" y="0" width="128" height="960" fill="url(#b0)"/></svg>';
+    const g = layer({ svgRawXml: xml }, "svg").geometry;
+    expect(g).toEqual({
+      kind: "paths",
+      viewBox: [0, 0, 1280, 960],
+      paths: [
+        {
+          d: "M0 0H128V960H0Z",
+          fillGradient: {
+            type: "linear",
+            x1: 0,
+            y1: 0,
+            x2: 0,
+            y2: 1,
+            stops: [
+              { offset: 0, color: "#05060F" },
+              { offset: 1, color: "#FF4E68", opacity: 0.9 },
+            ],
+          },
+        },
+      ],
+    });
+    expect(valid({ svgRawXml: xml }, "svg")).toEqual([]);
+  });
+
+  it("an SVG referencing an unknown or external url() is still refused", () => {
+    const missing = '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="url(#nope)"/></svg>';
+    const external = '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="url(https://evil.test/g.svg#g)"/></svg>';
+    expect(layer({ svgRawXml: missing }, "svg").geometry).toEqual({ kind: "rect" });
+    expect(layer({ svgRawXml: external }, "svg").geometry).toEqual({ kind: "rect" });
+  });
+
   it("the decomposed layers win over the raw XML: they carry the edited colours", () => {
     const svgLayers = [{ d: "M0 0h1", fill: "#ff0000", animationType: "none" }, { d: "M0 0v1", stroke: "#00f", strokeWidth: 2 }];
     expect(layer({ svgLayers, svgRawXml: '<svg viewBox="0 0 9 9"><path d="M9 9"/></svg>', svgViewBox: "0 0 16 16" }, "svg").geometry).toEqual({

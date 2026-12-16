@@ -240,12 +240,48 @@ export const textSchema = z
 
 // --- geometry ---------------------------------------------------------------
 
+const pathGradientStop = z
+  .object({
+    offset: unit,
+    color: z.string().max(128),
+    opacity: unit.optional(),
+  })
+  .strict();
+
+const pathGradient = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("linear"),
+      x1: z.number(),
+      y1: z.number(),
+      x2: z.number(),
+      y2: z.number(),
+      units: z.enum(["objectBoundingBox", "userSpaceOnUse"]).optional(),
+      stops: z.array(pathGradientStop).min(2).max(32),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("radial"),
+      cx: z.number(),
+      cy: z.number(),
+      r: z.number().min(0),
+      fx: z.number().optional(),
+      fy: z.number().optional(),
+      units: z.enum(["objectBoundingBox", "userSpaceOnUse"]).optional(),
+      stops: z.array(pathGradientStop).min(2).max(32),
+    })
+    .strict(),
+]);
+
 const pathEntry = z
   .object({
     d: z.string().min(1),
     fillRule: z.literal("evenodd").optional(),
     fill: z.string().max(128).optional(),
+    fillGradient: pathGradient.optional(),
     stroke: z.string().max(128).optional(),
+    strokeGradient: pathGradient.optional(),
     strokeWidth: z.number().min(0).optional(),
     cap: z.enum(["round", "square"]).optional(),
     join: z.enum(["round", "bevel"]).optional(),

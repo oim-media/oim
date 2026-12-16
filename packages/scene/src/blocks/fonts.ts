@@ -59,6 +59,10 @@ export function readEmbeddedFonts(metadata: any): EmbeddedFontEntry[] {
   return out;
 }
 
+/** Variants already added, per font set. */
+const NO_FONT_SET = {};
+const registered = new WeakMap<object, Map<string, Promise<boolean>>>();
+
 type MakeFace = (name: string, source: string, descriptors: FontFaceDescriptors) => FontFace;
 
 /**
@@ -71,15 +75,32 @@ export async function registerEmbeddedFonts(
   make: MakeFace = (name, source, descriptors) => new FontFace(name, source, descriptors)
 ): Promise<Map<string, string>> {
   const map = new Map<string, string>();
+  // Test DOMs without document.fonts pass undefined: they share one record.
+  const owner: object = fonts ?? NO_FONT_SET;
+  let done = registered.get(owner);
+  if (!done) { done = new Map(); registered.set(owner, done); }
+  const known = done;
   await Promise.all(entries.map(async (e) => {
-    try {
-      const face = make(e.name, `url(data:font/${e.format};base64,${e.data})`, { weight: String(e.weight), style: e.style });
-      await face.load();
-      fonts.add(face);
-      map.set(e.family, e.name);
-    } catch (_) {
-      // Left out on purpose: the layer keeps its family name and asks Google.
+    // A FontFace stays in the set for the life of the page: adding it again on
+    // every mount (a gallery scrolled up and down) piled up copies until the tab ran out of memory.
+    const key = `${e.name}|${e.weight}|${e.style}|${e.format}`;
+    let loaded = known.get(key);
+    if (!loaded) {
+      loaded = (async () => {
+        try {
+          const face = make(e.name, `url(data:font/${e.format};base64,${e.data})`, { weight: String(e.weight), style: e.style });
+          await face.load();
+          fonts.add(face);
+          return true;
+        } catch (_) {
+          // Left out on purpose: the layer keeps its family name and asks Google.
+          known.delete(key);
+          return false;
+        }
+      })();
+      known.set(key, loaded);
     }
+    if (await loaded) map.set(e.family, e.name);
   }));
   return map;
 }

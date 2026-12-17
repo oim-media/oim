@@ -38,6 +38,38 @@ export type PathSegment = {
 /** Coordinates are in the layer's `svgViewBox` units. */
 export type PathNetwork = { vertices: PathVertex[]; segments: PathSegment[] };
 
+const isFinitePair = (t: unknown): boolean =>
+  Array.isArray(t) && t.length === 2 && t.every((n) => typeof n === "number" && Number.isFinite(n));
+
+/**
+ * The value as a network an editor can open, or undefined when it is malformed. The same
+ * rules as the schema's `pathNetworkSchema`, without zod, for the upgrade path the player runs.
+ */
+export function readPathNetwork(value: unknown): PathNetwork | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { vertices, segments } = value as { vertices?: unknown; segments?: unknown };
+  if (!Array.isArray(vertices) || !Array.isArray(segments)) return undefined;
+  if (vertices.length > MAX_PATH_NETWORK_ITEMS || segments.length > MAX_PATH_NETWORK_ITEMS) return undefined;
+  const okVertex = (v: unknown) => {
+    if (typeof v !== "object" || v === null) return false;
+    const { x, y, cornerRadius, mirror } = v as Record<string, unknown>;
+    return typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y) &&
+      (cornerRadius === undefined || (typeof cornerRadius === "number" && Number.isFinite(cornerRadius) && cornerRadius >= 0)) &&
+      (mirror === undefined || mirror === "angle-length" || mirror === "angle" || mirror === "none");
+  };
+  const okSegment = (s: unknown) => {
+    if (typeof s !== "object" || s === null) return false;
+    const { start, end, tangentStart, tangentEnd } = s as Record<string, unknown>;
+    return Number.isInteger(start) && Number.isInteger(end) && (start as number) >= 0 && (end as number) >= 0 &&
+      (start as number) < vertices.length && (end as number) < vertices.length && isFinitePair(tangentStart) && isFinitePair(tangentEnd);
+  };
+  if (!vertices.every(okVertex) || !segments.every(okSegment)) return undefined;
+  return {
+    vertices: vertices.map(({ x, y, cornerRadius, mirror }) => ({ x, y, ...(cornerRadius !== undefined ? { cornerRadius } : {}), ...(mirror !== undefined ? { mirror } : {}) })),
+    segments: segments.map(({ start, end, tangentStart, tangentEnd }) => ({ start, end, tangentStart: [tangentStart[0], tangentStart[1]], tangentEnd: [tangentEnd[0], tangentEnd[1]] })),
+  };
+}
+
 /** The most points and segments a network may hold (schema cap). */
 export const MAX_PATH_NETWORK_ITEMS = 2000;
 

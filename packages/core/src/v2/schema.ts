@@ -27,6 +27,7 @@ import { LAYER_BLOCKS, type Block, type LayerType } from "./layer-blocks.js";
 
 export { DOCUMENT_VERSION } from "./version.js";
 import { DOCUMENT_VERSION } from "./version.js";
+import { pathNetworkSchema } from "../path-network-schema.js";
 
 // Ids and names end up in markup and attributes: no angle brackets, quotes or control characters.
 const NO_MARKUP = /^[^<>"\x00-\x1f\x7f]*$/;
@@ -308,6 +309,9 @@ export const geometrySchema = z.discriminatedUnion("kind", [
       viewBox: z.array(z.number()).length(4),
       paths: z.array(pathEntry).min(1).max(2000),
       trim: trim.optional(),
+      // The editable points the single path was drawn from (1.x style.pathNetwork), in viewBox
+      // units with each corner radius in px of the layer. Only an editor reads it.
+      network: pathNetworkSchema.optional(),
     })
     .strict(),
 ]);

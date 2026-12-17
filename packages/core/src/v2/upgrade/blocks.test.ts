@@ -179,6 +179,18 @@ describe("geometry, corners and images", () => {
     });
   });
 
+  it("a custom path keeps the editable points it was drawn from, and drops a malformed set", () => {
+    const network = {
+      vertices: [{ x: 0, y: 0, cornerRadius: 4 }, { x: 24, y: 0 }, { x: 12, y: 20, mirror: "none" }],
+      segments: [{ start: 0, end: 1, tangentStart: [0, 0], tangentEnd: [0, 0] }, { start: 1, end: 2, tangentStart: [0, 0], tangentEnd: [0, 0] }],
+    };
+    const style = { geoShape: "custom", svgPath: "M0 0L24 0L12 20", svgViewBox: "0 0 24 24", pathNetwork: network };
+    expect(layer(style).geometry).toEqual({ kind: "paths", viewBox: [0, 0, 24, 24], paths: [{ d: "M0 0L24 0L12 20" }], network });
+    expect(valid(style)).toEqual([]);
+    const broken = { ...network, segments: [{ start: 0, end: 9, tangentStart: [0, 0], tangentEnd: [0, 0] }] };
+    expect(layer({ ...style, pathNetwork: broken }).geometry).not.toHaveProperty("network");
+  });
+
   // The editor draws a path with no view box in the layer's own pixels.
   it("a custom path without a view box is drawn in the box's pixels", () => {
     const slot = { slot: { width_px: 300, height_px: 420 } };

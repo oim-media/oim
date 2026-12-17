@@ -3,7 +3,7 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.43.0
 
 - Format 2.0: a `paths` geometry may carry `network`, the editable points its single path was drawn from (1.x `style.pathNetwork`). The upgrade keeps it when valid; renderers ignore it.
 - Flutter: a figure's stroke now paints its `strokeCap` and its custom `strokeDash`, and 2.0 files carry the stroke's cap, join and dash through to it.

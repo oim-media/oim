@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Flutter: a figure's stroke now paints its `strokeCap` and its custom `strokeDash`, and 2.0 files carry the stroke's cap, join and dash through to it.
+
 ## 1.42.3
 
 - Player: an embedded font is added to the page once, not on every mount. A gallery scrolled up and down piled up copies of each font until the tab ran out of memory.

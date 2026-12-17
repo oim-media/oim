@@ -982,6 +982,8 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
             isDashed: isDashed,
             isDotted: isDotted,
             strokeJoin: style['strokeJoin'] == 'round' ? StrokeJoin.round : style['strokeJoin'] == 'bevel' ? StrokeJoin.bevel : StrokeJoin.miter,
+            strokeCap: switch (style['strokeCap']) { 'round' => StrokeCap.round, 'square' => StrokeCap.square, 'butt' => StrokeCap.butt, _ => null },
+            dash: strokeDashOf(style, _unit),
             blurSigma: _blurInPaint(style) ? effectsBlur(style) * _unit : 0,
             trimStart: animated?.start ?? trimStart,
             trimEnd: animated?.end ?? trimEnd,
@@ -1464,4 +1466,11 @@ class OimRefusedException implements Exception {
   const OimRefusedException(this.status);
   @override
   String toString() => 'OIM file refused: ${status.name}';
+}
+
+/// `strokeDash` [dash, gap] in canvas px, or null when absent or malformed.
+List<double>? strokeDashOf(Map<String, dynamic> style, double unit) {
+  final d = style['strokeDash'];
+  if (d is! List || d.length != 2 || !d.every((n) => n is num && n.isFinite && n >= 0 && n <= 10000)) return null;
+  return [(d[0] as num).toDouble() * unit, (d[1] as num).toDouble() * unit];
 }

@@ -5,6 +5,7 @@
  */
 
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'svg_path.dart';
 
@@ -267,6 +268,10 @@ class GeoShapePainter extends CustomPainter {
   final bool isDotted;
   /// SVG `stroke-linejoin`: an icon's `round` keeps its points from growing miter spikes.
   final StrokeJoin strokeJoin;
+  /// `strokeCap`; unset keeps round dots and butt ends.
+  final StrokeCap? strokeCap;
+  /// `strokeDash` of a dashed stroke as dash and gap in px; unset uses the default rhythm.
+  final List<double>? dash;
   /// A `blur` effect drawn by the paint itself; Impeller turns a blurred layer of a disc into a diamond.
   final double blurSigma;
   /// The share of the outline the stroke draws (`geometry.trim`).
@@ -282,6 +287,8 @@ class GeoShapePainter extends CustomPainter {
     this.isDashed = false,
     this.isDotted = false,
     this.strokeJoin = StrokeJoin.miter,
+    this.strokeCap,
+    this.dash,
     this.blurSigma = 0,
     this.trimStart = 0,
     this.trimEnd = 1,
@@ -316,7 +323,7 @@ class GeoShapePainter extends CustomPainter {
         ..color = borderColor!
         ..style = PaintingStyle.stroke
         ..strokeWidth = borderWidth
-        ..strokeCap = isDotted ? StrokeCap.round : StrokeCap.butt
+        ..strokeCap = strokeCap ?? (isDotted ? StrokeCap.round : StrokeCap.butt)
         ..strokeJoin = strokeJoin;
       if (blurSigma > 0) strokePaint.maskFilter = MaskFilter.blur(BlurStyle.normal, blurSigma);
 
@@ -325,7 +332,10 @@ class GeoShapePainter extends CustomPainter {
         canvas.drawPath(path, strokePaint);
       } else {
         for (final piece in strokePieces(path,
-            start: trimStart, end: trimEnd, dash: dashed ? (isDotted ? borderWidth : borderWidth * 3) : null, gap: borderWidth * 2)) {
+            start: trimStart,
+            end: trimEnd,
+            dash: !dashed ? null : isDashed && dash != null ? dash![0] : (isDotted ? borderWidth : borderWidth * 3),
+            gap: isDashed && dash != null ? dash![1] : borderWidth * 2)) {
           canvas.drawPath(piece, strokePaint);
         }
       }
@@ -338,6 +348,8 @@ class GeoShapePainter extends CustomPainter {
       oldDelegate.svgPath != svgPath ||
       oldDelegate.fillColor != fillColor ||
       oldDelegate.strokeJoin != strokeJoin ||
+      oldDelegate.strokeCap != strokeCap ||
+      !listEquals(oldDelegate.dash, dash) ||
       oldDelegate.blurSigma != blurSigma ||
       oldDelegate.borderColor != borderColor ||
       oldDelegate.borderWidth != borderWidth ||
@@ -352,6 +364,9 @@ class GeoShapePainter extends CustomPainter {
 List<Path> strokePieces(Path path, {double start = 0, double end = 1, double? dash, double gap = 0}) {
   final metrics = path.computeMetrics().toList();
   final total = metrics.fold<double>(0, (a, m) => a + m.length);
+  // A dash cycle of zero, or so short that the path would need over 10000 dashes, is drawn solid
+  // (SVG draws 0,0 solid too): a crafted file must not stall the painter.
+  if (dash != null && (!(dash + gap).isFinite || dash + gap <= 0 || total / (dash + gap) > 10000)) dash = null;
   final from = start.clamp(0.0, 1.0) * total, to = end.clamp(0.0, 1.0) * total;
   final pieces = <Path>[];
   if (to <= from) return pieces;

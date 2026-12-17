@@ -12,6 +12,19 @@ Map _slot(Map<String, dynamic> layer) => (normalizeV2Metadata({
         .firstWhere((s) => s['id'] == layer['id']) as Map;
 
 void main() {
+  test('a figure stroke keeps its cap, join and dash', () {
+    final style = _slot({
+      'id': 'r',
+      'type': 'shape',
+      'box': {'x': 0, 'y': 0, 'width': 100, 'height': 100},
+      'geometry': {'kind': 'preset', 'name': 'star'},
+      'strokes': [{'paint': {'kind': 'color', 'value': '#000000'}, 'width': 2, 'style': 'dashed', 'cap': 'square', 'join': 'bevel', 'dash': [8, 2]}],
+    })['style'] as Map;
+    expect(style['strokeCap'], 'square');
+    expect(style['strokeJoin'], 'bevel');
+    expect(style['strokeDash'], [8, 2]);
+  });
+
   test('a drawing of several paths paints every path, currentColor taking the layer colours', () {
     final slot = _slot({
       'id': 'd',

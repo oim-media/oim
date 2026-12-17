@@ -192,7 +192,7 @@ const SUPERFICIE = [
   // path-data.ts — the one SVG path parser for mask outlines (contract 1.32.0).
   "normalizePathData",
   // path-network.ts — editable points of a free path (contract 1.40.0).
-  "networkToPathData", "pathDataToNetwork", "MAX_PATH_NETWORK_ITEMS",
+  "networkToPathData", "pathDataToNetwork", "readPathNetwork", "MAX_PATH_NETWORK_ITEMS",
   "transformPathData",
   // mask-outline.ts — the silhouette a mask cuts with (contract 1.31.0).
   "maskOutlinePath",

@@ -37,6 +37,7 @@ import { MAX_SLOTS, MARK_NAME, MAX_MARKS } from "./limits.js";
 import { CSS_COLOR_PATTERN, DYNAMIC_COLOR_ROLES, type DynamicColorRole } from "./dynamic-colors.js";
 import { GRAIN_BLENDS } from "./generative/proceduralNoise.js";
 import { TEXTURE_PRESETS, EFFECT_BLENDS } from "./effects/types.js";
+import { pathNetworkSchema } from "./path-network-schema.js";
 
 
 /**
@@ -335,19 +336,6 @@ export const dropCapSchema = z.object({
 const languageCodeSchema = z.string().max(10);
 
 const finite = z.number().finite();
-const pathNetworkSchema = z.object({
-  vertices: z.array(z.object({
-    x: finite, y: finite,
-    cornerRadius: finite.min(0).optional(),
-    mirror: z.enum(["angle-length", "angle", "none"]).optional(),
-  })).max(2000),
-  segments: z.array(z.object({
-    start: z.number().int().min(0), end: z.number().int().min(0),
-    tangentStart: z.tuple([finite, finite]), tangentEnd: z.tuple([finite, finite]),
-  })).max(2000),
-}).refine((n) => n.segments.every((s) => s.start < n.vertices.length && s.end < n.vertices.length), {
-  message: "pathNetwork: a segment points at a vertex that does not exist",
-});
 
 export const styleSchema = z.object({
   // Canonical stack of unified effects

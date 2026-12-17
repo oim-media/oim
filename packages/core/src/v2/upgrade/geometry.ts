@@ -12,6 +12,7 @@ import type { Geometry } from "../schema.js";
 import { toCanvasUnits } from "./box.js";
 import { asObject, type DraftLayer, type UpgradeContext, type V1Object, type V1Slot } from "./context.js";
 import { drawsMarkup, svgToPaths, type PathEntry } from "./svg-paths.js";
+import { readPathNetwork } from "../../path-network.js";
 
 /** The 1.x name of a figure and the 2.0 geometry that has its own kind. */
 const BASIC: Record<string, Geometry> = {
@@ -76,8 +77,8 @@ function shapeGeometry(ctx: UpgradeContext, slot: V1Slot, media: string | undefi
   const name = ctx.take(style, "geoShape");
   ctx.take(style, "geoType");
   const path = ctx.take(style, "svgPath");
-  // The editable points only feed the editor; svgPath already carries their outline.
-  ctx.take(style, "pathNetwork");
+  // The editable points the editor drew svgPath from: kept beside it, for the editor alone.
+  const network = ctx.take(style, "pathNetwork");
   const blob = ctx.take(style, "customBlobPath");
   const rawViewBox = ctx.take(style, "svgViewBox");
   const viewBox = viewBoxOf(rawViewBox);
@@ -114,7 +115,10 @@ function shapeGeometry(ctx: UpgradeContext, slot: V1Slot, media: string | undefi
   if (name === "blob" && typeof blob === "string" && blob) return { kind: "paths", viewBox: [0, 0, 100, 100], paths: [{ d: blob }] };
   // With no view box of its own, the editor draws a custom path in the layer's pixels.
   const ownBox = box?.width && box?.height ? viewBoxOf(rawViewBox, [0, 0, box.width, box.height]) : viewBox;
-  if (d && (name === undefined || name === "custom" || name === "blob")) return { kind: "paths", viewBox: name === "blob" ? [0, 0, 100, 100] : ownBox, paths: [{ d }] };
+  if (d && (name === undefined || name === "custom" || name === "blob")) {
+    const kept = d === path && name !== "blob" ? readPathNetwork(network) : undefined;
+    return { kind: "paths", viewBox: name === "blob" ? [0, 0, 100, 100] : ownBox, paths: [{ d }], ...(kept ? { network: kept } : {}) };
+  }
   if (typeof name === "string" && name) return BASIC[name] ?? { kind: "preset", name };
   return { kind: "rect" };
 }

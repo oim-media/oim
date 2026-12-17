@@ -335,8 +335,12 @@ export class ImageEngine extends EngineShell {
       // nothing in it. Layers come only after the whole file is verified.
       if (imgNode) imgNode.src = this.imageUrl ?? '';
 
-      // Fetch the blob and extract OIM metadata in the background
-      const blobPromise = fileCache.getBlob(src);
+      // Read the file only once the base has arrived: started together, the <img> and the
+      // fetch download it twice (browsers do not share a request in flight); one after the
+      // other, the fetch is served from the HTTP cache. A base that fails or stalls does not
+      // hold the layers back.
+      const baseSettled = baseArrived(imgNode, src);
+      const blobPromise = baseSettled.then(() => fileCache.getBlob(src));
 
       return blobPromise.then((blob) => {
         return new Promise<boolean>((resolve2, reject2) => {
@@ -849,3 +853,16 @@ export class ImageEngine extends EngineShell {
   }
 }
 export default ImageEngine;
+
+/** Longest wait for the base before reading the file anyway. */
+const BASE_WAIT_MS = 8000;
+
+export function baseArrived(img: HTMLImageElement | null, src: Blob | string): Promise<void> {
+  if (typeof src !== 'string' || !img || img.complete) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(done, BASE_WAIT_MS);
+    img.addEventListener('load', done, { once: true });
+    img.addEventListener('error', done, { once: true });
+  });
+}

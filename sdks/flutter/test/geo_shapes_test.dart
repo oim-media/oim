@@ -69,4 +69,9 @@ void main() {
     expect(strokeDashOf({'strokeDash': [-1, 2]}, 1), isNull);
     expect(strokeDashOf({}, 1), isNull);
   });
+
+  test('strokePieces draws a zero-length dash cycle solid instead of looping', () {
+    final line = Path()..moveTo(0, 0)..lineTo(100, 0);
+    expect(strokePieces(line, dash: 0, gap: 0), hasLength(1));
+  });
 }

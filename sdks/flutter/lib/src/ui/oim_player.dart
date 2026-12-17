@@ -1471,6 +1471,6 @@ class OimRefusedException implements Exception {
 /// `strokeDash` [dash, gap] in canvas px, or null when absent or malformed.
 List<double>? strokeDashOf(Map<String, dynamic> style, double unit) {
   final d = style['strokeDash'];
-  if (d is! List || d.length != 2 || !d.every((n) => n is num && n.isFinite && n >= 0)) return null;
+  if (d is! List || d.length != 2 || !d.every((n) => n is num && n.isFinite && n >= 0 && n <= 10000)) return null;
   return [(d[0] as num).toDouble() * unit, (d[1] as num).toDouble() * unit];
 }

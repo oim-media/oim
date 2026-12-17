@@ -363,6 +363,8 @@ class GeoShapePainter extends CustomPainter {
 /// as the web trims), cut into [dash]/[gap] dashes when given. Dashes restart on each contour, as before.
 List<Path> strokePieces(Path path, {double start = 0, double end = 1, double? dash, double gap = 0}) {
   final metrics = path.computeMetrics().toList();
+  // A dash cycle shorter than a tenth of a pixel would loop for ever (or nearly): draw it solid, as SVG does with 0,0.
+  if (dash != null && dash + gap < 0.1) dash = null;
   final total = metrics.fold<double>(0, (a, m) => a + m.length);
   final from = start.clamp(0.0, 1.0) * total, to = end.clamp(0.0, 1.0) * total;
   final pieces = <Path>[];

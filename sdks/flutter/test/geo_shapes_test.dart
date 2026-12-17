@@ -7,6 +7,7 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oim_flutter/src/ui/geo_shapes.dart';
+import 'package:oim_flutter/src/ui/oim_player.dart' show strokeDashOf;
 import 'package:oim_flutter/src/ui/svg_path.dart';
 
 void main() {
@@ -59,5 +60,13 @@ void main() {
       expect(bounds.width, inInclusiveRange(80.0, 110.0));
       expect(bounds.height, inInclusiveRange(80.0, 110.0));
     });
+  });
+
+  test('strokeDashOf scales a valid dash and ignores a malformed one', () {
+    expect(strokeDashOf({'strokeDash': [8, 2]}, 0.5), [4.0, 1.0]);
+    expect(strokeDashOf({'strokeDash': [8]}, 1), isNull);
+    expect(strokeDashOf({'strokeDash': ['8', 2]}, 1), isNull);
+    expect(strokeDashOf({'strokeDash': [-1, 2]}, 1), isNull);
+    expect(strokeDashOf({}, 1), isNull);
   });
 }

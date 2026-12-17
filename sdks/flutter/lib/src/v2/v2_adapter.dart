@@ -701,6 +701,9 @@ void _applyStrokes(dynamic rawStrokes, Map<String, dynamic> style, Map<String, d
   // v2 strokes sit centred on the outline, half inside and half outside (the editor and web player).
   style['strokeCentered'] = true;
   if (s['style'] != null) style['strokeStyle'] = s['style'];
+  if (s['cap'] is String) style['strokeCap'] = s['cap'];
+  if (s['join'] is String) style['strokeJoin'] = s['join'];
+  if (s['dash'] is List) style['strokeDash'] = s['dash'];
   final paint = s['paint'];
   if (paint is Map && paint['kind'] == 'color') {
     final role = _resolveColorRole(paint['value']);

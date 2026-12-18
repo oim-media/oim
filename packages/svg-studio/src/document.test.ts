@@ -280,3 +280,11 @@ test("imported defs escape attribute values", () => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><linearGradient id="g&quot; onload=&quot;x"><stop offset="0" stop-color="#f00"/></linearGradient></defs><rect width="5" height="5" fill="#000"/></svg>';
   assert.doesNotMatch(hydrateDocumentFromSvg(svg).defsXml, /" onload="/);
 });
+
+test("serializer escapes enum-typed attribute values", () => {
+  const doc = hydrateDocumentFromSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0L5 5"/></svg>');
+  const bad = '" onload="alert(1)';
+  const evil = { ...doc, global: { ...doc.global, fillRule: bad, overflow: bad, role: bad }, layers: doc.layers.map((l) => ({ ...l, fillRule: bad, strokeLinecap: bad, paintOrder: bad })) } as unknown as typeof doc;
+  const out = serializeDocumentToSvg(evil);
+  assert.equal(out.includes(`onload="`), false);
+});

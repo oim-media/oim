@@ -1177,17 +1177,17 @@ function serializeLayerNode(
   // Paint / Stroke / Compositing attributes
   if (layer.fill !== undefined && layer.fill !== '') attrs.push(`fill="${escapeAttr(layer.fill)}"`);
   if (layer.fillOpacity && layer.fillOpacity !== '1') attrs.push(`fill-opacity="${escapeAttr(layer.fillOpacity)}"`);
-  if (layer.fillRule && layer.fillRule !== 'nonzero') attrs.push(`fill-rule="${layer.fillRule}"`);
+  if (layer.fillRule && layer.fillRule !== 'nonzero') attrs.push(`fill-rule="${escapeAttr(String(layer.fillRule))}"`);
   if (layer.stroke !== undefined && layer.stroke !== '') attrs.push(`stroke="${escapeAttr(layer.stroke)}"`);
   if (layer.strokeWidth !== undefined && layer.strokeWidth !== '') attrs.push(`stroke-width="${escapeAttr(layer.strokeWidth)}"`);
   if (layer.strokeOpacity && layer.strokeOpacity !== '1') attrs.push(`stroke-opacity="${escapeAttr(layer.strokeOpacity)}"`);
-  if (layer.strokeLinecap) attrs.push(`stroke-linecap="${layer.strokeLinecap}"`);
-  if (layer.strokeLinejoin) attrs.push(`stroke-linejoin="${layer.strokeLinejoin}"`);
+  if (layer.strokeLinecap) attrs.push(`stroke-linecap="${escapeAttr(String(layer.strokeLinecap))}"`);
+  if (layer.strokeLinejoin) attrs.push(`stroke-linejoin="${escapeAttr(String(layer.strokeLinejoin))}"`);
   if (layer.strokeMiterlimit && layer.strokeMiterlimit !== '4') attrs.push(`stroke-miterlimit="${escapeAttr(layer.strokeMiterlimit)}"`);
   if (layer.strokeDasharray && layer.strokeDasharray !== 'none') attrs.push(`stroke-dasharray="${escapeAttr(layer.strokeDasharray)}"`);
   if (layer.strokeDashoffset && layer.strokeDashoffset !== '0') attrs.push(`stroke-dashoffset="${escapeAttr(layer.strokeDashoffset)}"`);
-  if (layer.vectorEffect && layer.vectorEffect !== 'none') attrs.push(`vector-effect="${layer.vectorEffect}"`);
-  if (layer.paintOrder && layer.paintOrder !== 'normal') attrs.push(`paint-order="${layer.paintOrder}"`);
+  if (layer.vectorEffect && layer.vectorEffect !== 'none') attrs.push(`vector-effect="${escapeAttr(String(layer.vectorEffect))}"`);
+  if (layer.paintOrder && layer.paintOrder !== 'normal') attrs.push(`paint-order="${escapeAttr(String(layer.paintOrder))}"`);
   if (layer.opacity && layer.opacity !== '1') attrs.push(`opacity="${escapeAttr(layer.opacity)}"`);
   if (layer.mixBlendMode && layer.mixBlendMode !== 'normal') attrs.push(`style="mix-blend-mode:${escapeAttr(layer.mixBlendMode)}"`);
   if (layer.filter) attrs.push(`filter="${escapeAttr(layer.filter)}"`);
@@ -1286,25 +1286,25 @@ export function serializeDocumentToSvg(
     rootAttrs.push(`preserveAspectRatio="${parStr}"`);
   }
 
-  if (g.overflow && g.overflow !== 'visible') rootAttrs.push(`overflow="${g.overflow}"`);
-  if (g.shapeRendering && g.shapeRendering !== 'auto') rootAttrs.push(`shape-rendering="${g.shapeRendering}"`);
-  if (g.colorRendering && g.colorRendering !== 'auto') rootAttrs.push(`color-rendering="${g.colorRendering}"`);
-  if (g.colorInterpolation && g.colorInterpolation !== 'auto') rootAttrs.push(`color-interpolation="${g.colorInterpolation}"`);
-  if (g.colorInterpolationFilters) rootAttrs.push(`color-interpolation-filters="${g.colorInterpolationFilters}"`);
+  if (g.overflow && g.overflow !== 'visible') rootAttrs.push(`overflow="${escapeAttr(String(g.overflow))}"`);
+  if (g.shapeRendering && g.shapeRendering !== 'auto') rootAttrs.push(`shape-rendering="${escapeAttr(String(g.shapeRendering))}"`);
+  if (g.colorRendering && g.colorRendering !== 'auto') rootAttrs.push(`color-rendering="${escapeAttr(String(g.colorRendering))}"`);
+  if (g.colorInterpolation && g.colorInterpolation !== 'auto') rootAttrs.push(`color-interpolation="${escapeAttr(String(g.colorInterpolation))}"`);
+  if (g.colorInterpolationFilters) rootAttrs.push(`color-interpolation-filters="${escapeAttr(String(g.colorInterpolationFilters))}"`);
   if (g.color.trim() && g.color !== '#E6ECF5') rootAttrs.push(`color="${escapeAttr(g.color.trim())}"`);
   if (g.fill.trim()) rootAttrs.push(`fill="${escapeAttr(g.fill.trim())}"`);
-  if (g.fillRule) rootAttrs.push(`fill-rule="${g.fillRule}"`);
+  if (g.fillRule) rootAttrs.push(`fill-rule="${escapeAttr(String(g.fillRule))}"`);
   if (g.stroke.trim()) rootAttrs.push(`stroke="${escapeAttr(g.stroke.trim())}"`);
   if (g.strokeWidth.trim()) rootAttrs.push(`stroke-width="${escapeAttr(g.strokeWidth.trim())}"`);
-  if (g.strokeLinecap) rootAttrs.push(`stroke-linecap="${g.strokeLinecap}"`);
-  if (g.strokeLinejoin) rootAttrs.push(`stroke-linejoin="${g.strokeLinejoin}"`);
-  if (g.vectorEffect && g.vectorEffect !== 'none') rootAttrs.push(`vector-effect="${g.vectorEffect}"`);
+  if (g.strokeLinecap) rootAttrs.push(`stroke-linecap="${escapeAttr(String(g.strokeLinecap))}"`);
+  if (g.strokeLinejoin) rootAttrs.push(`stroke-linejoin="${escapeAttr(String(g.strokeLinejoin))}"`);
+  if (g.vectorEffect && g.vectorEffect !== 'none') rootAttrs.push(`vector-effect="${escapeAttr(String(g.vectorEffect))}"`);
 
   if (g.ariaHidden) {
     rootAttrs.push('role="presentation"');
     rootAttrs.push('aria-hidden="true"');
   } else if (g.role) {
-    rootAttrs.push(`role="${g.role}"`);
+    rootAttrs.push(`role="${escapeAttr(String(g.role))}"`);
   }
 
   const parts: string[] = [];

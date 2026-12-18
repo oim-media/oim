@@ -29,6 +29,8 @@ function decode(text: string): string {
 }
 
 const NAME = /[A-Za-z_:][\w:.-]*/y;
+/** Deeper than any real drawing; keeps every recursive reader of the tree within the stack. */
+const MAX_DEPTH = 256;
 
 export function parseSvgXml(xml: string, maxBytes: number): ParseResult {
   if (new TextEncoder().encode(xml).length > maxBytes) return { ok: false, reason: `the SVG is too large (over ${maxBytes} bytes)` };
@@ -127,7 +129,10 @@ function read(xml: string): SvgNode {
       }
       if (stack.length) stack[stack.length - 1].children.push(node);
       else root = node;
-      if (!selfClosing) stack.push(node);
+      if (!selfClosing) {
+        expect(stack.length < MAX_DEPTH, `elements nest deeper than ${MAX_DEPTH} levels`);
+        stack.push(node);
+      }
       i = j;
     }
   }

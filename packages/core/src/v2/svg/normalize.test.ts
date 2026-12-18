@@ -140,4 +140,22 @@ describe("normalizeSvg", () => {
     expect(r.value.paths).toHaveLength(1);
     expect(r.losses).toEqual([]);
   });
+  it("refuses exponential <use> fan-out quickly", () => {
+    let defs = `<rect id="l0" width="1" height="1"/>`;
+    for (let i = 1; i <= 8; i++) defs += `<g id="l${i}">${`<use href="#l${i - 1}"/>`.repeat(10)}</g>`;
+    const start = Date.now();
+    const r = normalizeSvg(svg(`<defs>${defs}</defs><use href="#l8"/>`));
+    expect(Date.now() - start).toBeLessThan(2000);
+    expect(r.ok).toBe(false);
+  });
+
+  it("refuses very deep nesting without overflowing the stack", () => {
+    const r = normalizeSvg(svg(`${"<g>".repeat(50000)}<rect width="1" height="1"/>${"</g>".repeat(50000)}`), { maxBytes: 4 << 20 });
+    expect(r.ok).toBe(false);
+  });
+
+  it("measures a path with 200,000 points", () => {
+    const d = "M0 0" + "L1 1".repeat(200000);
+    expect(normalizeSvg(svg(`<path d="${d}"/>`), { maxBytes: 4 << 20 }).ok).toBe(true);
+  });
 });

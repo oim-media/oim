@@ -40,6 +40,7 @@ const READ = new Set([
 /** Read nowhere: named as dropped, so the loss is visible. */
 const silentAttribute = (name: string) => name.includes(":") || name.startsWith("xmlns") || name.startsWith("data-") || name.startsWith("aria-");
 
+const MAX_VISITS = 100_000;
 const EM = 16;
 const UNITS: Record<string, number> = { "": 1, px: 1, pt: 4 / 3, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96, em: EM, ex: EM / 2, rem: EM };
 const HORIZONTAL = new Set(["x", "width", "cx", "rx", "x1", "x2", "dx"]);
@@ -56,6 +57,8 @@ class Context {
   dashes: { index: number; dash: number[] | null; offset: boolean }[] = [];
   ids = new Map<string, SvgNode>();
   gradients = new Map<string, PathGradient | null>();
+  /** Every element walked, <use> copies included: a small file cannot expand without limit. */
+  visits = 0;
   constructor(
     public viewBox: number[],
     public maxPaths: number,
@@ -132,7 +135,7 @@ function index(node: SvgNode, ids: Map<string, SvgNode>): void {
   while (stack.length) {
     const n = stack.pop()!;
     if (n.attrs.id && !ids.has(n.attrs.id)) ids.set(n.attrs.id, n);
-    stack.push(...n.children);
+    for (const child of n.children) stack.push(child);
   }
 }
 
@@ -141,6 +144,10 @@ const hrefOf = (node: SvgNode): string | undefined => node.attrs.href ?? node.at
 
 function walk(node: SvgNode, parent: State, ctx: Context, isRoot = false): void {
   if (ctx.fatal || node.name.includes(":")) return;
+  if (++ctx.visits > MAX_VISITS) {
+    ctx.fatal = `the SVG expands to more than ${MAX_VISITS} elements`;
+    return;
+  }
   const { name } = node;
   if (QUIET.has(name) || DEFINITIONS.has(name)) return;
   if (ANIMATION.has(name)) return ctx.lose({ kind: "dropped", element: name, reason: "SVG animation is not carried; animate the layer in OIM instead" });
@@ -429,15 +436,15 @@ function toRgba(color: string, alpha: number): string | undefined {
 
 /** Bounds of a path after its transform; a superset (control points count), enough for an overlap test. */
 function boxOf(d: string, m: Matrix): [number, number, number, number] {
-  const xs: number[] = [];
-  const ys: number[] = [];
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   let x = 0;
   let y = 0;
   let sx = 0;
   let sy = 0;
   const add = (px: number, py: number) => {
-    xs.push(m[0] * px + m[2] * py + m[4]);
-    ys.push(m[1] * px + m[3] * py + m[5]);
+    const tx = m[0] * px + m[2] * py + m[4];
+    const ty = m[1] * px + m[3] * py + m[5];
+    [x0, y0, x1, y1] = [Math.min(x0, tx), Math.min(y0, ty), Math.max(x1, tx), Math.max(y1, ty)];
   };
   for (const [, cmd, args] of d.matchAll(/([MLHVCSQTAZmlhvcsqtaz])([^MLHVCSQTAZmlhvcsqtaz]*)/g)) {
     const n = numbersIn(args);
@@ -470,8 +477,7 @@ function boxOf(d: string, m: Matrix): [number, number, number, number] {
       if (C === "M" && i === 0) [sx, sy] = [x, y];
     }
   }
-  if (xs.length === 0) return [0, 0, 0, 0];
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  return x0 === Infinity ? [0, 0, 0, 0] : [x0, y0, x1, y1];
 }
 
 function overlaps(boxes: [number, number, number, number][]): boolean {

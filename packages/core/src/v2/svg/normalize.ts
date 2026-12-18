@@ -361,7 +361,7 @@ function paint(value: string, color: string | undefined, alpha: number, element:
   }
   // Left as currentColor when the SVG sets no colour: the layer tints it in OIM.
   const base = v === "currentColor" ? (color ?? "currentColor") : v;
-  if (/[;{}<>"]|url\(|expression\(/i.test(base)) {
+  if (NOT_A_COLOUR.test(base)) {
     ctx.lose({ kind: "refused", element, attribute, reason: `${attribute} has a value that is not a colour` });
     return {};
   }
@@ -397,7 +397,12 @@ function gradientOf(id: string, ctx: Context, element: string): PathGradient | n
     .slice(0, 32)
     .map((c) => {
       const opacity = parseUnitPercent(c.attrs["stop-opacity"], 1);
-      return { offset: parseUnitPercent(c.attrs.offset, 0), color: (c.attrs["stop-color"] ?? "black").trim(), ...(opacity < 1 ? { opacity } : {}) };
+      let color = (c.attrs["stop-color"] ?? "black").trim();
+      if (NOT_A_COLOUR.test(color)) {
+        ctx.lose({ kind: "refused", element: "stop", attribute: "stop-color", reason: "stop-color has a value that is not a colour" });
+        color = "black";
+      }
+      return { offset: parseUnitPercent(c.attrs.offset, 0), color, ...(opacity < 1 ? { opacity } : {}) };
     });
   if (stops.length === 0) return null;
   if (stops.length === 1) stops.push({ ...stops[0], offset: 1 });
@@ -453,6 +458,9 @@ const NAMED: Record<string, [number, number, number]> = {
   black: [0, 0, 0], white: [255, 255, 255], red: [255, 0, 0], green: [0, 128, 0], blue: [0, 0, 255], yellow: [255, 255, 0],
   gray: [128, 128, 128], grey: [128, 128, 128], orange: [255, 165, 0], purple: [128, 0, 128], cyan: [0, 255, 255], magenta: [255, 0, 255],
 };
+
+/** Characters and functions no colour contains: a value with them could break out of CSS or markup. */
+const NOT_A_COLOUR = /[;{}<>"'\\]|url\(|expression\(/i;
 
 /** A colour with an alpha folded in, or undefined when the colour is not one it can read. */
 function toRgba(color: string, alpha: number): string | undefined {

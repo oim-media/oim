@@ -167,4 +167,9 @@ describe("normalizeSvg", () => {
     const r = normalizeSvg(svg(`<clipPath id="a"><path clip-rule="evenodd" d="M0 0h100v100h-100zM40 40h20v20h-20z"/></clipPath><g clip-path="url(#a)"><rect width="99" height="99"/></g>`));
     expect(r.ok).toBe(false);
   });
+  it("a gradient stop colour that is not a colour is refused, not copied", () => {
+    const r = normalizeSvg(svg(`<linearGradient id="g"><stop stop-color="red;}&lt;/style&gt;&lt;script&gt;x()&lt;/script&gt;"/><stop offset="1" stop-color="#fff"/></linearGradient><rect width="9" height="9" fill="url(#g)"/>`));
+    expect(JSON.stringify(r)).not.toContain("<script>");
+    expect(r.losses).toContainEqual(expect.objectContaining({ kind: "refused", element: "stop", attribute: "stop-color" }));
+  });
 });

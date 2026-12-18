@@ -112,7 +112,10 @@ export function normalizeSvg(xml: string, opts: NormalizeOptions = {}): Normaliz
   walk(root, { matrix: IDENTITY, attrs: {}, opacity: 1, uses: [] }, ctx, true);
 
   if (ctx.fatal) return fail(ctx.fatal, ctx.losses);
-  if (ctx.paths.length === 0) return fail("nothing to draw", ctx.losses);
+  if (ctx.paths.length === 0) {
+    const refused = ctx.losses.find((l) => l.kind === "refused");
+    return fail(refused ? `nothing could be drawn: ${refused.reason}` : "nothing to draw", ctx.losses);
+  }
   const layerPaint = settleDashes(ctx);
   return { ok: true, value: { viewBox, paths: ctx.paths }, ...(layerPaint ? { layerPaint } : {}), losses: ctx.losses, ...(alt ? { alt } : {}) };
 }
@@ -356,7 +359,8 @@ function paint(value: string, color: string | undefined, alpha: number, element:
     ctx.lose({ kind: "refused", element, attribute, reason: `${attribute} uses #${ref}, which is not a gradient that can be read` });
     return fallback ? paint(fallback, color, alpha, element, attribute, ctx) : {};
   }
-  const base = v === "currentColor" ? (color ?? "black") : v;
+  // Left as currentColor when the SVG sets no colour: the layer tints it in OIM.
+  const base = v === "currentColor" ? (color ?? "currentColor") : v;
   if (/[;{}<>"]|url\(|expression\(/i.test(base)) {
     ctx.lose({ kind: "refused", element, attribute, reason: `${attribute} has a value that is not a colour` });
     return {};

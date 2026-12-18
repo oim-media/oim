@@ -50,6 +50,7 @@ function declarationsOf(block: string, element: string, losses: SvgLoss[]): [str
     const urls = [...value.matchAll(/url\(\s*['"]?([^'")]*)['"]?\s*\)/gi)].map((u) => u[1].trim());
     if (urls.some((u) => !/^#[\w.:-]+$/.test(u))) {
       losses.push({ kind: "refused", element, attribute: name, reason: `${name} points outside the file; only local #id references are read` });
+      if (name === "fill" || name === "stroke") out.push([name, "none"]);
       continue;
     }
     out.push([name, value]);
@@ -124,10 +125,12 @@ export function applyStyles(root: SvgNode, losses: SvgLoss[]): void {
         delete node.attrs.style;
         for (const [k, v] of declarationsOf(inline, node.name, losses)) node.attrs[k] = v;
       }
-      // An attribute value can also point outside the file.
-      for (const key of ["fill", "stroke", "clip-path", "mask", "filter"]) {
+      // An attribute value can also point outside the file. Such a paint is none, as SVG
+      // paints a missing paint server; clip-path, mask and filter keep the value so the
+      // drawing reports them as it would any other.
+      for (const key of ["fill", "stroke"]) {
         const v = node.attrs[key];
-        if (v && /url\(/i.test(v) && declarationsOf(`${key}:${v}`, node.name, losses).length === 0) delete node.attrs[key];
+        if (v && /url\(/i.test(v) && declarationsOf(`${key}:${v}`, node.name, losses).length === 0) node.attrs[key] = "none";
       }
     }
     for (const c of node.children) visit(c);

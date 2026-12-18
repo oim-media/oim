@@ -28,3 +28,6 @@ export * from "./svg-gradient.js";
 export * from "./trim.js";
 export * from "./extensions.js";
 export * from "./animation-frames.js";
+// The SVG door: every SVG becomes paths, and what it cannot carry exactly is named.
+export * from "./svg/index.js";
+export { svgToPaths, type PathEntry, type PathGradient, type PathGradientStop, type SvgPaths, type SvgResult } from "./upgrade/svg-paths.js";

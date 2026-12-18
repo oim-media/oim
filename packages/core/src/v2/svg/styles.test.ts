@@ -53,9 +53,9 @@ describe("applyStyles", () => {
       expect.objectContaining({ kind: "refused", element: "style" }),
     );
   });
-  it("url(http://x) in a style attribute is refused and not applied", () => {
+  it("url(http://x) in a style attribute is refused and paints none", () => {
     const s = styled(`<svg><path style="fill:url(http://x/a.svg#g)" d="M0 0"/></svg>`);
-    expect(s.path().attrs.fill).toBeUndefined();
+    expect(s.path().attrs.fill).toBe("none");
     expect(s.losses).toContainEqual(expect.objectContaining({ kind: "refused", attribute: "fill" }));
   });
   it("a local url(#id) is kept", () => {

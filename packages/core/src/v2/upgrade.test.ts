@@ -176,7 +176,7 @@ describe("upgrade: root, tree and box", () => {
   it("a 2.0 document comes back unchanged", () => {
     const { document } = upgrade(v1([slot()]));
     expect(isV2(document)).toBe(true);
-    expect(upgrade(document)).toEqual({ document, retired: [], unhandled: [] });
+    expect(upgrade(document)).toEqual({ document, retired: [], unhandled: [], losses: [] });
   });
 
   it("its output passes the 2.0 schema", () => {
@@ -211,5 +211,30 @@ describe("upgrade: a filter keeps its figure", () => {
 describe("upgrade emits the stable version", () => {
   it('a fresh upgrade() writes oim "2.0.0"', () => {
     expect(upgrade(v1([slot()])).document.oim).toBe("2.0.0");
+  });
+});
+
+describe("upgrade: SVG losses", () => {
+  const svgSlot = (xml: string) => slot({ id: "icon", type: "svg", style: { svgRawXml: xml } });
+
+  it("a refused svg layer reports a refused loss with its layer id", () => {
+    const result = upgrade(v1([svgSlot(`<svg viewBox="0 0 1 1"><mask id="m"/><rect width="1" height="1" mask="url(#m)"/></svg>`)]));
+    expect(result.losses).toContainEqual({ layerId: "icon", losses: expect.arrayContaining([expect.objectContaining({ kind: "refused" })]) });
+    expect(result.document.layers[1].geometry).toEqual({ kind: "rect" });
+  });
+
+  it("an svg layer with a shared dash draws and reports that the dash is drawn solid", () => {
+    const result = upgrade(v1([svgSlot(`<svg viewBox="0 0 9 9"><path d="M0 0H9" stroke="#000" stroke-dasharray="2 1"/></svg>`)]));
+    expect(result.document.layers[1].geometry).toMatchObject({ kind: "paths" });
+    expect(result.losses).toEqual([{ layerId: "icon", losses: [expect.objectContaining({ kind: "approximated", attribute: "stroke-dasharray" })] }]);
+  });
+
+  it("a clean svg layer reports no loss", () => {
+    expect(upgrade(v1([svgSlot(`<svg viewBox="0 0 9 9"><path d="M0 0H9V9Z"/></svg>`)])).losses).toEqual([]);
+  });
+
+  it("v2 input returns losses: []", () => {
+    const v2 = upgrade(v1([])).document;
+    expect(upgrade(v2).losses).toEqual([]);
   });
 });

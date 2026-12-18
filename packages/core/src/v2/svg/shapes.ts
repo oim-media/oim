@@ -9,10 +9,6 @@
 export type Matrix = [number, number, number, number, number, number];
 export const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
-export const SHAPES = new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon"]);
-export const CONTAINERS = new Set(["svg", "g"]);
-/** Text for people, with nothing to draw. Its content is skipped. */
-export const SILENT = new Set(["title", "desc", "metadata"]);
 
 export function multiply(a: Matrix, b: Matrix): Matrix {
   return [
@@ -49,21 +45,13 @@ export function parseTransform(text: string): Matrix | null {
   return matrix;
 }
 
-export type Attrs = Record<string, string>;
+type Attrs = Record<string, string>;
 
-export function attributesOf(text: string): Attrs {
-  const attrs: Attrs = {};
-  for (const [, name, , double, single] of text.matchAll(/([a-zA-Z_:][\w:.-]*)\s*=\s*("([^"]*)"|'([^']*)')/g)) {
-    attrs[name] = double ?? single ?? "";
-  }
-  return attrs;
-}
-
-export const HORIZONTAL = new Set(["x", "width", "cx", "rx", "x1", "x2"]);
-export const VERTICAL = new Set(["y", "height", "cy", "ry", "y1", "y2"]);
+const HORIZONTAL = new Set(["x", "width", "cx", "rx", "x1", "x2"]);
+const VERTICAL = new Set(["y", "height", "cy", "ry", "y1", "y2"]);
 
 /** A length; a percentage is of the viewBox, as SVG resolves it (r: of its normalised diagonal). */
-export const numIn = (attrs: Attrs, name: string, viewBox?: number[]): number => {
+const numIn = (attrs: Attrs, name: string, viewBox?: number[]): number => {
   const raw = attrs[name] ?? "0";
   const value = Number.parseFloat(raw);
   if (!Number.isFinite(value)) return 0;
@@ -106,7 +94,7 @@ export function shapeToPath(tag: string, a: Attrs, vb?: number[]): string | null
   return tag === "polygon" ? `${d}Z` : d;
 }
 
-export const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
+const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
 
 /** Parse a gradient coordinate: percentages become 0..1 in objectBoundingBox, or viewBox-scaled in userSpaceOnUse. */
 export function gradCoord(raw: string | undefined, fallback: number, units: "objectBoundingBox" | "userSpaceOnUse"): number {

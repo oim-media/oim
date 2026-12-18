@@ -11,7 +11,8 @@ import { admits } from "../layer-blocks.js";
 import type { Geometry } from "../schema.js";
 import { toCanvasUnits } from "./box.js";
 import { asObject, type DraftLayer, type UpgradeContext, type V1Object, type V1Slot } from "./context.js";
-import { drawsMarkup, svgToPaths, type PathEntry } from "./svg-paths.js";
+import { drawsMarkup, type PathEntry } from "./svg-paths.js";
+import { normalizeSvg, type NormalizeResult } from "../svg/normalize.js";
 import { readPathNetwork } from "../../path-network.js";
 
 /** The 1.x name of a figure and the 2.0 geometry that has its own kind. */
@@ -71,7 +72,17 @@ function pathsFromLayers(ctx: UpgradeContext, layers: unknown[], viewBox: number
   return paths.length > 0 ? { kind: "paths", viewBox, paths } : undefined;
 }
 
-function shapeGeometry(ctx: UpgradeContext, slot: V1Slot, media: string | undefined, box?: DraftLayer["box"]): Geometry {
+/** The drawing of an SVG, its losses reported for the layer. The dash has no place on a path yet. */
+function drawn(ctx: UpgradeContext, layerId: string, result: NormalizeResult & { ok: true }): Geometry {
+  const losses = [...result.losses];
+  if (result.layerPaint?.dash) {
+    losses.push({ kind: "approximated", element: "path", attribute: "stroke-dasharray", reason: "dashed strokes are drawn solid until paths carry a dash" });
+  }
+  ctx.loss(layerId, losses);
+  return { kind: "paths", ...result.value };
+}
+
+function shapeGeometry(ctx: UpgradeContext, slot: V1Slot, layerId: string, media: string | undefined, box?: DraftLayer["box"]): Geometry {
   const { style } = slot;
   // Ruling (13 Nov): the 1.x player drew only `geoShape`; a `geoType` alone painted the box.
   const name = ctx.take(style, "geoShape");
@@ -86,27 +97,32 @@ function shapeGeometry(ctx: UpgradeContext, slot: V1Slot, media: string | undefi
   const layers = ctx.take(style, "svgLayers");
 
   // 1.x painted the content of a markup layer; svgRawXml is the untouched original it was edited from.
-  const content = drawsMarkup(slot) && typeof media === "string" && /<svg/i.test(media) ? media : undefined;
+  // With a gradient or pattern fill the editor bakes that fill into the content; it travels as the
+  // layer's own fill, so the drawing comes from the original.
+  const bakedFill = (style.fillType === "gradient" || style.fillType === "pattern") && typeof style.svgRawXml === "string" && style.svgRawXml !== "";
+  const content = !bakedFill && drawsMarkup(slot) && typeof media === "string" && /<svg/i.test(media) ? media : undefined;
   // The editor writes every colour, its per-layer ones included, into that content.
   if (content) {
-    const parsed = svgToPaths(content);
-    if (parsed.ok) return { kind: "paths", ...parsed.value };
+    const parsed = normalizeSvg(content);
+    if (parsed.ok) return drawn(ctx, layerId, parsed);
   }
   // Without content, the decomposed layers carry the colours the author edited; the raw XML is the original.
   if (Array.isArray(layers) && layers.length > 0) {
-    const original = typeof rawXml === "string" && rawXml ? svgToPaths(rawXml) : undefined;
+    const original = typeof rawXml === "string" && rawXml ? normalizeSvg(rawXml) : undefined;
     const fromLayers = pathsFromLayers(ctx, layers, viewBox, original?.ok ? original.value.paths : []);
     if (fromLayers) return fromLayers;
   }
   const xml = content ?? (typeof rawXml === "string" && rawXml ? rawXml : drawsMarkup(slot) ? media : undefined);
   if (xml) {
-    const parsed = svgToPaths(xml);
-    if (parsed.ok) return { kind: "paths", ...parsed.value };
+    const parsed = normalizeSvg(xml);
+    if (parsed.ok) return drawn(ctx, layerId, parsed);
     // The editor bakes a gradient or pattern fill into the content (<defs>, url()); the original
     // drawing is still svgRawXml, and the fill travels as the layer's own.
-    const original = xml !== rawXml && typeof rawXml === "string" && rawXml ? svgToPaths(rawXml) : undefined;
-    if (original?.ok) return { kind: "paths", ...original.value };
+    const original = xml !== rawXml && typeof rawXml === "string" && rawXml ? normalizeSvg(rawXml) : undefined;
+    if (original?.ok) return drawn(ctx, layerId, original);
     ctx.note(`style.svgRawXml: ${parsed.reason}`);
+    // The layer is exported as a rectangle: that itself is a loss the author must see.
+    ctx.loss(layerId, [...parsed.losses, { kind: "refused", element: "svg", reason: `the drawing could not be read (${parsed.reason}); the layer is a rectangle` }]);
     return { kind: "rect" };
   }
   const d = typeof path === "string" && path ? path : typeof blob === "string" && blob ? blob : undefined;
@@ -154,7 +170,7 @@ export function convertGeometry(ctx: UpgradeContext, slot: V1Slot, layer: DraftL
   const { style } = slot;
   const media = layer.type === "text" ? undefined : mediaOf(ctx, slot);
 
-  if (layer.type === "shape") layer.geometry = shapeGeometry(ctx, slot, media, layer.box);
+  if (layer.type === "shape") layer.geometry = shapeGeometry(ctx, slot, layer.id, media, layer.box);
   // 1.x painted an SVG layer's fillColor into every figure of its drawing, fill="none"
   // included: each path's fill becomes the layer's fill.
   const first = layer.fills?.[0];

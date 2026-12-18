@@ -531,6 +531,30 @@ interface XmlNode {
   rawInner: string;
 }
 
+/** What an imported <defs> may keep: paint servers and plain geometry. Nothing that runs or loads. */
+const DEFS_TAGS = new Set([
+  'linearGradient', 'radialGradient', 'stop', 'clipPath', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon',
+]);
+
+
+/**
+ * Rebuilds imported <defs> from the parsed tree instead of copying its text, so the canvas
+ * (which renders the document as markup) never receives scripts, handlers or outside links.
+ */
+function rebuildDefs(nodes: XmlNode[]): string {
+  return nodes
+    .filter((n) => DEFS_TAGS.has(n.tag))
+    .map((n) => {
+      const attrs = Object.entries(n.attrs)
+        .filter(([k, v]) => !/^on/i.test(k) && k !== 'style' && (!/(^|:)href$/i.test(k) || v.trim().startsWith('#')))
+        .map(([k, v]) => ` ${k}="${escapeAttr(v)}"`)
+        .join('');
+      const inner = rebuildDefs(n.children);
+      return inner ? `<${n.tag}${attrs}>${inner}</${n.tag}>` : `<${n.tag}${attrs}/>`;
+    })
+    .join('');
+}
+
 function parseSimpleXmlChildren(xml: string): XmlNode[] {
   const roots: XmlNode[] = [];
   const stack: { node: XmlNode; innerStart: number }[] = [];
@@ -740,7 +764,7 @@ export function hydrateDocumentFromSvg(svgXml: string): SvgDocument {
   svgRoot.children.forEach((child, idx) => {
     const t = child.tag.toLowerCase();
     if (t === 'defs') {
-      defsXml += child.rawInner.trim();
+      defsXml += rebuildDefs(child.children);
     } else if (t === 'title') {
       titleText = child.text;
     } else if (t === 'desc') {

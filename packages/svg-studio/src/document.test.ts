@@ -267,3 +267,16 @@ test('hydrate refuses an SVG the core reads but would partly drop (<text>)', () 
   const xml = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="9" height="9"/><text x="1" y="5">Hi</text></svg>';
   assert.throws(() => hydrateDocumentFromSvg(xml), /cannot draw/);
 });
+
+test("imported defs are rebuilt: scripts, styles, handlers and outside links are dropped, gradients kept", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><script>alert(1)</script><style>*{}</style><linearGradient id="g" onload="alert(2)"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f" style="x:1"/></linearGradient><foreignObject><div/></foreignObject></defs><rect width="5" height="5" fill="url(#g)"/></svg>';
+  const defs = hydrateDocumentFromSvg(svg).defsXml;
+  assert.doesNotMatch(defs, /script|style|onload|javascript|foreignObject|alert/i);
+  assert.ok(defs.includes('<linearGradient id="g">'), defs);
+  assert.ok(defs.includes('<stop offset="1" stop-color="#00f"/>'), defs);
+});
+
+test("imported defs escape attribute values", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><linearGradient id="g&quot; onload=&quot;x"><stop offset="0" stop-color="#f00"/></linearGradient></defs><rect width="5" height="5" fill="#000"/></svg>';
+  assert.doesNotMatch(hydrateDocumentFromSvg(svg).defsXml, /" onload="/);
+});

@@ -9,6 +9,10 @@ import {
   createLayerId,
   createNewDocument,
   deleteLayerFromTree,
+  duplicateLayerInTree,
+  groupLayersInTree,
+  reorderLayerExtremeInTree,
+  ungroupLayerInTree,
   extractDefsPathMap,
   findLayerById,
   hydrateDocumentFromSvg,
@@ -41,8 +45,52 @@ export type VectorAction =
   | { type: "addLayerFromSvg"; svg: string; name?: string }
   | { type: "deleteLayer"; layerId: string }
   | { type: "reorderLayer"; layerId: string; direction: "up" | "down" }
+  | { type: "addShape"; shape: ShapeKind; x: number; y: number; w: number; h: number }
+  | { type: "addPath"; d: string }
+  | { type: "moveLayers"; ids: string[]; dx: number; dy: number }
+  | { type: "setTransform"; layerId: string; tx?: number; ty?: number; scaleX?: number; scaleY?: number; rotation?: number }
+  | { type: "duplicate"; ids: string[] }
+  | { type: "deleteLayers"; ids: string[] }
+  | { type: "arrange"; layerId: string; to: "front" | "back" }
+  | { type: "group"; ids: string[] }
+  | { type: "ungroup"; layerId: string }
+  | { type: "convertToPath"; layerId: string }
   | { type: "undo" }
   | { type: "redo" };
+
+export type ShapeKind = "rect" | "ellipse" | "line" | "polygon";
+
+const BASE = { visible: true, locked: false, tx: 0, ty: 0, scaleX: 1, scaleY: 1, rotation: 0 };
+
+/** A new shape filling the box (x, y, w, h) in document units. */
+function shapeLayer(shape: ShapeKind, x: number, y: number, w: number, h: number): SvgLayerNode {
+  const id = createLayerId(shape);
+  const fill = { fill: "#d4d4d8", stroke: "#18181b", strokeWidth: "2" };
+  switch (shape) {
+    case "rect":
+      return { ...BASE, ...fill, id, kind: "rect", name: "Rectangle", x, y, width: w, height: h };
+    case "ellipse":
+      return { ...BASE, ...fill, id, kind: "ellipse", name: "Ellipse", cx: x + w / 2, cy: y + h / 2, rx: w / 2, ry: h / 2 };
+    case "line":
+      return { ...BASE, id, kind: "line", name: "Line", x1: x, y1: y, x2: x + w, y2: y + h, fill: "none", stroke: "#18181b", strokeWidth: "2" };
+    case "polygon": {
+      // A hexagon inscribed in the box.
+      const pts = Array.from({ length: 6 }, (_, i) => {
+        const a = (Math.PI / 3) * i - Math.PI / 2;
+        return `${+(x + w / 2 + (w / 2) * Math.cos(a)).toFixed(2)},${+(y + h / 2 + (h / 2) * Math.sin(a)).toFixed(2)}`;
+      });
+      return { ...BASE, ...fill, id, kind: "polygon", name: "Polygon", points: pts.join(" ") };
+    }
+  }
+}
+
+/** Ids at the top level of the selection whose layers exist and are not locked. */
+function editable(doc: SvgDocument, ids: string[]): string[] {
+  return ids.filter((id) => {
+    const l = findLayerById(doc.layers, id);
+    return l && !l.locked;
+  });
+}
 
 /** Undo keeps this many steps; a long session must not grow without bound. */
 const MAX_UNDO = 100;
@@ -114,9 +162,72 @@ function edit(doc: SvgDocument, action: VectorAction): SvgDocument {
       return findLayerById(doc.layers, action.layerId) ? { ...doc, layers: deleteLayerFromTree(doc.layers, action.layerId) } : doc;
     case "reorderLayer":
       return { ...doc, layers: reorderLayerInTree(doc.layers, action.layerId, action.direction) };
+    case "addShape": {
+      const w = Math.abs(action.w), h = Math.abs(action.h);
+      if (w === 0 || (h === 0 && action.shape !== "line")) return doc;
+      const x = action.w < 0 ? action.x + action.w : action.x;
+      const y = action.h < 0 ? action.y + action.h : action.y;
+      return { ...doc, layers: [...doc.layers, shapeLayer(action.shape, x, y, w, action.shape === "line" ? action.h : h)] };
+    }
+    case "addPath":
+      return action.d.trim()
+        ? { ...doc, layers: [...doc.layers, { ...BASE, id: createLayerId("path"), kind: "path", name: "Path", d: action.d, fill: "none", stroke: "#18181b", strokeWidth: "2" }] }
+        : doc;
+    case "moveLayers": {
+      const ids = editable(doc, action.ids);
+      if (ids.length === 0 || (action.dx === 0 && action.dy === 0)) return doc;
+      let layers = doc.layers;
+      for (const id of ids) layers = updateLayerInTree(layers, id, (l) => ({ ...l, tx: l.tx + action.dx, ty: l.ty + action.dy }));
+      return { ...doc, layers };
+    }
+    case "setTransform": {
+      const l = findLayerById(doc.layers, action.layerId);
+      if (!l || l.locked) return doc;
+      const { type: _t, layerId: _l, ...t } = action;
+      const set = Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined && Number.isFinite(v)));
+      return { ...doc, layers: updateLayerInTree(doc.layers, action.layerId, (x) => ({ ...x, ...set })) };
+    }
+    case "duplicate": {
+      let layers = doc.layers;
+      for (const id of action.ids) layers = duplicateLayerInTree(layers, id).layers;
+      return layers === doc.layers ? doc : { ...doc, layers };
+    }
+    case "deleteLayers": {
+      let layers = doc.layers;
+      for (const id of editable(doc, action.ids)) layers = deleteLayerFromTree(layers, id);
+      return layers === doc.layers ? doc : { ...doc, layers };
+    }
+    case "arrange":
+      return findLayerById(doc.layers, action.layerId) ? { ...doc, layers: reorderLayerExtremeInTree(doc.layers, action.layerId, action.to) } : doc;
+    case "group": {
+      const g = groupLayersInTree(doc.layers, action.ids);
+      return g.groupId ? { ...doc, layers: g.layers } : doc;
+    }
+    case "ungroup": {
+      const g = findLayerById(doc.layers, action.layerId);
+      if (!g || g.kind !== "group") return doc;
+      // The group's own transform goes into its children first, so nothing moves.
+      const baked = bakeLayerTransform(g, 2, extractDefsPathMap(doc.defsXml));
+      return { ...doc, layers: ungroupLayerInTree(updateLayerInTree(doc.layers, g.id, () => baked), g.id) };
+    }
+    case "convertToPath": {
+      const l = findLayerById(doc.layers, action.layerId);
+      if (!l || l.kind === "path" || l.kind === "group") return doc;
+      const p = convertLayerToPath(l, extractDefsPathMap(doc.defsXml));
+      return { ...doc, layers: updateLayerInTree(doc.layers, l.id, () => ({ ...p, id: l.id, name: l.name })) };
+    }
     default:
       return doc;
   }
+}
+
+/** What is selected after an edit: new layers, a new group, or what survived. */
+function nextSelection(prev: VectorState, doc: SvgDocument, action: VectorAction): string[] {
+  const before = new Set(prev.doc.layers.map((l) => l.id));
+  const added = doc.layers.filter((l) => !before.has(l.id)).map((l) => l.id);
+  if (["addLayerFromSvg", "addShape", "addPath", "duplicate", "group"].includes(action.type)) return added;
+  if (action.type === "ungroup") return doc.layers.filter((l) => !before.has(l.id) || l.id === action.layerId).map((l) => l.id);
+  return prev.selection.filter((id) => findLayerById(doc.layers, id));
 }
 
 export function vectorReducer(state: VectorState, action: VectorAction): VectorState {
@@ -134,9 +245,7 @@ export function vectorReducer(state: VectorState, action: VectorAction): VectorS
     default: {
       const doc = edit(state.doc, action);
       if (doc === state.doc) return state;
-      const selection = action.type === "addLayerFromSvg"
-        ? doc.layers.slice(state.doc.layers.length).map((l) => l.id)
-        : state.selection.filter((id) => findLayerById(doc.layers, id));
+      const selection = nextSelection(state, doc, action);
       return { doc, selection, past: [...state.past, state.doc].slice(-MAX_UNDO), future: [] };
     }
   }

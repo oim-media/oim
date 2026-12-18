@@ -795,21 +795,27 @@ export function bakeLayerTransform(
   if (layer.kind === 'group') {
     const hasTransform =
       layer.tx !== 0 || layer.ty !== 0 || layer.scaleX !== 1 || layer.scaleY !== 1 || layer.rotation !== 0;
-    const children = (layer.children ?? []).map((ch) => {
-      if (!hasTransform) return bakeLayerTransform(ch, precision, defsPathMap);
-      return bakeLayerTransform(
-        {
-          ...ch,
-          tx: ch.tx + layer.tx,
-          ty: ch.ty + layer.ty,
-          scaleX: ch.scaleX * layer.scaleX,
-          scaleY: ch.scaleY * layer.scaleY,
-          rotation: ch.rotation + layer.rotation,
-        },
-        precision,
-        defsPathMap
-      );
-    });
+    const baked = (layer.children ?? []).map((ch) => bakeLayerTransform(ch, precision, defsPathMap));
+    if (!hasTransform) return { ...layer, children: baked };
+    // The group's transform turns about the group's own pivot, so it is applied to the
+    // children's path data as one transform, not added to each child's (that turns each child in place).
+    const piv = getLayerLocalPivot(layer, defsPathMap);
+    const k = Math.sqrt(Math.abs(layer.scaleX * layer.scaleY));
+    const apply = (l: SvgLayerNode): SvgLayerNode => {
+      if (l.kind === 'group') return { ...l, children: (l.children ?? []).map(apply) };
+      const p = l.kind === 'path' ? l : convertLayerToPath(l, defsPathMap);
+      const cmds = transformCommands(parsePathToCommands(p.d ?? ''), layer.tx, layer.ty, layer.scaleX, layer.scaleY, layer.rotation, piv.x, piv.y);
+      const sw = Number(p.strokeWidth);
+      return {
+        ...p,
+        id: l.id,
+        name: l.name,
+        d: serializeCommandsToPath(cmds, precision),
+        strokeWidth: p.strokeWidth && Number.isFinite(sw) ? String(roundCoord(sw * k, 3)) : p.strokeWidth,
+        pivot: undefined,
+      };
+    };
+    const children = baked.map(apply);
     return { ...layer, tx: 0, ty: 0, scaleX: 1, scaleY: 1, rotation: 0, children };
   }
 
@@ -1804,7 +1810,10 @@ export function exportCleanSvg(doc: SvgDocument): string {
   const vb = doc.global.viewBox;
   if (doc.layers.length === 0) return pathsToSvg({ viewBox: [vb.minX, vb.minY, vb.width, vb.height], paths: [] });
   // Filters are not made here (textures are layer effects), so their colour space is noise the core reports.
-  const exportable = { ...doc, global: { ...doc.global, colorInterpolationFilters: '' as never } };
+  const defs = extractDefsPathMap(doc.defsXml);
+  // Plain path data out: every layer transform is baked in.
+  const layers = doc.layers.map((l) => bakeLayerTransform(l, 2, defs));
+  const exportable = { ...doc, layers, global: { ...doc.global, colorInterpolationFilters: '' as never } };
   const r = normalizeSvg(serializeDocumentToSvg(exportable, { includeCanonicalPivot: false }));
   if (r.ok === false) throw new Error(`The document cannot be exported: ${r.reason}`);
   if (r.losses.length > 0) throw new Error(`The export would lose: ${r.losses.map((l) => l.reason).join('; ')}`);

@@ -55,6 +55,10 @@ export type VectorAction =
   | { type: "group"; ids: string[] }
   | { type: "ungroup"; layerId: string }
   | { type: "convertToPath"; layerId: string }
+  | { type: "setVisible"; ids: string[]; visible: boolean }
+  | { type: "setLocked"; ids: string[]; locked: boolean }
+  | { type: "rename"; layerId: string; name: string }
+  | { type: "moveLayer"; layerId: string; parentId: string | null; index: number }
   | { type: "undo" }
   | { type: "redo" };
 
@@ -90,6 +94,42 @@ function editable(doc: SvgDocument, ids: string[]): string[] {
     const l = findLayerById(doc.layers, id);
     return l && !l.locked;
   });
+}
+
+function parentOf(layers: SvgLayerNode[], id: string, parent: SvgLayerNode | null = null): SvgLayerNode | null | undefined {
+  for (const l of layers) {
+    if (l.id === id) return parent;
+    if (l.children) {
+      const p = parentOf(l.children, id, l);
+      if (p !== undefined) return p;
+    }
+  }
+  return undefined;
+}
+
+const isIdentity = (l: SvgLayerNode) => l.tx === 0 && l.ty === 0 && l.scaleX === 1 && l.scaleY === 1 && l.rotation === 0;
+
+/** Moves a layer to index in parentId's children (null = top level), keeping where it is drawn. */
+function moveLayer(doc: SvgDocument, id: string, parentId: string | null, index: number): SvgDocument {
+  const layer = findLayerById(doc.layers, id);
+  const target = parentId === null ? null : findLayerById(doc.layers, parentId);
+  if (!layer || (parentId !== null && target?.kind !== "group")) return doc;
+  if (target && findLayerById([layer], target.id)) return doc; // into itself or its own child
+  const defs = extractDefsPathMap(doc.defsXml);
+  let layers = doc.layers;
+  // A group's transform would apply to a layer entering or leaving it: bake both groups first.
+  for (const g of [parentOf(layers, id), target]) {
+    if (g && !isIdentity(g)) layers = updateLayerInTree(layers, g.id, (x) => bakeLayerTransform(x, 2, defs));
+  }
+  const node = findLayerById(layers, id)!;
+  layers = deleteLayerFromTree(layers, id);
+  const insert = (list: SvgLayerNode[]) => {
+    const out = [...list];
+    out.splice(Math.max(0, Math.min(index, out.length)), 0, node);
+    return out;
+  };
+  layers = parentId === null ? insert(layers) : updateLayerInTree(layers, parentId, (g) => ({ ...g, children: insert(g.children ?? []) }));
+  return { ...doc, layers };
 }
 
 /** Undo keeps this many steps; a long session must not grow without bound. */
@@ -216,6 +256,24 @@ function edit(doc: SvgDocument, action: VectorAction): SvgDocument {
       const p = convertLayerToPath(l, extractDefsPathMap(doc.defsXml));
       return { ...doc, layers: updateLayerInTree(doc.layers, l.id, () => ({ ...p, id: l.id, name: l.name })) };
     }
+    case "setVisible":
+    case "setLocked": {
+      const key = action.type === "setVisible" ? "visible" : "locked";
+      const value = action.type === "setVisible" ? action.visible : action.locked;
+      const ids = action.ids.filter((id) => findLayerById(doc.layers, id)?.[key] !== value);
+      if (ids.length === 0) return doc;
+      let layers = doc.layers;
+      for (const id of ids) layers = updateLayerInTree(layers, id, (l) => ({ ...l, [key]: value }));
+      return { ...doc, layers };
+    }
+    case "rename": {
+      const name = action.name.trim();
+      const l = findLayerById(doc.layers, action.layerId);
+      if (!l || !name || l.name === name) return doc;
+      return { ...doc, layers: updateLayerInTree(doc.layers, l.id, (x) => ({ ...x, name })) };
+    }
+    case "moveLayer":
+      return moveLayer(doc, action.layerId, action.parentId, action.index);
     default:
       return doc;
   }

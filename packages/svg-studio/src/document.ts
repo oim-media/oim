@@ -1420,7 +1420,7 @@ export function groupLayersInTree(
   const groupNode: SvgLayerNode = {
     id: groupId,
     kind: 'group',
-    name: `Grupo (${matched.length})`,
+    name: "Group",
     visible: true,
     locked: false,
     tx: 0,

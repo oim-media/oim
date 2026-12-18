@@ -146,19 +146,22 @@ describe("svgToPaths", () => {
   });
 
   it.each([
-    ['<svg viewBox="0 0 1 1"><text>hi</text></svg>', "<text> is outside the static profile"],
-    ['<svg viewBox="0 0 1 1"><filter id="f"/></svg>', "<filter> is outside the static profile"],
-    ['<svg viewBox="0 0 1 1"><use href="#a"/></svg>', "<use> is outside the static profile"],
-    ['<svg viewBox="0 0 1 1"><script>alert(1)</script></svg>', "<script> is outside the static profile"],
-    ['<svg viewBox="0 0 1 1"><path d="M0 0" style="fill:red"/></svg>', "<path> carries a style attribute"],
-    ['<svg viewBox="0 0 1 1" onload="x()"><path d="M0 0h1"/></svg>', "<svg> carries an event handler (onload)"],
-    ['<svg viewBox="0 0 1 1"><path d="M0 0h1" fill="url(#g)"/></svg>', "<path> paints with a reference (fill)"],
-    ['<svg viewBox="0 0 1 1"><g transform="warp(3)"><path d="M0 0h1"/></g></svg>', "<g> has a transform that cannot be read"],
+    ['<svg viewBox="0 0 1 1"><text>hi</text></svg>', "nothing could be drawn: SVG text is not drawn; convert it to outlines with oim_create_vector_lettering"],
+    ['<svg viewBox="0 0 1 1"><filter id="f"/></svg>', "nothing to draw"],
+    ['<svg viewBox="0 0 1 1"><use href="#a"/></svg>', "nothing to draw"],
+    ['<svg viewBox="0 0 1 1"><script>alert(1)</script></svg>', "nothing could be drawn: <script> is not drawn"],
+    ['<svg viewBox="0 0 1 1"><path d="M0 0h1" fill="url(#g)"/></svg>', "nothing could be drawn: fill uses #g, which is not a gradient that can be read"],
+    ['<svg viewBox="0 0 1 1"><g transform="warp(3)"><path d="M0 0h1"/></g></svg>', 'nothing could be drawn: the transform "warp(3)" cannot be read'],
     ['<svg viewBox="0 0 1 1"></svg>', "nothing to draw"],
-    ["<div/>", "<div> is outside the static profile"],
+    ["<div/>", "the root element is not <svg>"],
     ["", "not an SVG string"],
   ])("refuses %s", (xml, reason) => {
     expect(svgToPaths(xml)).toEqual({ ok: false, reason });
+  });
+
+  it("reads a style attribute, and an event handler never reaches the drawing (spec 16 Dec: the door rebuilds, it does not filter)", () => {
+    expect(svgToPaths('<svg viewBox="0 0 1 1"><path d="M0 0" style="fill:red"/></svg>')).toEqual({ ok: true, value: { viewBox: [0, 0, 1, 1], paths: [{ d: "M0 0", fill: "red" }] } });
+    expect(JSON.stringify(svgToPaths('<svg viewBox="0 0 1 1" onload="x()"><path d="M0 0h1"/></svg>'))).not.toContain("x()");
   });
 });
 
@@ -303,7 +306,9 @@ describe("geometry, corners and images", () => {
     const result = run({ svgRawXml: '<svg viewBox="0 0 1 1"><text>hi</text></svg>' }, "svg");
     expect(result.document.layers[1].geometry).toEqual({ kind: "rect" });
     expect(result.document.layers[1].box).toEqual({ x: 0, y: 0, width: 10, height: 10 });
-    expect(result.unhandled).toEqual(["style.svgRawXml: <text> is outside the static profile"]);
+    expect(result.unhandled).toEqual([
+      "style.svgRawXml: nothing could be drawn: SVG text is not drawn; convert it to outlines with oim_create_vector_lettering",
+    ]);
   });
 
   it("corners: one number in canvas units, four when they differ, none when zero", () => {

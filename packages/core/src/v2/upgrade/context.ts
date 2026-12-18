@@ -12,6 +12,8 @@
 import type { Layer } from "../schema.js";
 import { isValidDynamicColorRole } from "../../dynamic-colors.js";
 
+import type { SvgLoss } from "../svg/types.js";
+
 export type V1Object = Record<string, unknown>;
 /** A 1.x slot with its aliases already resolved. */
 export type V1Slot = { raw: V1Object; style: V1Object; type: string };
@@ -31,7 +33,9 @@ export type UpgradeContext = {
   retire(owner: V1Object, key: string): void;
   /** Reports something that could not be converted, with its reason. */
   note(path: string): void;
-  finish(): { retired: string[]; unhandled: string[] };
+  /** Reports what an SVG layer's drawing could not carry exactly. */
+  loss(layerId: string, losses: SvgLoss[]): void;
+  finish(): { retired: string[]; unhandled: string[]; losses: { layerId: string; losses: SvgLoss[] }[] };
 };
 
 export function createContext(
@@ -43,6 +47,7 @@ export function createContext(
   const taken = new Map<V1Object, Set<string>>();
   const retired = new Set<string>();
   const notes = new Set<string>();
+  const svgLosses = new Map<string, SvgLoss[]>();
 
   const mark = (owner: V1Object, key: string) => {
     let keys = taken.get(owner);
@@ -69,6 +74,9 @@ export function createContext(
     note(path) {
       notes.add(path);
     },
+    loss(layerId, losses) {
+      if (losses.length) svgLosses.set(layerId, [...(svgLosses.get(layerId) ?? []), ...losses]);
+    },
     finish() {
       const unhandled = new Set(notes);
       for (const [owner, label] of labels) {
@@ -77,7 +85,8 @@ export function createContext(
           if (owner[key] !== undefined && !keys?.has(key)) unhandled.add(`${label}.${key}`);
         }
       }
-      return { retired: [...retired].sort(), unhandled: [...unhandled].sort() };
+      const losses = [...svgLosses].map(([layerId, list]) => ({ layerId, losses: list }));
+      return { retired: [...retired].sort(), unhandled: [...unhandled].sort(), losses };
     },
   };
 }

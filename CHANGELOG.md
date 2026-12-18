@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Core: `normalizeSvg` turns any SVG into 2.0 paths without a DOM. It reads `<style>`, `style`, `<use>`/`<symbol>` and gradients, refuses what cannot be drawn safely (masks, clips, external references, entities), and names every loss. `upgrade()` now returns `losses` per SVG layer, and `svgToPaths` is a thin wrapper over it.
+
 ## 1.43.1
 
 - Player: reads a `.oim` once its base image has arrived, so a server without cache headers sends each file once instead of twice.

@@ -17,6 +17,7 @@ import { convertGeometry } from "./upgrade/geometry.js";
 import { RETIRED_STYLE_KEYS } from "./upgrade/keys.js";
 import { convertMask } from "./upgrade/mask.js";
 import { canvasFills, convertPaints } from "./upgrade/paints.js";
+import type { SvgLoss } from "./svg/types.js";
 import { asObject, createContext, type DraftLayer, type UpgradeContext, type V1Object, type V1Slot } from "./upgrade/context.js";
 import { canvasOf, convertRoot, languagesOf, rolesOf } from "./upgrade/root.js";
 import { convertText } from "./upgrade/text.js";
@@ -30,6 +31,8 @@ export type UpgradeResult = {
   retired: string[];
   /** 1.x keys nobody converted. A complete upgrade leaves this empty. */
   unhandled: string[];
+  /** What each SVG layer's drawing could not carry exactly, by layer id. */
+  losses: { layerId: string; losses: SvgLoss[] }[];
 };
 
 export type Converter = (ctx: UpgradeContext, slot: V1Slot, layer: DraftLayer) => void;
@@ -111,7 +114,7 @@ function completeLayer(layer: DraftLayer): void {
 }
 
 export function upgrade(input: unknown): UpgradeResult {
-  if (isV2(input)) return { document: input as OimDocument, retired: [], unhandled: [] };
+  if (isV2(input)) return { document: input as OimDocument, retired: [], unhandled: [], losses: [] };
 
   const meta: V1Object = normalizeLegacyKeys(asObject(input) ?? {});
   const ctx = createContext(canvasOf(meta), languagesOf(meta)[0], rolesOf(meta));

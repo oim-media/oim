@@ -1,0 +1,330 @@
+{
+  "animated.svg": {
+    "ok": true,
+    "paths": 1,
+    "layerPaint": {
+      "dash": [
+        15,
+        47
+      ]
+    },
+    "losses": [
+      {
+        "kind": "dropped",
+        "element": "animateTransform",
+        "reason": "SVG animation is not carried; animate the layer in OIM instead"
+      }
+    ]
+  },
+  "figma-button.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "figma-card.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "figma-dashed-frame.svg": {
+    "ok": true,
+    "paths": 1,
+    "layerPaint": {
+      "dash": [
+        6,
+        4
+      ]
+    },
+    "losses": []
+  },
+  "figma-orb.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "figma-rotated-gradient.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": [
+      {
+        "kind": "approximated",
+        "element": "linearGradient",
+        "attribute": "gradientTransform",
+        "reason": "a rotated, skewed or stretched gradient is drawn without its transform"
+      }
+    ]
+  },
+  "icon-oim.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": [
+      {
+        "kind": "dropped",
+        "element": "style",
+        "reason": "the selector \":root\" is not read; only type, .class and #id are"
+      },
+      {
+        "kind": "dropped",
+        "element": "style",
+        "reason": "@media rules are not read"
+      }
+    ]
+  },
+  "illustrator-badge.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "illustrator-gradient.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "illustrator-group-opacity.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": [
+      {
+        "kind": "approximated",
+        "element": "g",
+        "attribute": "opacity",
+        "reason": "group opacity is applied to each shape; where shapes overlap the overlap looks darker"
+      }
+    ]
+  },
+  "illustrator-stroke-classes.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": [
+      {
+        "kind": "dropped",
+        "element": "path",
+        "attribute": "stroke-miterlimit",
+        "reason": "stroke-miterlimit is not carried"
+      },
+      {
+        "kind": "dropped",
+        "element": "line",
+        "attribute": "stroke-miterlimit",
+        "reason": "stroke-miterlimit is not carried"
+      }
+    ]
+  },
+  "illustrator-text-label.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": [
+      {
+        "kind": "refused",
+        "element": "text",
+        "reason": "SVG text is not drawn; convert it to outlines with oim_create_vector_lettering"
+      }
+    ]
+  },
+  "inkscape-blur-filter.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": [
+      {
+        "kind": "refused",
+        "element": "rect",
+        "attribute": "filter",
+        "reason": "SVG filters are not drawn; use the layer's OIM effects instead"
+      }
+    ]
+  },
+  "inkscape-shapes.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "inkscape-stroked-path.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "inkscape-transformed-group.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "instant-metadata.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "lettering-paths.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "lucide-calendar.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "lucide-circle-check.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "lucide-ellipsis.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "lucide-heart.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "lucide-house.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "lucide-menu.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "lucide-search.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "lucide-star.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "lucide-user.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "lucide-x.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "masked.svg": {
+    "ok": false,
+    "reason": "the SVG uses a mask",
+    "losses": [
+      {
+        "kind": "refused",
+        "element": "circle",
+        "attribute": "mask",
+        "reason": "masks are not carried; the drawing would show what the mask hides"
+      }
+    ]
+  },
+  "material-add.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "material-check.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "material-circle-evenodd.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "material-close.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "material-favorite.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "material-home.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": []
+  },
+  "multilanguage.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "oim-bimi-logo.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "oim-docs-logo.svg": {
+    "ok": true,
+    "paths": 1,
+    "losses": [
+      {
+        "kind": "refused",
+        "element": "text",
+        "reason": "SVG text is not drawn; convert it to outlines with oim_create_vector_lettering"
+      }
+    ]
+  },
+  "oim-marca-fondo-blanco.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "oim-marca-fondo-negro.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "oim_logo.svg": {
+    "ok": true,
+    "paths": 4,
+    "losses": [
+      {
+        "kind": "dropped",
+        "element": "style",
+        "reason": "the selector \":root\" is not read; only type, .class and #id are"
+      },
+      {
+        "kind": "dropped",
+        "element": "style",
+        "reason": "@media rules are not read"
+      }
+    ]
+  },
+  "schema-validated.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "sprite-use-symbol.svg": {
+    "ok": true,
+    "paths": 2,
+    "losses": []
+  },
+  "tracking-aware.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "use-of-group.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "web-components.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
+  "xss-hardened.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  }
+}

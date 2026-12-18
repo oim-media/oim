@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+/* The editor's neutral language: white accent on near-black text, no colour of its own. */
+:root {
+  --bg: #fafafa;
+  --bg-card: #ffffff;
+  --bg-elevated: #f4f4f5;
+  --border: #e4e4e7;
+  --text: #18181b;
+  --text-secondary: #71717a;
+  --danger: #dc2626;
+  color-scheme: light;
+}
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 13px; }

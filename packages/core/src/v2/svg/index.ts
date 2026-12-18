@@ -5,4 +5,5 @@
  */
 
 export { normalizeSvg, type NormalizeResult } from "./normalize.js";
+export { pathsToSvg } from "./write.js";
 export type { LayerPaintHint, NormalizeOptions, SvgLoss } from "./types.js";

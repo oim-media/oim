@@ -18,6 +18,10 @@ const ALLOWED = new Set([
   "BSD-2-Clause",
   "BSD-3-Clause",
   "ISC",
+  // Dual-licensed: taken under Apache-2.0.
+  "(MPL-2.0 OR Apache-2.0)",
+  // Font files only (SVG Studio's UI and lettering fonts); OFL allows bundling them in any app.
+  "OFL-1.1",
 ]);
 
 /** `report` is the output of `pnpm licenses list --prod --json`. */

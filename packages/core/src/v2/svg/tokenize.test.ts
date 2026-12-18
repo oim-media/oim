@@ -34,7 +34,10 @@ describe("parseSvgXml", () => {
     expect(root.children).toHaveLength(1);
     expect(root.children[0].text).toBe(".a{fill:red}");
   });
-  it("refuses DOCTYPE", () => expect(reasonOf(`<!DOCTYPE svg><svg/>`)).toContain("DOCTYPE"));
+  it("accepts the standard SVG 1.1 DOCTYPE, which declares nothing", () =>
+    expect(reasonOf(`<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg/>`)).toBe(""));
+  it("refuses a DOCTYPE with an internal subset", () =>
+    expect(reasonOf(`<!DOCTYPE svg [<!ENTITY a "b">]><svg/>`)).toContain("DOCTYPE"));
   it("refuses ENTITY", () => expect(reasonOf(`<!ENTITY x "y"><svg/>`)).toContain("ENTITY"));
   it("refuses a custom entity reference", () => expect(reasonOf(`<svg a="&lol;"/>`)).toContain("entity"));
   it("refuses processing instructions other than the xml declaration", () =>

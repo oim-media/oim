@@ -78,6 +78,12 @@ function read(xml: string): SvgNode {
       const target = /^<\?([\w:.-]+)/.exec(xml.slice(i, i + 40))?.[1] ?? "";
       expect(target.toLowerCase() === "xml" && root === undefined && stack.length === 0, "a processing instruction is not allowed");
       i = end + 2;
+    } else if (/^<!DOCTYPE\s/i.test(xml.slice(i, i + 10)) && root === undefined) {
+      // A DOCTYPE that only names the SVG DTD declares nothing and is never fetched; one with an
+      // internal subset ([...]) could declare entities, so it is refused.
+      const end = xml.indexOf(">", i);
+      expect(end >= 0 && !xml.slice(i, end).includes("["), "DOCTYPE with declarations is not allowed");
+      i = end + 1;
     } else if (xml.startsWith("<!", i)) {
       const word = /^<!([A-Z]+)/i.exec(xml.slice(i, i + 20))?.[1]?.toUpperCase() ?? "declaration";
       throw new Refusal(word === "DOCTYPE" || word === "ENTITY" ? `${word} is not allowed` : `<!${word}> is not allowed`);

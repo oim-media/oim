@@ -158,4 +158,9 @@ describe("normalizeSvg", () => {
     const d = "M0 0" + "L1 1".repeat(200000);
     expect(normalizeSvg(svg(`<path d="${d}"/>`), { maxBytes: 4 << 20 }).ok).toBe(true);
   });
+  it("a frame clip drawn as a path (Godot, Inkscape) is removed", () => {
+    const r = normalizeSvg(svg(`<clipPath id="a"><path d="m0 0h100v100h-100z"/></clipPath><g clip-path="url(#a)"><rect width="9" height="9"/></g>`));
+    expect(r.ok).toBe(true);
+    expect(r.losses).toEqual([]);
+  });
 });

@@ -228,10 +228,18 @@ function referencesOk(node: SvgNode, ctx: Context): boolean {
 
 /** A clipPath whose only child is a rect covering the whole viewBox (Figma's frame clip). */
 function isFrameClip(clip: SvgNode | undefined, ctx: Context): boolean {
-  if (!clip || clip.name !== "clipPath" || clip.children.length !== 1 || clip.children[0].name !== "rect") return false;
-  const r = clip.children[0].attrs;
+  if (!clip || clip.name !== "clipPath" || clip.children.length !== 1) return false;
+  const shape = clip.children[0];
+  const r = shape.attrs;
   if (r.transform) return false;
   const [vx, vy, vw, vh] = ctx.viewBox;
+  if (shape.name === "path") {
+    // Only a plain box: moves and straight horizontal/vertical lines.
+    if (!/^[\sMmHhVvZz\d.,eE+-]+$/.test(r.d ?? "")) return false;
+    const [x0, y0, x1, y1] = boxOf(r.d!, IDENTITY);
+    return x0 <= vx && y0 <= vy && x1 >= vx + vw && y1 >= vy + vh;
+  }
+  if (shape.name !== "rect") return false;
   const n = (v: string | undefined, key: string) => ctx.length(v, key, "rect");
   return n(r.x, "x") <= vx && n(r.y, "y") <= vy && n(r.x, "x") + n(r.width, "width") >= vx + vw && n(r.y, "y") + n(r.height, "height") >= vy + vh;
 }

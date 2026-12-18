@@ -19,7 +19,7 @@ class Refusal extends Error {}
 function decode(text: string): string {
   return text.replace(/&([^;\s&]*);?/g, (whole, name: string) => {
     if (!whole.endsWith(";")) throw new Refusal("a bare & that is not an entity");
-    if (name in NAMED) return NAMED[name];
+    if (Object.hasOwn(NAMED, name)) return NAMED[name];
     const hex = /^#x([0-9a-f]+)$/i.exec(name);
     const dec = /^#(\d+)$/.exec(name);
     const code = hex ? Number.parseInt(hex[1], 16) : dec ? Number.parseInt(dec[1], 10) : NaN;

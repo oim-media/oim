@@ -84,7 +84,7 @@ class Context {
       const ref = HORIZONTAL.has(name) ? w : VERTICAL.has(name) ? h : Math.sqrt((w * w + h * h) / 2);
       return (value / 100) * ref;
     }
-    if (!(unit in UNITS)) {
+    if (!Object.hasOwn(UNITS, unit)) {
       this.lose({ kind: "refused", element, attribute: name, reason: `the unit "${unit}" in ${name} cannot be resolved` });
       return 0;
     }
@@ -127,7 +127,7 @@ function viewBoxOf(root: SvgNode): number[] | undefined {
   if (box.length === 4 && box[2] > 0 && box[3] > 0) return box;
   const size = (v: string | undefined) => {
     const m = /^\s*([\d.]+)\s*([a-z]*)\s*$/i.exec(v ?? "");
-    return m && m[2].toLowerCase() in UNITS ? Number(m[1]) * UNITS[m[2].toLowerCase()] : NaN;
+    return m && Object.hasOwn(UNITS, m[2].toLowerCase()) ? Number(m[1]) * UNITS[m[2].toLowerCase()] : NaN;
   };
   const [w, h] = [size(root.attrs.width), size(root.attrs.height)];
   return w > 0 && h > 0 ? [0, 0, w, h] : undefined;
@@ -171,7 +171,7 @@ function walk(node: SvgNode, parent: State, ctx: Context, isRoot = false): void 
   const attrs = { ...parent.attrs };
   for (const key of INHERITED) if (node.attrs[key] !== undefined) attrs[key] = node.attrs[key];
   const opacity = parent.opacity * parseUnitPercent(node.attrs.opacity, 1);
-  let matrix = isRoot ? IDENTITY : multiply(parent.matrix, own);
+  let matrix = isRoot ? own : multiply(parent.matrix, own);
 
   if (name === "use") return expandUse(node, { matrix, attrs, opacity, uses: parent.uses }, ctx);
   if (name === "svg" && !isRoot) {
@@ -292,7 +292,12 @@ function expandUse(node: SvgNode, state: State, ctx: Context): void {
   const inner: State = { ...state, matrix, uses: [...state.uses, id] };
   if (target.name === "symbol") {
     const vb = numbersIn(target.attrs.viewBox ?? "");
-    const [w, h] = [node.attrs.width, node.attrs.height].map((v, i) => (v === undefined ? NaN : ctx.length(v, i ? "height" : "width", "use")));
+    // A missing size is 100% of the viewport, as in a browser.
+    const [w, h] = [node.attrs.width, node.attrs.height].map((v, i) => (v === undefined ? ctx.viewBox[2 + i] : ctx.length(v, i ? "height" : "width", "use")));
+    const aspect = target.attrs.preserveAspectRatio?.trim();
+    if (aspect && aspect !== "xMidYMid meet" && aspect !== "xMidYMid") {
+      ctx.lose({ kind: "approximated", element: "symbol", attribute: "preserveAspectRatio", reason: `preserveAspectRatio "${aspect}" is drawn as xMidYMid meet` });
+    }
     if (vb.length === 4 && vb[2] > 0 && vb[3] > 0 && w > 0 && h > 0) {
       const s = Math.min(w / vb[2], h / vb[3]);
       matrix = multiply(matrix, [s, 0, 0, s, (w - vb[2] * s) / 2 - vb[0] * s, (h - vb[3] * s) / 2 - vb[1] * s]);
@@ -314,6 +319,10 @@ function drawShape(node: SvgNode, state: State, ctx: Context): void {
   }
   const d = shapeToPath(name, { ...a, ...lengths });
   if (!d) return;
+  if (!PATH_DATA.test(d)) {
+    ctx.lose({ kind: "refused", element: name, attribute: "d", reason: "the path data holds characters that are not path commands or numbers" });
+    return;
+  }
 
   const entry: PathEntry = { d };
   const s = state.attrs;
@@ -478,7 +487,7 @@ function toRgba(color: string, alpha: number): string | undefined {
       rgb = n.slice(0, 3);
       if (n.length >= 4) a = c.includes("%") && c.trim().endsWith("%)") ? n[3] / 100 : n[3];
     }
-  } else if (c in NAMED) rgb = NAMED[c];
+  } else if (Object.hasOwn(NAMED, c)) rgb = NAMED[c];
   if (!rgb) return undefined;
   return `rgba(${rgb.join(", ")}, ${Number((a * alpha).toFixed(4))})`;
 }
@@ -529,7 +538,14 @@ function boxOf(d: string, m: Matrix): [number, number, number, number] {
   return x0 === Infinity ? [0, 0, 0, 0] : [x0, y0, x1, y1];
 }
 
+/** Only path commands, numbers and separators: output that a reader may paste into markup. */
+const PATH_DATA = /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]*$/;
+
+/** Past this many shapes a group's opacity is reported without checking: the check is quadratic. */
+const MAX_OVERLAP_CHECK = 256;
+
 function overlaps(boxes: [number, number, number, number][]): boolean {
+  if (boxes.length > MAX_OVERLAP_CHECK) return true;
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       const [a, b] = [boxes[i], boxes[j]];

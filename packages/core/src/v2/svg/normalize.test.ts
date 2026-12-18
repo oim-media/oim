@@ -172,4 +172,37 @@ describe("normalizeSvg", () => {
     expect(JSON.stringify(r)).not.toContain("<script>");
     expect(r.losses).toContainEqual(expect.objectContaining({ kind: "refused", element: "stop", attribute: "stop-color" }));
   });
+  it("a colour named like an Object key is not a colour, and does not throw", () => {
+    const r = normalizeSvg(svg(`<rect width="5" height="5" fill="constructor" fill-opacity=".5"/>`));
+    expect(r.ok).toBe(true);
+  });
+
+  it("path data is only path data", () => {
+    const r = normalizeSvg(svg(`<path d="M0 0L5 5&quot;/&gt;&lt;script&gt;alert(1)&lt;/script&gt;"/><rect width="1" height="1"/>`));
+    expect(JSON.stringify(r)).not.toContain("script");
+    expect(r.losses).toContainEqual(expect.objectContaining({ kind: "refused", element: "path", attribute: "d" }));
+  });
+
+  it("nested translucent groups over many shapes stay fast", () => {
+    const rects = Array.from({ length: 1999 }, (_, i) => `<rect x="${(i % 40) * 3}" y="${Math.floor(i / 40) * 3}" width="1" height="1"/>`).join("");
+    const xml = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">${'<g opacity=".9">'.repeat(250)}${rects}${"</g>".repeat(250)}</svg>`;
+    const start = performance.now();
+    normalizeSvg(xml);
+    expect(performance.now() - start).toBeLessThan(300);
+  });
+
+  it("a transform on the root <svg> is applied", () => {
+    const r = normalizeSvg(svg(`<rect width="5" height="5"/>`).replace("<svg ", '<svg transform="scale(0.5)" '));
+    expect(r.ok && r.value.paths[0].transform).toEqual([0.5, 0, 0, 0.5, 0, 0]);
+  });
+
+  it("<use> of a symbol with no size fills the viewport", () => {
+    const r = normalizeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><symbol id="s" viewBox="0 0 100 100"><rect width="100" height="100"/></symbol><use href="#s"/></svg>`);
+    expect(r.ok && r.value.paths[0].transform).toEqual([0.1, 0, 0, 0.1, 0, 0]);
+  });
+
+  it("a symbol stretched with preserveAspectRatio none is named", () => {
+    const r = normalizeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><symbol id="s" viewBox="0 0 10 20" preserveAspectRatio="none"><rect width="10" height="20"/></symbol><use href="#s" width="10" height="10"/></svg>`);
+    expect(r.losses).toContainEqual(expect.objectContaining({ element: "symbol", attribute: "preserveAspectRatio" }));
+  });
 });

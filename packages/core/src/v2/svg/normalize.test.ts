@@ -163,4 +163,8 @@ describe("normalizeSvg", () => {
     expect(r.ok).toBe(true);
     expect(r.losses).toEqual([]);
   });
+  it("a frame-sized clip path with a hole is not the frame clip", () => {
+    const r = normalizeSvg(svg(`<clipPath id="a"><path clip-rule="evenodd" d="M0 0h100v100h-100zM40 40h20v20h-20z"/></clipPath><g clip-path="url(#a)"><rect width="99" height="99"/></g>`));
+    expect(r.ok).toBe(false);
+  });
 });

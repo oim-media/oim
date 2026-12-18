@@ -234,14 +234,43 @@ function isFrameClip(clip: SvgNode | undefined, ctx: Context): boolean {
   if (r.transform) return false;
   const [vx, vy, vw, vh] = ctx.viewBox;
   if (shape.name === "path") {
-    // Only a plain box: moves and straight horizontal/vertical lines.
-    if (!/^[\sMmHhVvZz\d.,eE+-]+$/.test(r.d ?? "")) return false;
-    const [x0, y0, x1, y1] = boxOf(r.d!, IDENTITY);
-    return x0 <= vx && y0 <= vy && x1 >= vx + vw && y1 >= vy + vh;
+    const box = singleBox(r.d ?? "");
+    return box !== null && box[0] <= vx && box[1] <= vy && box[2] >= vx + vw && box[3] >= vy + vh;
   }
   if (shape.name !== "rect") return false;
   const n = (v: string | undefined, key: string) => ctx.length(v, key, "rect");
   return n(r.x, "x") <= vx && n(r.y, "y") <= vy && n(r.x, "x") + n(r.width, "width") >= vx + vw && n(r.y, "y") + n(r.height, "height") >= vy + vh;
+}
+
+/** The bounds of a path that is exactly one closed axis-aligned rectangle, or null. */
+function singleBox(d: string): [number, number, number, number] | null {
+  const commands = [...d.matchAll(/([MmHhVvZz])([^MmHhVvZz]*)/g)];
+  if (/[^\sMmHhVvZz\d.,eE+-]/.test(d) || commands.length < 5 || commands[0][1].toUpperCase() !== "M") return null;
+  const start = numbersIn(commands[0][2]);
+  if (start.length !== 2) return null;
+  const points: [number, number][] = [[start[0], start[1]]];
+  let [x, y] = start;
+  let closed = false;
+  for (const [, cmd, args] of commands.slice(1)) {
+    if (closed) return null;
+    if (cmd === "Z" || cmd === "z") {
+      closed = true;
+      continue;
+    }
+    const n = numbersIn(args);
+    if (n.length !== 1 || cmd === "M" || cmd === "m") return null;
+    if (cmd === "H") x = n[0];
+    else if (cmd === "h") x += n[0];
+    else if (cmd === "V") y = n[0];
+    else y += n[0];
+    points.push([x, y]);
+  }
+  if (points.length === 5 && points[4][0] === points[0][0] && points[4][1] === points[0][1]) points.pop();
+  if (points.length !== 4 || !(closed || commands.length === 5)) return null;
+  const xs = new Set(points.map((p) => p[0]));
+  const ys = new Set(points.map((p) => p[1]));
+  if (xs.size !== 2 || ys.size !== 2 || new Set(points.map(String)).size !== 4) return null;
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
 function expandUse(node: SvgNode, state: State, ctx: Context): void {

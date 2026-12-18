@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-117.7 -50 900.1 900.1" fill="none" role="img" aria-label="OIM">
+  <style>
+    :root { color: #FFFFFF; }
+    @media (prefers-color-scheme: light) {
+      :root { color: #18181B; }
+    }
+  </style>
+  <!--
+    Marca OIM. Tu dibujo exacto: la O con capas hacia el fondo.
+    NO se ha redibujado nada - misma geometria, mismas capas, misma
+    perspectiva-. Solo se ha corregido lo que impedia usarla en cualquier
+    sitio:
+
+      1. viewBox CUADRADO y centrado. El original era 664x800, y cada hueco
+         que pide un logo -favicon, avatar, icono de app- es cuadrado, asi que
+         cualquier sistema le metia relleno asimetrico o lo recortaba. Se
+         cambia el encuadre, no las formas.
+
+      2. `currentColor` en vez del color horneado. El original traia
+         #1D1810 / #12100E / #000000, y por eso era INVISIBLE sobre el fondo
+         del sitio (#151619): contraste 1.03:1. Ahora el color lo pone el CSS
+         de donde este, asi que el mismo fichero sirve en oscuro, en claro,
+         invertido dentro de un boton y en un correo.
+
+      3. Un solo color. Los tres negros distaban 1.19:1 entre si - por debajo
+         de lo que el ojo separa-, asi que ya se veian como uno. Unificarlos
+         no pierde nada y hace que la marca funcione en un sello, un bordado o
+         un favicon.
+
+      4. Trazo subido de 20 a 34. El original era el 4% del ancho y se
+         evaporaba por debajo de 32px.
+
+    Para 32px y menos, usar `oim-marca-simple.svg`: tres capas no caben en un
+    favicon, y eso no se arregla afinando el trazo.
+  -->
+  <g fill="none" stroke="currentColor" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+    <rect transform="matrix(0.238666549324989,-0.971101582050323,0.971101582050323,0.238666549324989,332.342487758478,400.077054363429)"
+          x="-338.95" y="-246.47" width="677.9" height="492.94" rx="100" ry="100" />
+    <rect transform="matrix(0.238666549324989,-0.971101582050323,0.971101582050323,0.238666549324989,332.342487758478,400.077054363429)"
+          x="-230.14" y="-147.25" width="460.29" height="294.49" />
+    <rect transform="matrix(0.238666549324989,-0.971101582050323,0.971101582050323,0.238666549324989,358.796326458362,449.196434636686)"
+          x="-188.76" y="-109.83" width="377.52" height="219.67" />
+    <rect transform="matrix(0.238666549324989,-0.971101582050323,0.971101582050323,0.238666549324989,383.802755825113,499.169326547529)"
+          x="-146.85" y="-73.62" width="293.7" height="147.25" />
+  </g>
+</svg>

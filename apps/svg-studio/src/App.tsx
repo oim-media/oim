@@ -521,8 +521,18 @@ export default function App() {
         return result;
       }
 
+      let hydrated: SvgDocument;
+      try {
+        hydrated = hydrateDocumentFromSvg(result.optimizedXml);
+      } catch (err) {
+        // The engine refuses what OIM cannot draw; say why instead of failing silently.
+        const reason = err instanceof Error ? err.message : String(err);
+        setPipelineBlockedError(reason);
+        showToast(reason);
+        setAudit(result.audit);
+        return { ...result, ok: false, blockedReason: reason };
+      }
       setPipelineBlockedError(null);
-      const hydrated = hydrateDocumentFromSvg(result.optimizedXml);
       const curHistory = latestStateRef.current.history;
       const nextHistory: HistoryState = {
         past: options?.commitHistory === false ? curHistory.past : [...curHistory.past.slice(-39), curHistory.present],
@@ -558,7 +568,7 @@ export default function App() {
       }
       return result;
     },
-    []
+    [showToast]
   );
 
   // Measure real SVG path lengths & edge margins when activeSvgXml updates (debounced during rapid drags)

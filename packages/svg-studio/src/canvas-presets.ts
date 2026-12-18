@@ -69,7 +69,7 @@ export const CANVAS_PRESETS: CanvasPreset[] = [
   },
   {
     id: 'oim-square-1080',
-    name: 'Cuadrado OIM (1:1)',
+    name: 'Cuadrado (1:1)',
     shortLabel: '1080 × 1080',
     width: 1080,
     height: 1080,
@@ -77,7 +77,7 @@ export const CANVAS_PRESETS: CanvasPreset[] = [
   },
   {
     id: 'oim-poster-4x5',
-    name: 'Póster OIM (4:5)',
+    name: 'Póster (4:5)',
     shortLabel: '1080 × 1350',
     width: 1080,
     height: 1350,
@@ -85,7 +85,7 @@ export const CANVAS_PRESETS: CanvasPreset[] = [
   },
   {
     id: 'oim-wide-16x9',
-    name: 'Panorámico OIM (16:9)',
+    name: 'Panorámico (16:9)',
     shortLabel: '1920 × 1080',
     width: 1920,
     height: 1080,

@@ -486,12 +486,11 @@ export function LeftStudioPanel({
       {/* ==================== TAB 2: CREATE (LETTERING / ICONS / TEXTURES) ==================== */}
       {activeTab === 'create' && (
         <div className="flex-1 flex flex-col overflow-hidden text-xs">
-          <div className="px-2.5 py-2 border-b border-[var(--ui-border)] grid grid-cols-3 gap-1 bg-[var(--ui-surface-subtle)]">
+          <div className="px-2.5 py-2 border-b border-[var(--ui-border)] grid grid-cols-2 gap-1 bg-[var(--ui-surface-subtle)]">
             {(
               [
                 { id: 'lettering', label: t.subLettering },
                 { id: 'icons', label: t.subIcons },
-                { id: 'textures', label: t.subTextures },
               ] as const
             ).map((sub) => (
               <button

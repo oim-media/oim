@@ -3,6 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
+import { toCleanSvg } from './engine/cleanExport';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
@@ -1800,10 +1801,14 @@ export default function App() {
           decimalPrecision: st.pipelineOptions.decimalPrecision,
           includeCanonicalPivot: true,
         });
-        const svg = sanitizeSvgForOimPlayer(rawSvg).xml;
+        // The editor only ever receives the core's clean output.
+        const clean = toCleanSvg(rawSvg);
+        if (!clean.ok) throw new Error(clean.reason);
+        const svg = clean.xml;
         const svgByLang: Partial<Record<LangCode, string>> = {};
         for (const [l, xml] of Object.entries(st.svgRawXmlByLang) as [LangCode, string | undefined][]) {
-          if (xml) svgByLang[l] = sanitizeSvgForOimPlayer(xml).xml;
+          const r = xml ? toCleanSvg(xml) : null;
+          if (r?.ok) svgByLang[l] = r.xml;
         }
         return { svg, svgByLang, audit: st.audit };
       },

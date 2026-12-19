@@ -36,6 +36,7 @@ import {
 import { rasterizeSvgToPng } from '../engine/domSvgUtils';
 import { buildOimSvgCommitMessage } from '../engine/externalBridge';
 import { UI_COPY, type UiLocale } from '../engine/uiLocale';
+import { toCleanSvg } from '../engine/cleanExport';
 
 interface ExportOimModalProps {
   open: boolean;
@@ -82,7 +83,7 @@ export function ExportOimModal({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [pngExporting, setPngExporting] = useState(false);
   const [pluginSentBanner, setPluginSentBanner] = useState<string | null>(null);
-  const [playerCompatibleExport, setPlayerCompatibleExport] = useState(true);
+  const playerCompatibleExport = true;
 
   // Strictly validate ONLY active languages (never ask for inactive FR/PT/IT)
   const activeLangs = useMemo(() => {
@@ -103,19 +104,18 @@ export function ExportOimModal({
     return [...set];
   }, [svgRawXml, svgRawXmlByLang]);
 
-  const effectiveSvgXml = useMemo(() => {
-    if (!playerCompatibleExport || playerUnsupported.length === 0) return svgRawXml;
-    return sanitizeSvgForOimPlayer(svgRawXml).xml;
-  }, [svgRawXml, playerCompatibleExport, playerUnsupported.length]);
+  // Every download and payload is the core's clean output: flat paths, nothing the .oim would lose.
+  const clean = useMemo(() => toCleanSvg(svgRawXml), [svgRawXml]);
+  const effectiveSvgXml = clean.ok ? clean.xml : '';
 
   const effectiveSvgXmlByLang = useMemo<Partial<Record<LangCode, string>>>(() => {
-    if (!playerCompatibleExport || playerUnsupported.length === 0) return svgRawXmlByLang;
     const next: Partial<Record<LangCode, string>> = {};
     for (const [lang, xml] of Object.entries(svgRawXmlByLang) as [LangCode, string | undefined][]) {
-      if (xml) next[lang] = sanitizeSvgForOimPlayer(xml).xml;
+      const r = xml ? toCleanSvg(xml) : null;
+      if (r?.ok) next[lang] = r.xml;
     }
     return next;
-  }, [svgRawXmlByLang, playerCompatibleExport, playerUnsupported.length]);
+  }, [svgRawXmlByLang]);
 
   const accessibility = useMemo(
     () => validateOimAccessibility(meta.alt, activeLangs, meta.decorative),
@@ -180,8 +180,8 @@ export function ExportOimModal({
 
   if (!open) return null;
 
-  const canExportCleanSvg = !audit.hasTextTags;
-  const canExportMcp = accessibility.valid && !audit.hasTextTags;
+  const canExportCleanSvg = clean.ok && !audit.hasTextTags;
+  const canExportMcp = clean.ok && accessibility.valid && !audit.hasTextTags;
   const canCopyActive = activeOutput === 'clean_svg' ? canExportCleanSvg : canExportMcp;
 
   const handleCopy = async (key: string, text: string) => {
@@ -452,36 +452,14 @@ export function ExportOimModal({
                 </div>
               )}
 
-              {playerUnsupported.length > 0 && (
+              {!clean.ok && (
                 <div
-                  data-testid="export-player-warning"
-                  className="p-2.5 rounded bg-[var(--ui-surface-muted)] border border-[var(--ui-border-strong)] text-xs text-[var(--ui-fg)] space-y-2"
+                  data-testid="export-refused"
+                  role="alert"
+                  className="p-2.5 rounded bg-[var(--ui-surface-muted)] border border-[var(--ui-border-strong)] text-xs text-[var(--ui-fg)] flex items-start gap-1.5"
                 >
-                  <div className="flex items-start gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                    <div className="space-y-0.5">
-                      <div className="font-semibold">
-                        Efectos no soportados por el player de OIM
-                      </div>
-                      <p className="text-[11px] text-[var(--ui-fg-secondary)] leading-snug">
-                        Detectado: {playerUnsupported.join(', ')}. El player no dibuja estos efectos.
-                      </p>
-                    </div>
-                  </div>
-                  <label className="flex items-start gap-2 text-[11px] text-[var(--ui-fg)] cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      data-testid="export-player-compat-toggle"
-                      checked={playerCompatibleExport}
-                      onChange={(e) => setPlayerCompatibleExport(e.target.checked)}
-                      className="mt-0.5 accent-[var(--ui-accent)]"
-                    />
-                    <span>
-                      {playerCompatibleExport
-                        ? 'Exportando copia compatible (efectos omitidos solo en la exportación; el editor conserva tu diseño).'
-                        : 'Manteniendo efectos no soportados (el SVG exportado depende de ellos).'}
-                    </span>
-                  </label>
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{clean.reason}</span>
                 </div>
               )}
 
@@ -489,9 +467,7 @@ export function ExportOimModal({
                 <div className="p-2.5 rounded bg-[var(--ui-surface-muted)] border border-[var(--ui-border-strong)] text-xs text-[var(--ui-fg)] flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 shrink-0" />
                   <span>
-                    {playerUnsupported.length > 0 && !playerCompatibleExport
-                      ? 'Listo para exportar con advertencias de compatibilidad del player.'
-                      : t.exportReady}
+                    {t.exportReady}
                   </span>
                 </div>
               )}

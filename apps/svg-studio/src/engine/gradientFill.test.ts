@@ -62,4 +62,13 @@ describe('gradientFill', () => {
     expect(newGradientId(defs, 'a')).toBe('grad-a-2');
     expect(newGradientId('', 'a')).toBe('grad-a');
   });
+
+  it('escapes colour and id so they cannot inject markup', () => {
+    const defs = writeGradient('', 'a"b', {
+      ...G,
+      stops: [{ offset: 0, color: '#fff"/><script>x</script><stop x="', opacity: 1 }, G.stops[1]],
+    });
+    expect(defs).not.toContain('<script>');
+    expect(defs).toContain('id="a&quot;b"');
+  });
 });

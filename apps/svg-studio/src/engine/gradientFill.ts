@@ -41,6 +41,9 @@ function fraction(value: string | null, fallback: number): number {
   return value.trim().endsWith('%') ? n / 100 : n;
 }
 
+const esc = (v: string) =>
+  v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 const round = (n: number) => Math.round(n * 10000) / 10000;
 
 export function gradientIdOf(fill: string | undefined | null): string | null {
@@ -76,14 +79,14 @@ function serialize(id: string, g: FillGradient): string {
     .sort((a, b) => a.offset - b.offset)
     .map(
       (s) =>
-        `<stop offset="${round(s.offset)}" stop-color="${s.color}"${s.opacity < 1 ? ` stop-opacity="${round(s.opacity)}"` : ''}/>`
+        `<stop offset="${round(s.offset)}" stop-color="${esc(s.color)}"${s.opacity < 1 ? ` stop-opacity="${round(s.opacity)}"` : ''}/>`
     )
     .join('');
-  if (g.type === 'radial') return `<radialGradient id="${id}" cx="0.5" cy="0.5" r="0.5">${stops}</radialGradient>`;
+  if (g.type === 'radial') return `<radialGradient id="${esc(id)}" cx="0.5" cy="0.5" r="0.5">${stops}</radialGradient>`;
   const rad = (g.angle * Math.PI) / 180;
   const cx = Math.cos(rad) / 2;
   const cy = Math.sin(rad) / 2;
-  return `<linearGradient id="${id}" x1="${round(0.5 - cx)}" y1="${round(0.5 - cy)}" x2="${round(0.5 + cx)}" y2="${round(0.5 + cy)}">${stops}</linearGradient>`;
+  return `<linearGradient id="${esc(id)}" x1="${round(0.5 - cx)}" y1="${round(0.5 - cy)}" x2="${round(0.5 + cx)}" y2="${round(0.5 + cy)}">${stops}</linearGradient>`;
 }
 
 /**

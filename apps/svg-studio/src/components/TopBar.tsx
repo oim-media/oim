@@ -10,12 +10,9 @@ import {
   ShieldAlert,
   AlertTriangle,
   Download,
-  Terminal,
   Upload,
-  Image as ImageIcon,
   Send,
   FilePlus2,
-  Crop,
   Sun,
   Moon,
 } from 'lucide-react';
@@ -36,7 +33,6 @@ interface TopBarProps {
   onRedo: () => void;
   onOpenNewDocument: () => void;
   onImportSvgFile: (file: File) => void;
-  onNormalizeCanonical: () => void;
   audit: AuditReport;
   onOpenExport: () => void;
   onPluginCommit: () => void;
@@ -56,7 +52,6 @@ export function TopBar({
   onRedo,
   onOpenNewDocument,
   onImportSvgFile,
-  onNormalizeCanonical,
   audit,
   onOpenExport,
   onPluginCommit,
@@ -162,20 +157,6 @@ export function TopBar({
           />
         </label>
 
-        <button
-          type="button"
-          data-testid="topbar-canonical-btn"
-          onClick={onNormalizeCanonical}
-          title={
-            uiLocale === 'en'
-              ? 'Normalize viewBox to integers 0 0 W H and bake transforms'
-              : 'Normalizar viewBox a enteros 0 0 W H y hornear transformaciones'
-          }
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] hover:bg-[var(--ui-hover)] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Crop className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>{t.canonical}</span>
-        </button>
       </div>
 
       {/* Zone 3: Audit Status + EN/ES Locale + Theme Switch + Bridge + Primary Action */}

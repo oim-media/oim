@@ -18,7 +18,6 @@ import {
   validateOimAccessibility,
   buildOimExportPayload,
   buildOimBatchDesignPayload,
-  simplifySvgForLottie,
   hardenSvgFiltersForSafari,
   sanitizeDefsInnerWithAllowlist,
   detectOimPlayerUnsupported,
@@ -125,17 +124,13 @@ test('optimizeSvgAst strips comments, metadata, default/editor attrs, deduplicat
   assert.ok(optimizedXml.length < messy.length * 0.75);
 });
 
-test('Safari filter hardening and Lottie simplification work cleanly', () => {
+test('Safari filter hardening works cleanly', () => {
   const rawFilter = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><filter id="f1"><feTurbulence numOctaves="6"/></filter></defs><rect filter="url(#f1)" fill="url(#g1)"/></svg>`;
   const hardened = hardenSvgFiltersForSafari(rawFilter);
   assert.ok(hardened.includes('color-interpolation-filters="sRGB"'));
   assert.ok(hardened.includes('numOctaves="3"'));
   assert.ok(hardened.includes('width="120%"'));
 
-  const lottie = simplifySvgForLottie(hardened, '#E8FF00');
-  assert.equal(lottie.includes('<filter'), false);
-  assert.equal(lottie.includes('filter="url'), false);
-  assert.ok(lottie.includes('fill="#E8FF00"'));
 });
 
 test('OIM accessibility validation and strict Outline vs Own-Style oim_batch_design builder enforce contract', () => {

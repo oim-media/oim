@@ -22,7 +22,8 @@
     "@fontsource/asap": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/syne": "^5.3.1",
-    "dompurify": "^3.5.1"
+    "dompurify": "^3.5.1",
+    "@oim-media/color-field": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

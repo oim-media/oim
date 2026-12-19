@@ -3,6 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
+import { ColorField } from "@oim-media/color-field";
 import React, { useRef, useState } from 'react';
 import {
   Layers,
@@ -22,7 +23,6 @@ import {
   Upload,
   Globe,
   AlertTriangle,
-  CheckCircle2,
   ShieldAlert,
   Square,
   Circle,
@@ -79,7 +79,6 @@ interface LeftStudioPanelProps {
   onIconConfigChange: (patch: Partial<IconConfig>) => void;
   onGenerateIconNow: () => void;
   totalPathLength: number;
-  onSimplifyLottie: () => void;
   textureConfig: TextureConfig;
   onTextureConfigChange: (patch: Partial<TextureConfig>) => void;
   // XML / AST
@@ -201,8 +200,6 @@ export function LeftStudioPanel({
   iconConfig,
   onIconConfigChange,
   onGenerateIconNow,
-  totalPathLength,
-  onSimplifyLottie,
   textureConfig,
   onTextureConfigChange,
   rawXmlDraft,
@@ -795,26 +792,16 @@ export function LeftStudioPanel({
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="flex items-center justify-between bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] rounded px-2 py-1">
-                      <span className="text-[11px] text-[var(--ui-fg-muted)]">Color 1</span>
-                      <input
-                        type="color"
-                        value={lettering.fillColor}
-                        onChange={(e) => onLetteringChange({ fillColor: e.target.value })}
-                        className="w-6 h-5 bg-transparent cursor-pointer"
-                      />
-                    </label>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] rounded px-2 py-1">
+                      <span className="shrink-0 whitespace-nowrap text-[11px] text-[var(--ui-fg-muted)]">Color 1</span>
+                      <ColorField compact size="sm" value={lettering.fillColor} onChange={(v) => onLetteringChange({ fillColor: v })} />
+                    </div>
                     {lettering.fillMode !== 'solid' && (
-                      <label className="flex items-center justify-between bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] rounded px-2 py-1">
-                        <span className="text-[11px] text-[var(--ui-fg-muted)]">Color 2</span>
-                        <input
-                          type="color"
-                          value={lettering.fillColor2}
-                          onChange={(e) => onLetteringChange({ fillColor2: e.target.value })}
-                          className="w-6 h-5 bg-transparent cursor-pointer"
-                        />
-                      </label>
+                      <div className="flex items-center justify-between gap-2 bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] rounded px-2 py-1">
+                        <span className="shrink-0 whitespace-nowrap text-[11px] text-[var(--ui-fg-muted)]">Color 2</span>
+                        <ColorField compact size="sm" value={lettering.fillColor2} onChange={(v) => onLetteringChange({ fillColor2: v })} />
+                      </div>
                     )}
                   </div>
                 </section>
@@ -927,16 +914,11 @@ export function LeftStudioPanel({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="flex items-center justify-between bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] rounded px-2 py-1">
-                      <span className="text-[11px] text-[var(--ui-fg-muted)]">Stroke</span>
-                      <input
-                        type="color"
-                        value={iconConfig.strokeColor}
-                        onChange={(e) => onIconConfigChange({ strokeColor: e.target.value })}
-                        className="w-6 h-5 bg-transparent cursor-pointer"
-                      />
-                    </label>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] rounded px-2 py-1">
+                      <span className="shrink-0 whitespace-nowrap text-[11px] text-[var(--ui-fg-muted)]">Stroke</span>
+                      <ColorField compact size="sm" value={iconConfig.strokeColor} onChange={(v) => onIconConfigChange({ strokeColor: v })} />
+                    </div>
                     <select
                       aria-label="strokeColorRole"
                       value={iconConfig.strokeColorRole}
@@ -962,31 +944,6 @@ export function LeftStudioPanel({
                   </button>
                 </section>
 
-                <section className="space-y-2 border-t border-[var(--ui-border)] pt-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[var(--ui-fg-secondary)]">Trim &amp; Lottie</span>
-                    <span className="text-[11px] text-[var(--ui-fg)] tabular-nums">
-                      {totalPathLength}u
-                    </span>
-                  </div>
-                  {audit.lottieCompatible ? (
-                    <div className="p-2 rounded bg-[var(--ui-surface-muted)] border border-[var(--ui-border-strong)] text-[11px] text-[var(--ui-fg)] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>Compatible con Lottie y trimDuration.</span>
-                    </div>
-                  ) : (
-                    <div className="p-2 rounded bg-[var(--ui-surface-muted)] border border-[var(--ui-border-strong)] text-[11px] text-[var(--ui-fg)] space-y-1.5">
-                      <div>Bloqueadores: {audit.lottieBlockers.join(', ')}.</div>
-                      <button
-                        type="button"
-                        onClick={onSimplifyLottie}
-                        className="w-full py-1 px-2 rounded bg-[var(--ui-surface-muted)] hover:bg-[var(--ui-surface-muted)] border border-[var(--ui-border-strong)] text-[var(--ui-fg)] font-semibold cursor-pointer"
-                      >
-                        Simplificar a Hex limpio
-                      </button>
-                    </div>
-                  )}
-                </section>
               </>
             )}
 

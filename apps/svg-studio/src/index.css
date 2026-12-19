@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@oim-media/color-field/styles.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -36,6 +37,20 @@
   --ui-gizmo-fill: #ffffff;
   --ui-gizmo-tint: rgba(17, 17, 17, 0.08);
   --ui-artboard-shadow: 0 2px 14px rgba(0, 0, 0, 0.08);
+}
+
+/* The editor's colour picker reads the editor's token names; point them at ours (both themes). */
+:root,
+.dark {
+  --primary: var(--ui-accent);
+  --primary-soft: var(--ui-active-bg);
+  --primary-fill: var(--ui-accent);
+  --primary-fill-hover: var(--ui-accent-hover);
+  --text: var(--ui-fg);
+  --text-muted: var(--ui-fg-muted);
+  --border: var(--ui-border);
+  --bg: var(--ui-bg);
+  --bg-elevated: var(--ui-surface-muted);
 }
 
 .dark {

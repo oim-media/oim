@@ -3,24 +3,22 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import { ColorField } from "@oim-media/color-field";
+import { useEffect, useMemo, useState } from 'react';
 import {
   Sliders,
   ShieldCheck,
   Bot,
-  FileCode2,
   AlertTriangle,
   AlertCircle,
   Info,
   Copy,
   Check,
-  Download,
   Wrench,
   Crosshair,
   Spline,
   Sparkles,
   Maximize,
-  Globe,
 } from 'lucide-react';
 import type {
   AuditReport,
@@ -156,16 +154,11 @@ export function RightInspectorPanel({
   svgRawXml,
   svgRawXmlByLang,
   exportMeta,
-  isPluginMode,
-  onOpenExportModal,
-  onPluginCommit,
   uiLocale = 'es',
 }: RightInspectorPanelProps) {
   const t = UI_COPY[uiLocale];
   const [inspectorScope, setInspectorScope] = useState<'global' | 'layer'>('global');
-  const [copiedSvg, setCopiedSvg] = useState(false);
   const [copiedMcpKey, setCopiedMcpKey] = useState<'config' | 'call' | null>(null);
-  const [playerCompatibleQuickExport, setPlayerCompatibleQuickExport] = useState(true);
 
   const selectedLayer = useMemo(() => {
     if (selectedLayerIds.length !== 1) return null;
@@ -216,11 +209,6 @@ export function RightInspectorPanel({
     [svgRawXml]
   );
 
-  const quickExportSvgXml = useMemo(() => {
-    if (!playerCompatibleQuickExport || quickPlayerUnsupported.length === 0) return svgRawXml;
-    return sanitizeSvgForOimPlayer(svgRawXml).xml;
-  }, [svgRawXml, playerCompatibleQuickExport, quickPlayerUnsupported.length]);
-
   const mcpActiveLangs = useMemo(() => {
     const keys = Object.keys(svgRawXmlByLang) as LangCode[];
     if (keys.length > 0) return keys;
@@ -260,25 +248,7 @@ export function RightInspectorPanel({
     }
   };
 
-  const quickCopySvg = async () => {
-    try {
-      await navigator.clipboard.writeText(quickExportSvgXml);
-      setCopiedSvg(true);
-      setTimeout(() => setCopiedSvg(false), 1500);
-    } catch {
-      // ignore
-    }
-  };
 
-  const quickDownloadSvg = () => {
-    const blob = new Blob([quickExportSvgXml], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${exportMeta.id || 'oim-asset'}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   const g = doc.global;
 
@@ -295,7 +265,6 @@ export function RightInspectorPanel({
             { id: 'inspector', label: t.tabInspector, icon: Sliders },
             { id: 'audit', label: t.tabAudit, icon: ShieldCheck },
             { id: 'agent', label: t.tabAgent, icon: Bot },
-            { id: 'export', label: t.tabOutput, icon: FileCode2 },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -1200,59 +1169,21 @@ export function RightInspectorPanel({
                 <section className="space-y-2 border-t border-[var(--ui-border)] pt-3">
                   <span className="font-semibold text-[var(--ui-fg-secondary)]">Relleno &amp; Trazo</span>
 
-                  <div className="grid grid-cols-3 gap-1.5 items-end">
-                    <div className="col-span-2">
-                      <label htmlFor="layer-fill" className="block text-[10px] text-[var(--ui-fg-muted)]">
-                        fill (hex / none / currentColor / var)
-                      </label>
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <input
-                          type="color"
-                          aria-label="Selector color fill"
-                          value={
-                            selectedLayer.fill?.startsWith('#') && selectedLayer.fill.length === 7
-                              ? selectedLayer.fill
-                              : '#E8FF00'
-                          }
-                          onChange={(e) => onUpdateLayer(selectedLayer.id, { fill: e.target.value }, true)}
-                          className="w-6 h-6 bg-transparent cursor-pointer shrink-0"
-                        />
-                        <input
-                          id="layer-fill"
-                          type="text"
-                          value={selectedLayer.fill ?? ''}
-                          placeholder="none"
-                          onChange={(e) => onUpdateLayer(selectedLayer.id, { fill: e.target.value }, true)}
-                          className="flex-1 min-w-0 bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] rounded px-1.5 py-1 text-[11px] text-[var(--ui-fg)]"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label htmlFor="layer-fill-op" className="block text-[10px] text-[var(--ui-fg-muted)]">
-                        fill-op
-                      </label>
-                      <input
-                        id="layer-fill-op"
-                        type="number"
-                        min={0}
-                        max={1}
-                        step={0.05}
-                        value={selectedLayer.fillOpacity ?? '1'}
-                        onChange={(e) => onUpdateLayer(selectedLayer.id, { fillOpacity: e.target.value }, true)}
-                        className="w-full bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] rounded px-1.5 py-1 text-[11px] tabular-nums text-[var(--ui-fg)]"
-                      />
-                    </div>
+                  <div>
+                    <span className="block text-[10px] text-[var(--ui-fg-muted)]">fill</span>
+                    <ColorField
+                      compact
+                      size="sm"
+                      allowTransparent
+                      value={selectedLayer.fill ?? 'none'}
+                      onChange={(v) => onUpdateLayer(selectedLayer.id, { fill: v }, true)}
+                      opacityValue={Math.round(Number(selectedLayer.fillOpacity ?? 1) * 100)}
+                      onOpacityChange={(o) => onUpdateLayer(selectedLayer.id, { fillOpacity: String(o / 100) }, true)}
+                    />
                   </div>
 
                   {/* Quick OIM CSS Palette chips for fill */}
                   <div className="flex flex-wrap gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onUpdateLayer(selectedLayer.id, { fill: 'none' }, true)}
-                      className="px-1.5 py-0.5 rounded bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] text-[10px] text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)] cursor-pointer"
-                    >
-                      none
-                    </button>
                     <button
                       type="button"
                       onClick={() => onUpdateLayer(selectedLayer.id, { fill: 'currentColor' }, true)}
@@ -1276,30 +1207,15 @@ export function RightInspectorPanel({
 
                   <div className="grid grid-cols-3 gap-1.5 items-end pt-1">
                     <div className="col-span-2">
-                      <label htmlFor="layer-stroke" className="block text-[10px] text-[var(--ui-fg-muted)]">
-                        stroke
-                      </label>
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <input
-                          type="color"
-                          aria-label="Selector color stroke"
-                          value={
-                            selectedLayer.stroke?.startsWith('#') && selectedLayer.stroke.length === 7
-                              ? selectedLayer.stroke
-                              : '#38BDF8'
-                          }
-                          onChange={(e) => onUpdateLayer(selectedLayer.id, { stroke: e.target.value }, true)}
-                          className="w-6 h-6 bg-transparent cursor-pointer shrink-0"
-                        />
-                        <input
-                          id="layer-stroke"
-                          type="text"
-                          value={selectedLayer.stroke ?? ''}
-                          placeholder="none"
-                          onChange={(e) => onUpdateLayer(selectedLayer.id, { stroke: e.target.value }, true)}
-                          className="flex-1 min-w-0 bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] rounded px-1.5 py-1 text-[11px] text-[var(--ui-fg)]"
-                        />
-                      </div>
+                      <span className="block text-[10px] text-[var(--ui-fg-muted)]">stroke</span>
+                      <ColorField
+                        compact
+                        size="sm"
+                        allowTransparent
+                        alphaInColor
+                        value={selectedLayer.stroke ?? 'none'}
+                        onChange={(v) => onUpdateLayer(selectedLayer.id, { stroke: v }, true)}
+                      />
                     </div>
                     <div>
                       <label htmlFor="layer-stroke-w" className="block text-[10px] text-[var(--ui-fg-muted)]">
@@ -1831,82 +1747,6 @@ export function RightInspectorPanel({
         </div>
       )}
 
-      {/* ==================== TAB 4: QUICK CLEAN SVG & PLUGIN OUTPUT ==================== */}
-      {activeTab === 'export' && (
-        <div className="flex-1 flex flex-col overflow-hidden p-3.5 space-y-3 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-[var(--ui-fg-secondary)]">{t.outputTitle}</span>
-            <span className="inline-flex items-center gap-1 text-[10px] text-[var(--ui-fg)]">
-              <Globe className="w-3 h-3" />
-              {Object.keys(svgRawXmlByLang).length || 1} idioma(s)
-            </span>
-          </div>
-
-          {quickPlayerUnsupported.length > 0 && (
-            <div
-              data-testid="quick-export-player-warning"
-              className="p-2.5 rounded bg-[var(--ui-surface-muted)] border border-[var(--ui-border-strong)] text-[11px] text-[var(--ui-fg)] space-y-1.5"
-            >
-              <div className="flex items-start gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>
-                  No soportado por el player de OIM: {quickPlayerUnsupported.join(', ')}.
-                </span>
-              </div>
-              <label className="flex items-center gap-1.5 text-[10px] text-[var(--ui-fg-secondary)] cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={playerCompatibleQuickExport}
-                  onChange={(e) => setPlayerCompatibleQuickExport(e.target.checked)}
-                  className="accent-[var(--ui-accent)]"
-                />
-                <span>Omitir en la exportación (el editor conserva los efectos)</span>
-              </label>
-            </div>
-          )}
-
-          <pre className="flex-1 bg-[var(--ui-surface-muted)] border border-[var(--ui-border)] rounded-lg p-2.5 font-mono text-[10px] leading-relaxed text-[var(--ui-fg-secondary)] overflow-auto whitespace-pre-wrap break-all">
-            {quickExportSvgXml}
-          </pre>
-
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={quickCopySvg}
-              className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded bg-[var(--ui-active-bg)] hover:bg-[var(--ui-hover-strong)] border border-[var(--ui-border-strong)] text-xs font-medium text-[var(--ui-fg)] cursor-pointer"
-            >
-              {copiedSvg ? <Check className="w-3.5 h-3.5 text-[var(--ui-fg)]" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedSvg ? t.copied : t.copySvg}</span>
-            </button>
-            <button
-              type="button"
-              onClick={quickDownloadSvg}
-              className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded bg-[var(--ui-surface-muted)] hover:border-[var(--ui-accent)] border border-[var(--ui-border)] text-xs font-medium text-[var(--ui-fg)] cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{t.downloadSvg}</span>
-            </button>
-          </div>
-
-          {isPluginMode ? (
-            <button
-              type="button"
-              onClick={onPluginCommit}
-              className="w-full py-2 px-3 rounded bg-[var(--ui-accent)] hover:bg-[var(--ui-accent-hover)] text-[var(--ui-accent-fg)] font-bold text-xs cursor-pointer"
-            >
-              {t.sendToOim}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenExportModal}
-              className="w-full py-2 px-3 rounded bg-[var(--ui-accent)] hover:bg-[var(--ui-accent-hover)] text-[var(--ui-accent-fg)] font-bold text-xs cursor-pointer"
-            >
-              {t.openExporter}
-            </button>
-          )}
-        </div>
-      )}
     </aside>
   );
 }

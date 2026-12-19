@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { toCleanSvg } from './engine/cleanExport';
+import { editorOrigins, hostWindow, isFromHost, postToHost } from './bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
@@ -218,7 +219,7 @@ const DEFAULT_EXPORT_META: OimExportMetadata = {
 function detectPluginMode(): boolean {
   if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);
-  if (params.get('mode') === 'plugin') return true;
+  if (params.get('mode') === 'plugin' || params.get('from') === 'oim') return true;
   if (params.get('standalone') === '1') return false;
   try {
     return (
@@ -339,7 +340,7 @@ export default function App() {
         svgY: number;
       }
   >(null);
-  const [allowedOrigins, setAllowedOrigins] = useState<string[]>(['https://studio.oim.media']);
+  const [allowedOrigins, setAllowedOrigins] = useState<string[]>(() => editorOrigins(import.meta.env.DEV));
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -1582,43 +1583,44 @@ export default function App() {
 
   const dispatchPluginCommit = useCallback(
     (explicitMsg?: OimPluginCommitMessage) => {
-      const msg = explicitMsg ?? buildPluginCommitMessage();
-      const stripped = msg.meta.playerUnsupportedRemoved ?? [];
-      if (window.parent && window.parent !== window) {
-        const targetOrigin = resolveTrustedHostOrigin({
-          loadedOrigin: pluginHostOriginRef.current,
-          referrer: typeof document !== 'undefined' ? document.referrer : '',
-          allowedOrigins,
-        });
-        if (!targetOrigin) {
-          showToast(
-            'Origen no autorizado para enviar OIM_SVG_COMMIT (añade el host en API Agentes).'
-          );
-          return;
-        }
-        window.parent.postMessage(msg, targetOrigin);
+      // Only the core's clean SVG goes back to the editor.
+      const st = latestStateRef.current;
+      const clean = toCleanSvg(
+        serializeDocumentToSvg(st.doc, { decimalPrecision: st.pipelineOptions.decimalPrecision })
+      );
+      if (!clean.ok) {
+        showToast(clean.reason);
+        return;
       }
-      const layerTag = msg.layerId ? ` · capa ${msg.layerId}` : '';
-      const suffix =
-        stripped.length > 0 ? ` · Omitidos (no soportados por player): ${stripped.join(', ')}` : '';
+      const msg = explicitMsg ?? { ...buildPluginCommitMessage(), svg: clean.xml };
+      const origin = pluginHostOriginRef.current;
+      if (!origin || postToHost(window, msg, origin) === 'closed') {
+        showToast(
+          uiLocale === 'en'
+            ? 'The OIM editor is no longer open. Download the SVG instead.'
+            : 'El editor de OIM ya no está abierto. Descarga el SVG.'
+        );
+        setExportModalOpen(true);
+        return;
+      }
+      const layerTag = msg.layerId ? ` · ${msg.layerId}` : '';
       showToast(
-        `SVG enviado al host OIM (${msg.viewBox.width}×${msg.viewBox.height}${layerTag}, ${msg.meta.bytesDeflateB64} B deflate)${suffix}.`
+        uiLocale === 'en'
+          ? `Sent to the OIM editor${layerTag}.`
+          : `Enviado al editor de OIM${layerTag}.`
       );
     },
-    [allowedOrigins, buildPluginCommitMessage, showToast]
+    [buildPluginCommitMessage, showToast, uiLocale]
   );
 
-  // Emit OIM_SVG_PLUGIN_READY on mount when inside iframe or plugin mode (never with targetOrigin '*')
+  // Tell the editor we are ready. Its origin is not known yet, so post to each trusted
+  // origin: the browser delivers only to the one that matches the host window.
   useEffect(() => {
     if (!isPluginMode) return;
-    if (window.parent && window.parent !== window) {
-      const targetOrigin = resolveTrustedHostOrigin({
-        loadedOrigin: pluginHostOriginRef.current,
-        referrer: typeof document !== 'undefined' ? document.referrer : '',
-        allowedOrigins,
-      });
-      if (!targetOrigin) return;
-      window.parent.postMessage({ type: 'OIM_SVG_PLUGIN_READY', version: '2.0.0' }, targetOrigin);
+    const host = hostWindow(window);
+    if (!host) return;
+    for (const origin of allowedOrigins) {
+      host.postMessage({ type: 'OIM_SVG_PLUGIN_READY', version: '2.0.0' }, origin);
     }
   }, [isPluginMode, allowedOrigins]);
 
@@ -1861,7 +1863,7 @@ export default function App() {
     window.OIM_SVG_FORGE = api;
 
     const handlePostMessage = async (event: MessageEvent) => {
-      if (!isAllowedPostMessageOrigin(event.origin, allowedOrigins)) return;
+      if (!isFromHost(event, window, allowedOrigins)) return;
       const data = event.data as Record<string, unknown> | null;
       if (!data || typeof data !== 'object') return;
 

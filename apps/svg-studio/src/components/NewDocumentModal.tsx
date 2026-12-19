@@ -26,6 +26,8 @@ interface NewDocumentModalProps {
   open: boolean;
   onClose: () => void;
   onCreateDocument: (options: NewDocumentOptions) => void;
+  /** Opens an existing .svg instead of starting a new document. */
+  onOpenFile?: (file: File) => void;
   uiLocale?: UiLocale;
 }
 
@@ -71,6 +73,7 @@ export function NewDocumentModal({
   open,
   onClose,
   onCreateDocument,
+  onOpenFile,
   uiLocale = 'es',
 }: NewDocumentModalProps) {
   const t = UI_COPY[uiLocale];
@@ -371,9 +374,27 @@ export function NewDocumentModal({
 
         {/* Footer */}
         <div className="px-4 py-3 border-t border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] flex items-center justify-between gap-2">
-          <span className="text-[11px] text-[var(--ui-fg-muted)]">
-            Reinicia capas, &lt;defs&gt; e historial Undo/Redo.
-          </span>
+          {onOpenFile ? (
+            <label className="px-3 py-1.5 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface-muted)] hover:bg-[var(--ui-active-bg)] text-xs text-[var(--ui-fg-secondary)] cursor-pointer">
+              {uiLocale === 'en' ? 'Open an .svg file' : 'Abrir un .svg'}
+              <input
+                type="file"
+                accept=".svg,image/svg+xml"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!f) return;
+                  onOpenFile(f);
+                  onClose();
+                }}
+              />
+            </label>
+          ) : (
+            <span className="text-[11px] text-[var(--ui-fg-muted)]">
+              Reinicia capas, &lt;defs&gt; e historial Undo/Redo.
+            </span>
+          )}
           <div className="flex items-center gap-2">
             <button
               type="button"

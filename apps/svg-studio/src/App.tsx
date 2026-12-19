@@ -2437,7 +2437,19 @@ export default function App() {
   ]);
 
   return (
-    <div className="h-screen w-screen bg-[var(--ui-bg)] text-[var(--ui-fg)] flex flex-col overflow-hidden select-none">
+    <div
+      className="h-screen w-screen bg-[var(--ui-bg)] text-[var(--ui-fg)] flex flex-col overflow-hidden select-none"
+      // Dropping an .svg file anywhere opens it, like «Importar .svg». Other files (fonts) are left to their own drop zones.
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const file = [...e.dataTransfer.files].find((f) => f.type === 'image/svg+xml' || /\.svg$/i.test(f.name));
+        if (!file) return;
+        e.preventDefault();
+        void handleImportSvgFile(file);
+      }}
+    >
       <TopBar
         isPluginMode={isPluginMode}
         loadedLayerId={loadedLayerId}
@@ -2662,6 +2674,7 @@ export default function App() {
         onCreateDocument={(opts) => {
           void handleCreateNewDocument(opts);
         }}
+        onOpenFile={(f) => void handleImportSvgFile(f)}
         uiLocale={uiLocale}
       />
 

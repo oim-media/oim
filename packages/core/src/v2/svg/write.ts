@@ -51,6 +51,7 @@ export function pathsToSvg(svg: SvgPaths): string {
     + (p.strokeWidth !== undefined ? attr("stroke-width", p.strokeWidth) : "")
     + (p.cap ? attr("stroke-linecap", p.cap) : "")
     + (p.join ? attr("stroke-linejoin", p.join) : "")
+    + (p.dash ? attr("stroke-dasharray", p.dash.join(" ")) : "")
     + (p.opacity !== undefined ? attr("opacity", p.opacity) : "")
     + (p.transform ? attr("transform", `matrix(${p.transform.join(" ")})`) : "")
     + "/>").join("");

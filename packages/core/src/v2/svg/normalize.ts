@@ -559,13 +559,18 @@ function overlaps(boxes: [number, number, number, number][]): boolean {
 function settleDashes(ctx: Context): LayerPaintHint | undefined {
   const dashed = ctx.dashes.filter((s) => s.dash && s.dash.length > 0 && s.dash.some((v) => v > 0));
   if (dashed.length === 0) return undefined;
-  const pair = (v: number[]): [number, number] | null => (v.length === 1 ? [v[0], v[0]] : v.length === 2 ? [v[0], v[1]] : null);
+  // SVG repeats an odd list to make it even; a pair is all the format holds.
+  const even = (v: number[]) => (v.length % 2 ? [...v, ...v] : v);
+  const pair = (v: number[]): [number, number] => [even(v)[0], even(v)[1]];
   const first = pair(dashed[0].dash!);
   const shared =
-    first !== null &&
     dashed.length === ctx.dashes.length &&
-    dashed.every((s) => !s.offset && pair(s.dash!)?.join() === first.join());
+    dashed.every((s) => !s.offset && even(s.dash!).length === 2 && pair(s.dash!).join() === first.join());
   if (shared) return { dash: first };
-  ctx.lose({ kind: "approximated", element: "path", attribute: "stroke-dasharray", reason: "dashes differ between shapes (or use an offset or more than two values); they are drawn solid" });
+  for (const s of dashed) {
+    ctx.paths[s.index].dash = pair(s.dash!);
+    if (even(s.dash!).length > 2) ctx.lose({ kind: "approximated", element: "path", attribute: "stroke-dasharray", reason: "a dash with more than two values keeps its first dash and gap" });
+    if (s.offset) ctx.lose({ kind: "approximated", element: "path", attribute: "stroke-dashoffset", reason: "the dash offset is not carried; the dash starts at the path start" });
+  }
   return undefined;
 }

@@ -59,10 +59,26 @@ describe("normalizeSvg", () => {
     expect(r.losses).toEqual([]);
   });
 
-  it("two different dashes are approximated", () => {
-    const r = okOf(normalizeSvg(svg(`<path d="M0 0H9" stroke="#000" stroke-dasharray="4 2"/><path d="M0 5H9" stroke="#000" stroke-dasharray="1 1"/>`)));
+  it("different dashes stay on their own paths", () => {
+    const r = okOf(normalizeSvg(svg(`<path d="M0 0H9" stroke="#000" stroke-dasharray="6 4"/><path d="M0 5H9" stroke="#000" stroke-dasharray="2 2"/><path d="M0 9H9" stroke="#000"/>`)));
     expect(r.layerPaint).toBeUndefined();
-    expect(r.losses).toContainEqual(loss("approximated", "path", "stroke-dasharray"));
+    expect(r.value.paths.map((p) => p.dash)).toEqual([[6, 4], [2, 2], undefined]);
+    expect(r.losses).toEqual([]);
+  });
+
+  it("an odd dash repeats; more than two values are approximated", () => {
+    const one = okOf(normalizeSvg(svg(`<path d="M0 0H9" stroke="#000" stroke-dasharray="5"/><path d="M0 5H9" stroke="#000"/>`)));
+    expect(one.value.paths[0].dash).toEqual([5, 5]);
+    expect(one.losses).toEqual([]);
+    const three = okOf(normalizeSvg(svg(`<path d="M0 0H9" stroke="#000" stroke-dasharray="3 1 2"/><path d="M0 5H9" stroke="#000"/>`)));
+    expect(three.value.paths[0].dash).toEqual([3, 1]);
+    expect(three.losses).toContainEqual(loss("approximated", "path", "stroke-dasharray"));
+  });
+
+  it("a dash offset is approximated but the dash is kept", () => {
+    const r = okOf(normalizeSvg(svg(`<path d="M0 0H9" stroke="#000" stroke-dasharray="4 2" stroke-dashoffset="1"/><path d="M0 5H9" stroke="#000"/>`)));
+    expect(r.value.paths[0].dash).toEqual([4, 2]);
+    expect(r.losses).toContainEqual(loss("approximated", "path", "stroke-dashoffset"));
   });
 
   it("expands <use> of a <symbol> with its viewBox", () => {

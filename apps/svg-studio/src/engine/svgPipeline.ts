@@ -1615,17 +1615,6 @@ export function auditSvgForOim(
   }
   const lottieCompatible = lottieBlockers.length === 0 && !hasTextTags;
 
-  if (!lottieCompatible && lottieBlockers.length > 0) {
-    issues.push({
-      id: 'lottie-compat',
-      severity: 'info',
-      category: 'lottie',
-      title: 'No horneable directamente en iconAnimation (Lottie)',
-      detail: `Detectado: ${lottieBlockers.join(', ')}. Usa "Simplificar a Hex limpio" en Iconos & Trim si exportarás para Lottie.`,
-      autoFixable: true,
-    });
-  }
-
   if (neutralized.length > 0) {
     issues.push({
       id: 'sec-neutralized',
@@ -1951,20 +1940,6 @@ export function sanitizeSvgForOimPlayer(xml: string): {
   return { xml: out, removed };
 }
 
-export function simplifySvgForLottie(xml: string, fallbackHex = '#E8FF00'): string {
-  let out = xml;
-  out = out.replace(/<filter\b[^>]*>[\s\S]*?<\/filter>/gi, '');
-  out = out.replace(/<pattern\b[^>]*>[\s\S]*?<\/pattern>/gi, '');
-  out = out.replace(
-    /<(?:linearGradient|radialGradient)\b[^>]*>[\s\S]*?<\/(?:linearGradient|radialGradient)>/gi,
-    ''
-  );
-  out = out.replace(/\s+filter\s*=\s*["']url\([^)]*\)["']/gi, '');
-  out = out.replace(/\bfill\s*=\s*["']url\([^)]*\)["']/gi, `fill="${fallbackHex}"`);
-  out = out.replace(/\bstroke\s*=\s*["']url\([^)]*\)["']/gi, `stroke="${fallbackHex}"`);
-  out = out.replace(/<defs\b[^>]*>\s*<\/defs>/gi, '');
-  return out;
-}
 
 export function hardenSvgFiltersForSafari(xml: string): string {
   let out = xml.replace(/<filter\b([^>]*)>/gi, (_full, attrs: string) => {

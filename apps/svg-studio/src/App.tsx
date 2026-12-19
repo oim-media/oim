@@ -59,7 +59,6 @@ import type {
   PipelineResult,
   RightPanelTab,
   TextureConfig,
-  TexturePresetId,
 } from './types/oim';
 import {
   DEFAULT_PIPELINE_OPTIONS,
@@ -69,8 +68,6 @@ import {
   estimateDeflateBase64Bytes,
   hardenSvgFiltersForSafari,
   runSvgSecurityPipeline,
-  sanitizeSvgForOimPlayer,
-  simplifySvgForLottie,
   validateOimAccessibility,
 } from './engine/svgPipeline';
 import {
@@ -80,7 +77,6 @@ import {
 import { BUNDLED_WOFF_URLS } from './engine/bundledFontUrls';
 import {
   BUILTIN_AND_CDN_FONTS,
-  getBuiltinFont,
   loadFontById,
   registerBundledFontUrls,
   registerUploadedFont,
@@ -150,9 +146,7 @@ import {
 import {
   buildOimSvgCommitMessage,
   executeBridgeCommand,
-  isAllowedPostMessageOrigin,
   parseOimSvgLoadMessage,
-  resolveTrustedHostOrigin,
   type BridgeCommandRequest,
 } from './engine/externalBridge';
 import { TopBar } from './components/TopBar';
@@ -338,7 +332,7 @@ export default function App() {
         svgY: number;
       }
   >(null);
-  const [allowedOrigins, setAllowedOrigins] = useState<string[]>(() => editorOrigins(import.meta.env.DEV));
+  const [allowedOrigins] = useState<string[]>(() => editorOrigins(import.meta.env.DEV));
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -1515,13 +1509,6 @@ export default function App() {
     showToast('Filtros endurecidos con color-interpolation-filters="sRGB".');
   };
 
-  const handleSimplifyLottie = async () => {
-    const simplified = simplifySvgForLottie(latestStateRef.current.activeSvgXml);
-    setTextureConfig((prev) => ({ ...prev, preset: 'none' }));
-    await ingestRawSvg(simplified, { enablePrefixIds: false });
-    showToast('SVG simplificado a trazados Hex compatibles con Lottie.');
-  };
-
   const handleAutoFixIssue = async (issueId: string) => {
     if (issueId === 'missing-viewbox' || issueId === 'negative-viewbox') {
       handleNormalizeCanonical();
@@ -2450,7 +2437,19 @@ export default function App() {
   ]);
 
   return (
-    <div className="h-screen w-screen bg-[var(--ui-bg)] text-[var(--ui-fg)] flex flex-col overflow-hidden select-none">
+    <div
+      className="h-screen w-screen bg-[var(--ui-bg)] text-[var(--ui-fg)] flex flex-col overflow-hidden select-none"
+      // Dropping an .svg file anywhere opens it, like «Importar .svg». Other files (fonts) are left to their own drop zones.
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const file = [...e.dataTransfer.files].find((f) => f.type === 'image/svg+xml' || /\.svg$/i.test(f.name));
+        if (!file) return;
+        e.preventDefault();
+        void handleImportSvgFile(file);
+      }}
+    >
       <TopBar
         isPluginMode={isPluginMode}
         loadedLayerId={loadedLayerId}
@@ -2464,7 +2463,6 @@ export default function App() {
         onRedo={handleRedo}
         onOpenNewDocument={() => setNewDocumentModalOpen(true)}
         onImportSvgFile={handleImportSvgFile}
-        onNormalizeCanonical={handleNormalizeCanonical}
         audit={audit}
         onOpenExport={() => setExportModalOpen(true)}
         onPluginCommit={() => dispatchPluginCommit()}
@@ -2513,7 +2511,6 @@ export default function App() {
           onIconConfigChange={handleIconConfigChange}
           onGenerateIconNow={handleGenerateIconNow}
           totalPathLength={pathMetrics.totalLength}
-          onSimplifyLottie={handleSimplifyLottie}
           textureConfig={textureConfig}
           onTextureConfigChange={handleTextureConfigChange}
           rawXmlDraft={rawXmlDraft}
@@ -2677,6 +2674,7 @@ export default function App() {
         onCreateDocument={(opts) => {
           void handleCreateNewDocument(opts);
         }}
+        onOpenFile={(f) => void handleImportSvgFile(f)}
         uiLocale={uiLocale}
       />
 

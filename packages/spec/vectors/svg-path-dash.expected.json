@@ -1,0 +1,45 @@
+{
+  "description": "A dash per path (core 1.46.0): an SVG layer with three lines, dashed 24 16, dashed 6 6 and solid. A reader that ignores the per-path dash draws all three solid.",
+  "canvas": {
+    "natural_height": 600,
+    "natural_width": 800
+  },
+  "signed": true,
+  "key_version": "v1",
+  "reedit": "author_only",
+  "slots": [
+    {
+      "id": "bg",
+      "type": "container",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Background",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "100.0cqw",
+        "height": "75.0cqw",
+        "fillColor": "#f8fafc"
+      }
+    },
+    {
+      "id": "lines",
+      "type": "svg",
+      "position": [
+        12.5,
+        25
+      ],
+      "name": "Lines",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "75.0cqw",
+        "height": "37.5cqw"
+      }
+    }
+  ]
+}

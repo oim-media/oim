@@ -63,6 +63,7 @@ initial 20-vector matrix plus every capability added since contract 1.10.0:
 | 44 | `text-decorations` | A text mark with a highlight, an underline, a boxed whole-text highlight and a two-line drop cap |
 | 45 | `mask-cutout` | A cutout mask: a star cut through the shape under it |
 | 46 | `animation-presets` | Named presets at rest: a `pulse` loop, a `grow` hover and a `fade-chars` entrance |
+| 47 | `svg-path-dash` | A dash per path (1.46.0): an SVG layer with two lines dashed differently and one solid |
 
 ## How to use it from another language
 

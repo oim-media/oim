@@ -178,12 +178,9 @@ import {
 
 registerBundledFontUrls(BUNDLED_WOFF_URLS);
 
-const BOOTSTRAP_SVG = generateVectorLetteringSvg(
-  DEFAULT_LETTERING_CONFIG.textsByLang.es,
-  getBuiltinFont('oim-display-sans'),
-  DEFAULT_LETTERING_CONFIG
-);
-const BOOTSTRAP_DOC = hydrateDocumentFromSvg(BOOTSTRAP_SVG);
+// The app opens on a blank 512 × 512 canvas; the new-document dialog picks the real one.
+const BOOTSTRAP_DOC = createNewDocument({});
+const BOOTSTRAP_SVG = serializeDocumentToSvg(BOOTSTRAP_DOC);
 const INITIAL_AUDIT: AuditReport = auditSvgForOim(
   BOOTSTRAP_SVG,
   BOOTSTRAP_SVG.length,
@@ -309,7 +306,8 @@ export default function App() {
   // Export, Vectorizer, New Document, Canvas Size & Context Menu states
   const [exportMeta, setExportMeta] = useState<OimExportMetadata>(DEFAULT_EXPORT_META);
   const [exportModalOpen, setExportModalOpen] = useState(false);
-  const [newDocumentModalOpen, setNewDocumentModalOpen] = useState(false);
+  // Opened on its own, it starts by asking what to create; from the editor, the layer comes instead.
+  const [newDocumentModalOpen, setNewDocumentModalOpen] = useState(() => hostWindow(window) === null);
   const [canvasSizePopoverOpen, setCanvasSizePopoverOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<
     | null
@@ -637,15 +635,6 @@ export default function App() {
     [ingestRawSvg]
   );
 
-  // Bootstrap real WOFF Bezier lettering once on mount
-  const didBootstrapRef = useRef(false);
-  useEffect(() => {
-    if (didBootstrapRef.current) return;
-    didBootstrapRef.current = true;
-    // Opened from the editor: its layer is coming, the sample would overwrite it.
-    if (hostWindow(window)) return;
-    void runLetteringRebuild(DEFAULT_LETTERING_CONFIG, DEFAULT_TEXTURE_CONFIG, false);
-  }, [runLetteringRebuild]);
 
   // ==================== NEW DOCUMENT, CANVAS RESIZE & CLIPBOARD ====================
 

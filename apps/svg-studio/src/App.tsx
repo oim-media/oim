@@ -642,6 +642,8 @@ export default function App() {
   useEffect(() => {
     if (didBootstrapRef.current) return;
     didBootstrapRef.current = true;
+    // Opened from the editor: its layer is coming, the sample would overwrite it.
+    if (hostWindow(window)) return;
     void runLetteringRebuild(DEFAULT_LETTERING_CONFIG, DEFAULT_TEXTURE_CONFIG, false);
   }, [runLetteringRebuild]);
 
@@ -1619,9 +1621,17 @@ export default function App() {
     if (!isPluginMode) return;
     const host = hostWindow(window);
     if (!host) return;
-    for (const origin of allowedOrigins) {
-      host.postMessage({ type: 'OIM_SVG_PLUGIN_READY', version: '2.0.0' }, origin);
-    }
+    // A message sent while the editor is still settling can be lost: repeat until it answers.
+    let tries = 0;
+    const announce = () => {
+      if (pluginHostOriginRef.current || tries++ >= 20) return window.clearInterval(timer);
+      for (const origin of allowedOrigins) {
+        host.postMessage({ type: 'OIM_SVG_PLUGIN_READY', version: '2.0.0' }, origin);
+      }
+    };
+    const timer = window.setInterval(announce, 500);
+    announce();
+    return () => window.clearInterval(timer);
   }, [isPluginMode, allowedOrigins]);
 
   // ==================== ATOMIC AGENT API (window.OIM_SVG_STUDIO + OIM_SVG_FORGE) ====================

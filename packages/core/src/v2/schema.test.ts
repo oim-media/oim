@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { DOCUMENT_VERSION, documentSchema } from "./schema.js";
+import { DOCUMENT_VERSION, documentSchema, geometrySchema } from "./schema.js";
 
 const base = { oim: DOCUMENT_VERSION, canvas: { width: 1080, height: 1350 }, languages: ["es"] };
 const doc = (layers: unknown[]) => ({ ...base, layers });
@@ -123,5 +123,16 @@ describe("stable version and signer timestamp", () => {
     ok({ ...doc([rect]), timestamp: "2026-10-10T20:42:34.074608+00:00" });
     bad({ ...doc([rect]), timestamp: 1781296720 });
     bad({ ...doc([rect]), timestamp: { at: "x" } });
+  });
+});
+
+describe("path dash", () => {
+  const geo = (path: Record<string, unknown>) => geometrySchema.safeParse({ kind: "paths", viewBox: [0, 0, 10, 10], paths: [{ d: "M0 0L10 0", stroke: "#000", ...path }] });
+  it("a path entry keeps its own dash", () => {
+    const r = geo({ dash: [4, 2] });
+    expect(r.success && r.data.kind === "paths" && r.data.paths[0].dash).toEqual([4, 2]);
+  });
+  it("a path dash needs two non-negative numbers", () => {
+    for (const dash of [[4], [4, 2, 1], [-1, 2]]) expect(geo({ dash }).success).toBe(false);
   });
 });

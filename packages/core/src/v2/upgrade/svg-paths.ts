@@ -47,6 +47,7 @@ export type PathEntry = {
   strokeWidth?: number;
   cap?: "round" | "square";
   join?: "round" | "bevel";
+  dash?: [number, number];
   opacity?: number;
   transform?: number[];
 };

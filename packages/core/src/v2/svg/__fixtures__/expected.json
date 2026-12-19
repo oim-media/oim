@@ -312,6 +312,11 @@
     "paths": 3,
     "losses": []
   },
+  "two-dashes.svg": {
+    "ok": true,
+    "paths": 3,
+    "losses": []
+  },
   "use-of-group.svg": {
     "ok": true,
     "paths": 3,

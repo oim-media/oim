@@ -743,6 +743,24 @@
             "bevel"
           ]
         },
+        "dash": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
         "opacity": {
           "$ref": "#/$defs/__schema10"
         },

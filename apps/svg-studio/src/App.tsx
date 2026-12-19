@@ -3,6 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
+import { writeGradient, type FillGradient } from './engine/gradientFill';
 import { toCleanSvg } from './engine/cleanExport';
 import { editorOrigins, hostWindow, isFromHost, postToHost } from './bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1214,6 +1215,20 @@ export default function App() {
       if (patch.id && patch.id !== id) {
         setSelectedLayerIds((prev) => prev.map((x) => (x === id ? patch.id! : x)));
       }
+    },
+    [applyDocMutation]
+  );
+
+  const handleSetLayerGradient = useCallback(
+    (layerId: string, gradientId: string, gradient: FillGradient) => {
+      applyDocMutation(
+        (prev) => ({
+          ...prev,
+          defsXml: writeGradient(prev.defsXml, gradientId, gradient),
+          layers: updateLayerInTree(prev.layers, layerId, (l) => ({ ...l, fill: `url(#${gradientId})` })),
+        }),
+        true
+      );
     },
     [applyDocMutation]
   );
@@ -2614,6 +2629,7 @@ export default function App() {
           selectedNodeIndex={selectedNodeIndex}
           onSelectNodeIndex={setSelectedNodeIndex}
           onUpdateGlobal={handleUpdateGlobal}
+          onSetLayerGradient={handleSetLayerGradient}
           onNormalizeViewBoxZero={handleNormalizeViewBoxZero}
           onFitViewBoxToContent={handleFitViewBoxToContent}
           onOpenCanvasSize={() => setCanvasSizePopoverOpen(true)}

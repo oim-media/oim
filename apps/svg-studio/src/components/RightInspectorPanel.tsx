@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ColorField } from "@oim-media/color-field";
+import { GradientFillEditor } from './GradientFillEditor';
+import { gradientIdOf, newGradientId, readGradient, type FillGradient } from '../engine/gradientFill';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Sliders,
@@ -75,6 +77,7 @@ interface RightInspectorPanelProps {
   onFitViewBoxToContent: () => void;
   onOpenCanvasSize?: () => void;
   onUpdateLayer: (id: string, patch: Partial<SvgLayerNode>, commitHistory?: boolean) => void;
+  onSetLayerGradient: (layerId: string, gradientId: string, gradient: FillGradient) => void;
   onUpdatePathCommands: (id: string, commands: EditablePathCommand[], commitHistory?: boolean) => void;
   onCenterLayerPivot: (id: string) => void;
   onBakeLayerTransform: (id: string) => void;
@@ -141,6 +144,7 @@ export function RightInspectorPanel({
   onNormalizeViewBoxZero,
   onFitViewBoxToContent,
   onUpdateLayer,
+  onSetLayerGradient,
   onUpdatePathCommands,
   onCenterLayerPivot,
   onBakeLayerTransform,
@@ -166,6 +170,10 @@ export function RightInspectorPanel({
   }, [doc.layers, selectedLayerIds]);
 
   const defsPathMap = useMemo(() => extractDefsPathMap(doc.defsXml), [doc.defsXml]);
+  const fillGradient = useMemo(() => {
+    const id = gradientIdOf(selectedLayer?.fill);
+    return id ? readGradient(doc.defsXml, id) : null;
+  }, [selectedLayer?.fill, doc.defsXml]);
 
   // Automatically switch scope when a layer is selected or deselected
   useEffect(() => {
@@ -1169,17 +1177,56 @@ export function RightInspectorPanel({
                 <section className="space-y-2 border-t border-[var(--ui-border)] pt-3">
                   <span className="font-semibold text-[var(--ui-fg-secondary)]">Relleno &amp; Trazo</span>
 
-                  <div>
+                  <div className="space-y-1.5">
                     <span className="block text-[10px] text-[var(--ui-fg-muted)]">fill</span>
-                    <ColorField
-                      compact
-                      size="sm"
-                      allowTransparent
-                      value={selectedLayer.fill ?? 'none'}
-                      onChange={(v) => onUpdateLayer(selectedLayer.id, { fill: v }, true)}
-                      opacityValue={Math.round(Number(selectedLayer.fillOpacity ?? 1) * 100)}
-                      onOpacityChange={(o) => onUpdateLayer(selectedLayer.id, { fillOpacity: String(o / 100) }, true)}
-                    />
+                    <div className="flex gap-1 p-0.5 rounded bg-[var(--ui-surface-muted)]">
+                      {(['solid', 'gradient'] as const).map((mode) => {
+                        const on = (mode === 'gradient') === Boolean(fillGradient);
+                        return (
+                          <button
+                            key={mode}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => {
+                              if (on) return;
+                              if (mode === 'solid') {
+                                // Switching back keeps the first stop's colour; the gradient stays in <defs> unused.
+                                onUpdateLayer(selectedLayer.id, { fill: fillGradient!.stops[0]?.color ?? '#000000' }, true);
+                                return;
+                              }
+                              const base = selectedLayer.fill && !gradientIdOf(selectedLayer.fill) && selectedLayer.fill !== 'none' ? selectedLayer.fill : '#000000';
+                              onSetLayerGradient(selectedLayer.id, newGradientId(doc.defsXml, selectedLayer.id), {
+                                type: 'linear',
+                                angle: 0,
+                                stops: [
+                                  { offset: 0, color: base, opacity: 1 },
+                                  { offset: 1, color: '#ffffff', opacity: 1 },
+                                ],
+                              });
+                            }}
+                            className={`flex-1 px-2 py-1 rounded text-[10px] cursor-pointer border ${on ? 'bg-[var(--ui-surface)] border-[var(--ui-border)] text-[var(--ui-fg)]' : 'border-transparent text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'}`}
+                          >
+                            {mode === 'solid' ? 'Sólido' : 'Degradado'}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {fillGradient ? (
+                      <GradientFillEditor
+                        value={fillGradient}
+                        onChange={(g) => onSetLayerGradient(selectedLayer.id, gradientIdOf(selectedLayer.fill)!, g)}
+                      />
+                    ) : (
+                      <ColorField
+                        compact
+                        size="sm"
+                        allowTransparent
+                        value={selectedLayer.fill ?? 'none'}
+                        onChange={(v) => onUpdateLayer(selectedLayer.id, { fill: v }, true)}
+                        opacityValue={Math.round(Number(selectedLayer.fillOpacity ?? 1) * 100)}
+                        onOpacityChange={(o) => onUpdateLayer(selectedLayer.id, { fillOpacity: String(o / 100) }, true)}
+                      />
+                    )}
                   </div>
 
                   {/* Quick OIM CSS Palette chips for fill */}

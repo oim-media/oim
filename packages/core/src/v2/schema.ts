@@ -286,6 +286,8 @@ const pathEntry = z
     strokeWidth: z.number().min(0).optional(),
     cap: z.enum(["round", "square"]).optional(),
     join: z.enum(["round", "bevel"]).optional(),
+    // Dash and gap of this path's stroke, in viewBox units; wins over the layer's stroke.dash.
+    dash: z.tuple([z.number().min(0).max(10000), z.number().min(0).max(10000)]).optional(),
     opacity: unit.optional(),
     transform: z.array(z.number()).length(6).optional(),
   })

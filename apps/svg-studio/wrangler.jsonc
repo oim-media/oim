@@ -1,0 +1,7 @@
+// Static files only: no Worker code runs on requests.
+{
+  "name": "svg-studio",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" },
+  "routes": [{ "pattern": "svg.oim.media", "custom_domain": true }]
+}

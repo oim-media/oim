@@ -72,14 +72,12 @@ function pathsFromLayers(ctx: UpgradeContext, layers: unknown[], viewBox: number
   return paths.length > 0 ? { kind: "paths", viewBox, paths } : undefined;
 }
 
-/** The drawing of an SVG, its losses reported for the layer. The dash has no place on a path yet. */
+/** The drawing of an SVG, its losses reported for the layer. A dash shared by every path goes on each stroked path. */
 function drawn(ctx: UpgradeContext, layerId: string, result: NormalizeResult & { ok: true }): Geometry {
-  const losses = [...result.losses];
-  if (result.layerPaint?.dash) {
-    losses.push({ kind: "approximated", element: "path", attribute: "stroke-dasharray", reason: "dashed strokes are drawn solid until paths carry a dash" });
-  }
-  ctx.loss(layerId, losses);
-  return { kind: "paths", ...result.value };
+  ctx.loss(layerId, result.losses);
+  const dash = result.layerPaint?.dash;
+  const paths = dash ? result.value.paths.map((p) => (p.stroke || p.strokeGradient ? { ...p, dash } : p)) : result.value.paths;
+  return { kind: "paths", ...result.value, paths };
 }
 
 function shapeGeometry(ctx: UpgradeContext, slot: V1Slot, layerId: string, media: string | undefined, box?: DraftLayer["box"]): Geometry {

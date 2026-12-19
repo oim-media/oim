@@ -108,6 +108,8 @@ export function drawingElement(doc: Document, geometry: Paths, link: DrawingLink
     if (p.fillRule) el.setAttribute('fill-rule', p.fillRule);
     if (p.cap) el.setAttribute('stroke-linecap', p.cap);
     if (p.join) el.setAttribute('stroke-linejoin', p.join);
+    // A 0 0 dash would hide the stroke in some browsers: it draws solid.
+    if (p.dash?.some((v) => v > 0)) el.setAttribute('stroke-dasharray', p.dash.join(' '));
     if (p.opacity !== undefined) el.setAttribute('opacity', String(p.opacity));
     if (p.transform) el.setAttribute('transform', `matrix(${p.transform.join(' ')})`);
     svg.appendChild(el);

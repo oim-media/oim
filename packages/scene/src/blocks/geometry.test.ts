@@ -116,3 +116,32 @@ describe("applyGeometry", () => {
     });
   });
 });
+
+describe("a dash per path", () => {
+  const drawing = (dashes: ([number, number] | undefined)[], trim?: { end: number }) => ({
+    kind: "paths", viewBox: [0, 0, 100, 60],
+    paths: dashes.map((dash, i) => ({ d: `M10 ${10 + i * 20}H90`, stroke: "#0f172a", strokeWidth: 2, ...(dash ? { dash } : {}) })),
+    ...(trim ? { trim } : {}),
+  }) as Layer["geometry"];
+  const drawn = (g: Layer["geometry"]) => {
+    const el = document.createElement("div");
+    applyGeometry(el, shape(g), { colors });
+    return el;
+  };
+
+  it("each path draws its own dash, and a path without one is solid", () => {
+    const paths = [...drawn(drawing([[6, 4], [2, 2], undefined])).querySelectorAll("svg > path")];
+    expect(paths.map((p) => p.getAttribute("stroke-dasharray"))).toEqual(["6 4", "2 2", null]);
+  });
+
+  it("a 0 0 dash draws solid", () => {
+    expect(drawn(drawing([[0, 0]])).querySelector("svg > path")!.hasAttribute("stroke-dasharray")).toBe(false);
+  });
+
+  it("a trim keeps the path's dash and cuts it with a mask", () => {
+    const el = drawn(drawing([[6, 4]], { end: 0.5 }));
+    const path = el.querySelector("svg > path")!;
+    expect(path.getAttribute("stroke-dasharray")).toBe("6 4");
+    expect(el.querySelector("mask path")?.getAttribute("pathLength")).toBe("1");
+  });
+});

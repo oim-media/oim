@@ -223,10 +223,10 @@ describe("upgrade: SVG losses", () => {
     expect(result.document.layers[1].geometry).toEqual({ kind: "rect" });
   });
 
-  it("an svg layer with a shared dash draws and reports that the dash is drawn solid", () => {
-    const result = upgrade(v1([svgSlot(`<svg viewBox="0 0 9 9"><path d="M0 0H9" stroke="#000" stroke-dasharray="2 1"/></svg>`)]));
-    expect(result.document.layers[1].geometry).toMatchObject({ kind: "paths" });
-    expect(result.losses).toEqual([{ layerId: "icon", losses: [expect.objectContaining({ kind: "approximated", attribute: "stroke-dasharray" })] }]);
+  it("an svg layer with a shared dash keeps it on each stroked path, with no loss", () => {
+    const result = upgrade(v1([svgSlot(`<svg viewBox="0 0 9 9"><path d="M0 0H9" stroke="#000" stroke-dasharray="2 1"/><path d="M0 4H9" stroke="#000" stroke-dasharray="2 1"/></svg>`)]));
+    expect(result.document.layers[1].geometry).toMatchObject({ kind: "paths", paths: [{ dash: [2, 1] }, { dash: [2, 1] }] });
+    expect(result.losses).toEqual([]);
   });
 
   it("a clean svg layer reports no loss", () => {

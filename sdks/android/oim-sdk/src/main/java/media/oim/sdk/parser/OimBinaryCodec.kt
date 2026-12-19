@@ -1855,9 +1855,15 @@ object OimBinaryCodec {
                     }
                     vals.takeIf { it.size == 6 }
                 } else null
+                val dashArr = pObj.optJSONArray("dash")
+                val dash = if (dashArr != null && dashArr.length() == 2) {
+                    (0 until 2).map { dashArr.optDouble(it).toFloat() }
+                        .takeIf { v -> v.all { it.isFinite() && it >= 0f } && v.any { it > 0f } }
+                } else null
                 add(
                     OimSvgPathItem(
                         d = d,
+                        dash = dash,
                         fill = pObj.optString("fill", "").ifBlank { null },
                         fillRule = pObj.optString("fillRule", "").ifBlank { null },
                         stroke = pObj.optString("stroke", "").ifBlank { null },

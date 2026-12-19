@@ -50,6 +50,25 @@ void main() {
     expect(svg, contains('<path d="M0 12H24V16Z" fill="#ff0000" transform="matrix(1 0 0 1 0 2)"/>'));
   });
 
+  test('a path keeps its own dash', () {
+    final slot = _slot({
+      'id': 'd',
+      'type': 'shape',
+      'box': {'x': 0, 'y': 0, 'width': 100, 'height': 100},
+      'geometry': {
+        'kind': 'paths',
+        'viewBox': [0, 0, 24, 24],
+        'paths': [
+          {'d': 'M0 0H24', 'stroke': '#000000', 'strokeWidth': 2, 'dash': [4, 2]},
+          {'d': 'M0 8H24', 'stroke': '#000000', 'strokeWidth': 2},
+        ],
+      },
+    });
+    final svg = (slot['style'] as Map)['svgRawXml'] as String;
+    expect(svg, contains('<path d="M0 0H24" fill="none" stroke="#000000" stroke-width="2" stroke-dasharray="4 2"/>'));
+    expect(svg, contains('<path d="M0 8H24" fill="none" stroke="#000000" stroke-width="2"/>'));
+  });
+
   test('a single path stays a shape', () {
     final slot = _slot({
       'id': 's',

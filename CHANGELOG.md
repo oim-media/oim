@@ -3,6 +3,11 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.46.0
+
+- Core: a 2.x drawing path can carry its own `dash: [dash, gap]`. `normalizeSvg` keeps different dashes on their own paths (a negative dash draws solid, a huge one is capped), and the 1.x upgrade keeps a dash shared by every path of an SVG layer.
+- Scene: each path draws its own dash; a trim keeps it.
+
 ## 1.45.0
 
 - Core: `pathsToSvg` writes clean SVG from the paths `normalizeSvg` returns, and `normalizeSvg` reads it back with no loss and the same paths.

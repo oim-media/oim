@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 # OIM 2.0 Canonical Specification
 
 **Document version emitted by the reference writer:** `2.0.0` (`DOCUMENT_VERSION` in `@oim-media/core/v2`)  
-**Contract release this text was checked against:** 1.45.0  
+**Contract release this text was checked against:** 1.46.0  
 **Status:** Normative  
 **License:** Apache-2.0  
 **Authority:** Xue Studios LLC
@@ -301,7 +301,7 @@ corner; a drawing trims each of its paths. A dashed or dotted stroke keeps its d
 | `polygon` | `sides`: integer 3..64. |
 | `star` | `points`: integer 3..64; `inner`: 0..1. |
 | `preset` | `name` (1..64): a catalogue shape: `triangle`, `star`, `arrow`, `diamond`, `hexagon`, `circle`, `heart`, `line`, `blob`, `scribble`, `pill`, `octagon`, `pentagon`, `cross`, `moon`, `cloud`, `drop`, `bolt`, `bubble`, `flower`, `burst`, `arch`. A preset fills its box, drawn in the box's own pixels: `arch`, `pill`, `bubble` and `circle` keep round curves at any aspect ratio; every other preset is its drawing scaled to span the box. With a centred colour stroke, the preset is drawn half the stroke width inside every edge, so the stroke stays in the box. |
-| `paths` | `viewBox`: 4 numbers; `paths`: 1..2000 entries `{ d (required), fillRule ("evenodd"), fill (≤128), stroke (≤128), strokeWidth ≥0, cap (round \| square), join (round \| bevel), opacity 0..1, transform (6 numbers) }`. The drawing is scaled from its `viewBox` into the box. |
+| `paths` | `viewBox`: 4 numbers; `paths`: 1..2000 entries `{ d (required), fillRule ("evenodd"), fill (≤128), stroke (≤128), strokeWidth ≥0, cap (round \| square), join (round \| bevel), dash ([dash, gap], each 0..10000, in viewBox units; 1.46.0), opacity 0..1, transform (6 numbers) }`. The drawing is scaled from its `viewBox` into the box. |
 
 `corners` (on `shape` and `image`) is a number ≥0 (all corners) or an array of exactly 4 numbers ≥0.
 
@@ -800,7 +800,7 @@ A writer is checked by validating its documents against `schema/oim2.schema.json
 
 ## 11. Appendix D: what the schema allows and the reference painter does not draw
 
-Checked against the working tree that follows release 1.45.0. A reader that does not draw one of these is still
+Checked against the working tree that follows release 1.46.0. A reader that does not draw one of these is still
 conforming to the schema; a writer SHOULD NOT rely on them being painted.
 
 - A `{ ref }` chain through several resources beyond four steps: not drawn.

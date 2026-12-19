@@ -43,7 +43,7 @@
  * the format can change without the player being touched. Tying both numbers
  * together would make an internal fix look like a format break.
  */
-export const CONTRACT_VERSION = "1.45.0";
+export const CONTRACT_VERSION = "1.46.0";
 // 1.37.4: no format change; player-oim ships a separate testing build (`./testing`) for local end-to-end suites.
 // 1.37.5: no format change; player fixes (2.0 poster base with layers off, 1px overlay overscan).
 // 1.37.6: no format change; reverts the 1.37.5 overlay overscan, which moved layers off the base image.
@@ -70,6 +70,7 @@ export const CONTRACT_VERSION = "1.45.0";
 // 1.42.2: no format change; restore original grain contrast and layer texture opacity for backwards compatibility.
 // 1.42.3: no format change; the player adds each embedded font to the page once.
 // 1.43.0: optional geometry.network on a 2.0 paths geometry (the 1.x style.pathNetwork); renderers ignore it.
+// 1.46.0: a 2.x drawing path may carry its own dash ([dash, gap]); readers that ignore it draw it solid.
 // 1.45.0: no format change; the player reads the file once, after the base image arrives.
 // 1.39.0: no format change; scene skips canvas.fills backdrop when a 2.0 document carries an oim:base layer.
 // 1.37.3: no format change; image fills keep their layer's corners on the web, and Android keeps a circle's stroke outside its box.

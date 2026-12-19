@@ -350,7 +350,9 @@ function drawShape(node: SvgNode, state: State, ctx: Context): void {
   ctx.boxes.push(boxOf(d, state.matrix));
   if (entry.stroke || entry.strokeGradient) {
     const raw = s["stroke-dasharray"];
-    const dash = raw === undefined || raw.trim() === "none" ? null : numbersIn(raw);
+    const list = raw === undefined || raw.trim() === "none" ? null : numbersIn(raw);
+    // SVG voids a dasharray with a negative value (drawn solid); the format caps a dash at 10000.
+    const dash = list && list.every((v) => v >= 0) ? list.map((v) => Math.min(v, 10000)) : null;
     const offset = s["stroke-dashoffset"] !== undefined && Number.parseFloat(s["stroke-dashoffset"]) !== 0;
     ctx.dashes.push({ index: ctx.paths.length - 1, dash, offset });
   }

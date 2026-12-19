@@ -2536,7 +2536,14 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
                         "bevel" -> StrokeJoin.Bevel
                         else -> StrokeJoin.Miter
                     }
-                    drawStrokePieces(parsed, resolvedStroke, pathStrokePx, trimStart, trimEnd, null, cap, join)
+                    val dash = item.dash
+                    if (dash != null) {
+                        strokePieces(androidPath, trimStart, trimEnd, dash[0] * itemScale, dash[1] * itemScale).forEach {
+                            drawPath(it.asComposePath(), resolvedStroke, style = Stroke(pathStrokePx, cap = cap, join = join))
+                        }
+                    } else {
+                        drawStrokePieces(parsed, resolvedStroke, pathStrokePx, trimStart, trimEnd, null, cap, join)
+                    }
                 }
             }
         }

@@ -434,7 +434,7 @@ class OimBinaryCodecTest {
                     "kind": "paths",
                     "viewBox": [0, 0, 24, 24],
                     "paths": [
-                      { "d": "M4 13V19", "stroke": "#FFFFFF", "strokeWidth": 1.5, "cap": "round", "join": "round" },
+                      { "d": "M4 13V19", "stroke": "#FFFFFF", "strokeWidth": 1.5, "cap": "round", "join": "round", "dash": [4, 2] },
                       { "d": "M12 16A1 1 0 1 0 12 14", "fill": "#FFFFFF" }
                     ]
                   }
@@ -456,6 +456,8 @@ class OimBinaryCodecTest {
         assertEquals("round", layer.style.svgPaths[0].join)
         assertEquals("M12 16A1 1 0 1 0 12 14", layer.style.svgPaths[1].d)
         assertEquals("#FFFFFF", layer.style.svgPaths[1].fill)
+        assertEquals(listOf(4f, 2f), layer.style.svgPaths[0].dash)
+        assertEquals(null, layer.style.svgPaths[1].dash)
     }
 
     @Test

@@ -269,7 +269,9 @@ data class OimSvgPathItem(
     val cap: String? = null,
     val join: String? = null,
     val opacity: Float = 1f,
-    val transform: List<Float>? = null
+    val transform: List<Float>? = null,
+    /** [dash, gap] in viewBox units; null draws the stroke solid. */
+    val dash: List<Float>? = null
 )
 
 /** A `texture` effect: a catalog tile blended over the layer (inside the glyphs for text). Defaults already resolved. */

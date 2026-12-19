@@ -1,12 +1,8 @@
 {
-  "android": {
-    "svg-path-dash": "Android SDK does not draw a per-path dash yet (1.46.0): the dashed lines draw solid."
-  },
   "flutter": {
     "duotone": "Flutter SDK does not paint the duotone backdrop yet (2.0 parity).",
     "filter-shape": "Flutter SDK does not clip a filter to its shape yet (2.0 parity).",
     "mask-frame-fill": "Flutter SDK does not paint the mask frame fill yet (2.0 parity).",
-    "text-decorations": "Flutter SDK does not paint text marks, highlight, drop cap or decoration yet (2.0 parity).",
-    "svg-path-dash": "Flutter SDK does not draw a per-path dash yet (1.46.0): the dashed lines draw solid."
+    "text-decorations": "Flutter SDK does not paint text marks, highlight, drop cap or decoration yet (2.0 parity)."
   }
 }

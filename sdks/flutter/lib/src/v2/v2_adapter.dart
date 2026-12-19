@@ -640,6 +640,7 @@ String? _pathsToSvg(Map geo, {String? fill, String? stroke}) {
     attrs.forEach((key, attr) {
       if (p[key] != null) out.write(' $attr="${p[key]}"');
     });
+    if (p['dash'] is List && (p['dash'] as List).any((v) => v is num && v > 0)) out.write(' stroke-dasharray="${(p['dash'] as List).join(' ')}"');
     if (p['transform'] is List) out.write(' transform="matrix(${(p['transform'] as List).join(' ')})"');
     out.write('/>');
   }

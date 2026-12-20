@@ -8,7 +8,7 @@ import { animationCycle } from "./animation-cycle.js";
 
 it.each([
   [{ on: "loop" }, { trigger: "load", repeat: "forever" }],
-  [{ on: "enter" }, { trigger: "load", repeat: "once" }],
+  [{ on: "enter" }, { trigger: "enter", repeat: "once" }],
   [{ on: "load" }, { trigger: "load", repeat: "once" }],
   [{ on: "press", repeat: "forever" }, { trigger: "press", repeat: "forever" }],
   [{ on: "loop", repeat: "once" }, { trigger: "load", repeat: "once" }],

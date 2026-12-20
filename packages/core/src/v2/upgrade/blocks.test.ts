@@ -362,7 +362,7 @@ describe("animations, motion and interactions", () => {
   it("keyframes: one track per property that leaves its rest value, time from 0 to 1", () => {
     expect(layer({ animation: { duration: 2, keyframes: frames } }).animations).toEqual([
       {
-        on: "loop",
+        on: "load", repeat: "forever",
         duration: 2000,
         tracks: [
           { property: "opacity", keyframes: [{ t: 0, v: 0 }, { t: 0.225, v: 0, e: [0.16, 1, 0.3, 1] }, { t: 1, v: 1 }] },
@@ -385,13 +385,13 @@ describe("animations, motion and interactions", () => {
     const anims = layer({ animation: { duration: 1, delay: 0.5, trigger: "action", loop: "pulse", keyframes: [{ t: 0, s: 1 }, { t: 1, s: 2 }] } }).animations;
     expect(anims?.[0]).toMatchObject({ on: "action", duration: 1000 });
     expect(anims?.[0]).not.toHaveProperty("delay");
-    expect(anims?.[1]).toEqual({ on: "loop", preset: "pulse", duration: 1000, delay: 500 });
+    expect(anims?.[1]).toEqual({ on: "load", repeat: "forever", preset: "pulse", duration: 1000, delay: 500 });
   });
 
   it("a timeline as 1.x ran it: 8 seconds unsaid, two keyframes at least, silent frames at rest", () => {
     expect(layer({ animation: { keyframes: [{ t: 0, x: 10 }, { t: 4 }, { t: 8, x: 10, o: 0.5 }] } }).animations).toEqual([
       {
-        on: "loop",
+        on: "load", repeat: "forever",
         duration: 8000,
         tracks: [
           // A lone opacity keyframe: from the layer's own value to it.
@@ -401,12 +401,12 @@ describe("animations, motion and interactions", () => {
       },
     ]);
     expect(layer({ animation: { duration: 2, keyframes: [{ t: 0, x: 10 }] } })).not.toHaveProperty("animations");
-    expect(layer({ animation: { loop: "pulse" } }).animations).toEqual([{ on: "loop", preset: "pulse", duration: 0 }]);
+    expect(layer({ animation: { loop: "pulse" } }).animations).toEqual([{ on: "load", repeat: "forever", preset: "pulse", duration: 0 }]);
   });
 
   it("the named loop and hover presets", () => {
     expect(layer({ animation: { loop: "pulse", hover: "grow", duration: 3 } }).animations).toEqual([
-      { on: "loop", preset: "pulse", duration: 3000 },
+      { on: "load", repeat: "forever", preset: "pulse", duration: 3000 },
       { on: "hover", preset: "grow", duration: 200 },
     ]);
     expect(layer({ animation: { loop: "none", hover: "none" } })).not.toHaveProperty("animations");

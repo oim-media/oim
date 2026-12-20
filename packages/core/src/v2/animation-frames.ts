@@ -7,6 +7,7 @@
 // exporter that paints a moment of the animation samples exactly what the player plays.
 import { trimDash, type Trim } from "./trim.js";
 import type { Animation } from "./schema.js";
+import { animationCycle } from "./animation-cycle.js";
 import { easingToCss, revealFrames } from "../reveal.js";
 import type { RevealEffect } from "../schema.js";
 import { entranceKeyframes, ENTRANCE_SECONDS, isEntranceEffect, type EntranceEffect } from "../text-effects.js";
@@ -55,7 +56,12 @@ export const isRevealPreset = (preset: string | undefined): preset is RevealEffe
 
 /** A text entrance: a named effect run over the characters, words or lines of a text. */
 export const isEntrance = (a: Animation): boolean => a.target !== undefined && a.target !== "layer" && isEntranceEffect(a.preset);
-const namedFrames = (a: Animation) => (a.on === "loop" || a.on === "hover" ? presetFrames(a.on, a.preset) : undefined);
+// A named loop is a load that repeats forever, whether written as "loop" or as load + repeat.
+const isNamedLoop = (a: Animation) => {
+  const { trigger, repeat } = animationCycle(a);
+  return trigger === "load" && repeat === "forever";
+};
+const namedFrames = (a: Animation) => (isNamedLoop(a) ? presetFrames("loop", a.preset) : a.on === "hover" ? presetFrames("hover", a.preset) : undefined);
 
 /** Text presets drawn on a timer or a per-char CSS loop (the 1.x player's helpers). */
 export const isTimedText = (a: Animation): boolean =>
@@ -132,7 +138,7 @@ export function animationFrames(a: Animation, len: (px: number) => string): Keyf
 }
 
 export function animationTiming(a: Animation): KeyframeAnimationOptions {
-  const loop = a.on === "loop" && !a.tracks ? a.preset : undefined;
+  const loop = isNamedLoop(a) && !a.tracks ? a.preset : undefined;
   // A named loop without a length of its own keeps the 1.x default.
   const duration = loop && !a.duration ? (presetSeconds(loop) ?? 0) * 1000 : a.duration;
   return {
@@ -140,7 +146,7 @@ export function animationTiming(a: Animation): KeyframeAnimationOptions {
     delay: a.delay ?? 0,
     easing: easingToCss(a.easing, a.tracks ? "linear" : (loop && presetEasing(loop)) || "ease-out"),
     fill: "both",
-    iterations: a.on === "loop" ? Infinity : 1,
+    iterations: animationCycle(a).repeat === "forever" ? Infinity : 1,
   };
 }
 

@@ -116,10 +116,10 @@ export function convertAnimations(ctx: UpgradeContext, slot: V1Slot, layer: Draf
     const seconds = said || 8;
     const tracks = Array.isArray(animation.keyframes) && seconds > 0 ? tracksOf(animation.keyframes, seconds) : [];
     // Keyframes loop for ever unless an action starts them, which is how every player runs them.
-    if (tracks.length > 0) animations.push({ on: animation.trigger === "action" ? "action" : "loop", tracks, duration: seconds * 1000 });
+    if (tracks.length > 0) animations.push(animation.trigger === "action" ? { on: "action", tracks, duration: seconds * 1000 } : { on: "load", repeat: "forever", tracks, duration: seconds * 1000 });
     if (typeof animation.loop === "string" && animation.loop !== "none" && animation.loop !== "custom") {
       // No duration of its own: the preset decides it (0).
-      animations.push({ on: "loop", preset: animation.loop, duration: said && said > 0 ? said * 1000 : 0, ...(delay && delay > 0 ? { delay: delay * 1000 } : {}) });
+      animations.push({ on: "load", repeat: "forever", preset: animation.loop, duration: said && said > 0 ? said * 1000 : 0, ...(delay && delay > 0 ? { delay: delay * 1000 } : {}) });
     }
     if (typeof animation.hover === "string" && animation.hover !== "none" && animation.hover !== "custom") {
       animations.push({ on: "hover", preset: animation.hover, duration: 200 });

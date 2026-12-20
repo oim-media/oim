@@ -1,0 +1,45 @@
+{
+  "description": "A zero-length dash (core 1.46.0): three lines dashed 0 40, as SVG draws them: a round cap shows a row of dots, a square cap a row of squares, a butt cap nothing. A reader that treats a zero dash as solid draws three lines.",
+  "canvas": {
+    "natural_height": 600,
+    "natural_width": 800
+  },
+  "signed": true,
+  "key_version": "v1",
+  "reedit": "author_only",
+  "slots": [
+    {
+      "id": "bg",
+      "type": "container",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Background",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "100.0cqw",
+        "height": "75.0cqw",
+        "fillColor": "#f8fafc"
+      }
+    },
+    {
+      "id": "dots",
+      "type": "svg",
+      "position": [
+        12.5,
+        25
+      ],
+      "name": "Dots",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "75.0cqw",
+        "height": "37.5cqw"
+      }
+    }
+  ]
+}

@@ -14,3 +14,12 @@ describe("animation frames on the public v2 surface", () => {
     expect(v2.animationTiming(a)).toMatchObject({ duration: 3000, iterations: Infinity, easing: "ease-in-out" });
   });
 });
+
+describe("timing follows repeat", () => {
+  it("a load that repeats forever plays its named loop forever, and an action plays once", () => {
+    const loop = v2.animationTiming({ on: "load", repeat: "forever", preset: "float", duration: 0 } as v2.Animation);
+    expect(loop.iterations).toBe(Infinity);
+    expect(loop.duration).toBeGreaterThan(0);
+    expect(v2.animationTiming({ on: "action", duration: 1000, tracks: [] } as never).iterations).toBe(1);
+  });
+});

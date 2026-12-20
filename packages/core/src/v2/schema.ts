@@ -362,6 +362,8 @@ function animationFor(targets: readonly [string, ...string[]]) {
   return z
     .object({
       on: z.enum(["load", "loop", "enter", "hover", "press", "action"]),
+      // How many times it plays once triggered; "loop" is the older spelling of load + forever, read by animationCycle.
+      repeat: z.enum(["once", "forever"]).optional(),
       target: z.enum(targets).optional(),
       preset: z.string().min(1).max(64).optional(),
       params: z.record(z.string(), z.unknown()).optional(),

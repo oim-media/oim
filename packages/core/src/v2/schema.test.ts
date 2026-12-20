@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { DOCUMENT_VERSION, documentSchema, geometrySchema } from "./schema.js";
+import { DOCUMENT_VERSION, animationSchema, documentSchema, geometrySchema } from "./schema.js";
 
 const base = { oim: DOCUMENT_VERSION, canvas: { width: 1080, height: 1350 }, languages: ["es"] };
 const doc = (layers: unknown[]) => ({ ...base, layers });
@@ -134,5 +134,15 @@ describe("path dash", () => {
   });
   it("a path dash needs two non-negative numbers", () => {
     for (const dash of [[4], [4, 2, 1], [-1, 2]]) expect(geo({ dash }).success).toBe(false);
+  });
+});
+
+describe("animation repeat", () => {
+  const rot = { property: "rotation", keyframes: [{ t: 0, v: 0 }, { t: 1, v: 360 }] };
+  it("parses repeat forever on a press animation", () => {
+    expect(animationSchema.safeParse({ on: "press", repeat: "forever", duration: 1000, tracks: [rot] }).success).toBe(true);
+  });
+  it("rejects an unknown repeat", () => {
+    expect(animationSchema.safeParse({ on: "press", repeat: "twice", duration: 1000, tracks: [rot] }).success).toBe(false);
   });
 });

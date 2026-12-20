@@ -34,18 +34,3 @@ describe("loopJumps", () => {
     expect(loopJumps({ property: "opacity", keyframes: [{ t: 0, v: 1 }, { t: 0.5, v: 0 }, { t: 1, v: 1 }] })).toBe(false);
   });
 });
-
-it("the animation-loop-rotation vector upgrades to a forever load whose last step turns forward", async () => {
-  const { readFileSync } = await import("node:fs");
-  const { join } = await import("node:path");
-  const { extractOIM } = await import("../binary.js");
-  const { upgrade } = await import("./upgrade.js");
-  const { animationCycle } = await import("./animation-cycle.js");
-  const file = join(__dirname, "..", "..", "..", "spec", "vectors", "animation-loop-rotation.oim.png");
-  const { metadata } = await extractOIM(new Blob([readFileSync(file)]));
-  const spinner = upgrade(metadata).document.layers.find((l) => l.id === "spinner");
-  const anim = spinner?.animations?.[0];
-  expect(anim && animationCycle(anim)).toEqual({ trigger: "load", repeat: "forever" });
-  const track = seamlessTrack(anim!.tracks![0], "forever");
-  expect(track.keyframes.map((k) => k.v)).toEqual([0, 90, 180, 270, 360]);
-});

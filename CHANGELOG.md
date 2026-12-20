@@ -3,6 +3,12 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.47.0
+
+- Core (2.x): animations take an optional `repeat` (`once` | `forever`). `animationCycle` reads trigger and repeat from any animation; `on: "loop"` is read as `load` + `forever`, and the upgrade now writes that instead of `loop`.
+- Core: `seamlessTrack` plays a looping rotation that ends where it starts the same way all round (no spin back on restart); `loopJumps` tells when a loop would jump.
+- Readers older than 1.47.0 reject a 2.x file that carries `repeat` (strict schema).
+
 ## 1.46.1
 
 - Android and Flutter: a path dash of zero length (e.g. `[0, 6]`) draws as SVG does: dots with a round cap, squares with a square cap, nothing with a butt cap. Android used to draw it solid and Flutter not at all.

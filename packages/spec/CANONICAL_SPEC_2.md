@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 # OIM 2.0 Canonical Specification
 
 **Document version emitted by the reference writer:** `2.0.0` (`DOCUMENT_VERSION` in `@oim-media/core/v2`)  
-**Contract release this text was checked against:** 1.46.1  
+**Contract release this text was checked against:** 1.47.0  
 **Status:** Normative  
 **License:** Apache-2.0  
 **Authority:** Xue Studios LLC
@@ -360,6 +360,7 @@ An animation:
 | Field | Type | Meaning |
 |---|---|---|
 | `on` | `load` \| `loop` \| `enter` \| `hover` \| `press` \| `action` | Trigger. |
+| `repeat` | `once` \| `forever` | Optional (1.47.0). How many times it plays once triggered. Absent is `once`, except `on: "loop"`, which is `load` + `forever`. Writers SHOULD write `on: "load", repeat: "forever"` instead of `loop`. |
 | `target` | `layer` \| `chars` \| `words` \| `lines` | What moves. Only `text` layers admit `chars`, `words`, `lines`; other types admit only `layer`. Absent is `layer`. |
 | `preset` | string 1..64 | A named animation. Exactly one of `preset` and `tracks`. |
 | `params` | open map | Preset-specific parameters. |
@@ -390,8 +391,9 @@ defined by the reader. The reference painter knows:
   `scale-in`, `rise-words`, `typewriter`, `wave-chars`, `glitch-cyberpunk`, `glitch-slice`.
 
 A reader MUST ignore an animation whose preset it does not know; the file stays valid.
+A `forever` rotation track that ends where it starts SHOULD be played turning the same way all round: each step takes the short way, so `0, 90, 180, 270, 0` plays as `0 … 360` (core `seamlessTrack`).
 
-**Triggers.** `load` runs once when the layer is painted; `loop` repeats forever; `hover` runs while the pointer
+**Triggers.** `load` runs when the layer is painted, once or, with `repeat: "forever"`, for ever; `loop` is the older spelling of `load` + `forever`; `hover` runs while the pointer
 is over the layer and reverses when it leaves; `enter` is how the layer appears (and, reversed, leaves) when an
 action shows or hides it; `action` runs when a `play` action (3.13) targets the layer; `press` runs once on every
 pointer press on the layer (`pointerdown`), leaves no end state and does nothing while the document is paused.
@@ -800,7 +802,7 @@ A writer is checked by validating its documents against `schema/oim2.schema.json
 
 ## 11. Appendix D: what the schema allows and the reference painter does not draw
 
-Checked against the working tree that follows release 1.46.1. A reader that does not draw one of these is still
+Checked against the working tree that follows release 1.47.0. A reader that does not draw one of these is still
 conforming to the schema; a writer SHOULD NOT rely on them being painted.
 
 - A `{ ref }` chain through several resources beyond four steps: not drawn.

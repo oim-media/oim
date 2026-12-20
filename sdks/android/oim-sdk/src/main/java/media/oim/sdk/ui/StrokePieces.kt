@@ -40,7 +40,20 @@ internal fun strokePieces(path: AndroidPath, start: Float, end: Float, dash: Flo
             val hi = minOf(b, to - offset)
             if (hi > lo) pieces += AndroidPath().also { m.getSegment(lo, hi, it, true) }
         }
-        if (dash == null || dash <= 0f) {
+        // A zero-length dash, as SVG: a point the cap draws (a dot when round or square, nothing when butt).
+        fun point(a: Float) {
+            if (a < from - offset || a > to - offset) return
+            val pos = FloatArray(2)
+            m.getPosTan(a, pos, null)
+            pieces += AndroidPath().apply { moveTo(pos[0], pos[1]); lineTo(pos[0], pos[1]) }
+        }
+        if (dash != null && dash <= 0f && gap > 0f) {
+            var d = 0f
+            while (d < len) {
+                point(d)
+                d += gap
+            }
+        } else if (dash == null || dash <= 0f) {
             keep(0f, len)
         } else {
             var d = 0f

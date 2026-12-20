@@ -36,8 +36,8 @@ describe("the host's palette reaches the scene", () => {
     expect(paletteOf(engine)).toBe("#123456");
     host.setAttribute("palette", "dark");
     engine.applyPalette();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(paletteOf(engine)).toBe("#abcdef");
+    // The new scene waits for its frame in the page's build queue.
+    await vi.waitFor(() => expect(paletteOf(engine)).toBe("#abcdef"));
   });
 
   it("without the attribute, a dark system picks the file's dark palette", async () => {
@@ -63,7 +63,6 @@ describe("the host's palette reaches the scene", () => {
     const { engine } = await paintedEngine(withPalettes());
     prefersDark(false);
     engine.applyPalette();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(paletteOf(engine)).toBe("#123456");
+    await vi.waitFor(() => expect(paletteOf(engine)).toBe("#123456"));
   });
 });

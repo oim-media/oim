@@ -16,6 +16,7 @@ export { canonizeStyle, compileRaw, rawToDocument, type CompileInput, type RawSl
 export type { UpgradeContext } from "./upgrade/context.js";
 export * from "./paint-css.js";
 export * from "./length-bindings.js";
+export * from "./animation-cycle.js";
 export * from "./gradient-presets.js";
 export * from "./texture-css.js";
 export * from "./resources.js";

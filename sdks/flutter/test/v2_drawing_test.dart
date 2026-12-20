@@ -69,6 +69,25 @@ void main() {
     expect(svg, contains('<path d="M0 8H24" fill="none" stroke="#000000" stroke-width="2"/>'));
   });
 
+  test('a zero-length dash becomes a hair-thin one, so a round cap still draws dots', () {
+    final slot = _slot({
+      'id': 'z',
+      'type': 'shape',
+      'box': {'x': 0, 'y': 0, 'width': 100, 'height': 100},
+      'geometry': {
+        'kind': 'paths',
+        'viewBox': [0, 0, 24, 24],
+        'paths': [
+          {'d': 'M0 0H24', 'stroke': '#000000', 'strokeWidth': 2, 'cap': 'round', 'dash': [0, 6]},
+          {'d': 'M0 8H24', 'stroke': '#000000', 'strokeWidth': 2, 'dash': [0, 0]},
+        ],
+      },
+    });
+    final svg = (slot['style'] as Map)['svgRawXml'] as String;
+    expect(svg, contains('stroke-linecap="round" stroke-dasharray="0.001 6"'));
+    expect(svg, contains('<path d="M0 8H24" fill="none" stroke="#000000" stroke-width="2"/>'));
+  });
+
   test('a single path stays a shape', () {
     final slot = _slot({
       'id': 's',

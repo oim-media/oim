@@ -46,6 +46,28 @@ class TrimTest {
     }
 
     @Test
+    fun aZeroLengthDashLeavesAPointEveryGapAsSvgDoes() {
+        // dasharray "0 25": zero-length dashes, drawn as dots by a round or square cap and not at all by a butt cap.
+        val pieces = strokePieces(line(0f, 100f), 0f, 1f, 0f, 25f)
+        assertEquals(4, pieces.size)
+        pieces.forEach { assertEquals(0f, length(it), 0.01f) }
+        assertEquals(1, strokePieces(line(0f, 100f), 0f, 1f, 0f, 0f).size) // all zero: solid
+    }
+
+    @Test
+    fun aRoundCapDrawsTheZeroLengthDashesAsDots() {
+        fun inkAt(cap: android.graphics.Paint.Cap): Int {
+            val bmp = android.graphics.Bitmap.createBitmap(120, 20, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp)
+            val paint = android.graphics.Paint().apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 8f; strokeCap = cap }
+            strokePieces(android.graphics.Path().apply { moveTo(10f, 10f); lineTo(110f, 10f) }, 0f, 1f, 0f, 25f).forEach { c.drawPath(it, paint) }
+            return bmp.getPixel(10, 10) ushr 24
+        }
+        assertEquals(255, inkAt(android.graphics.Paint.Cap.ROUND))
+        assertEquals(0, inkAt(android.graphics.Paint.Cap.BUTT))
+    }
+
+    @Test
     fun dashesCutTheTrimmedStroke() {
         assertEquals(2, strokePieces(line(0f, 100f), 0f, 1f, 30f, 20f).size)
         assertEquals(1, strokePieces(line(0f, 100f), 0f, 0.4f, 30f, 20f).size)

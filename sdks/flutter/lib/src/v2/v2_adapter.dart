@@ -640,7 +640,12 @@ String? _pathsToSvg(Map geo, {String? fill, String? stroke}) {
     attrs.forEach((key, attr) {
       if (p[key] != null) out.write(' $attr="${p[key]}"');
     });
-    if (p['dash'] is List && (p['dash'] as List).any((v) => v is num && v > 0)) out.write(' stroke-dasharray="${(p['dash'] as List).join(' ')}"');
+    if (p['dash'] is List && (p['dash'] as List).any((v) => v is num && v > 0)) {
+      // flutter_svg draws nothing after a zero-length dash; SVG draws a point there, which a round
+      // or square cap turns into a dot. A hair-thin dash does the same.
+      final dash = (p['dash'] as List).map((v) => v == 0 ? 0.001 : v).join(' ');
+      out.write(' stroke-dasharray="$dash"');
+    }
     if (p['transform'] is List) out.write(' transform="matrix(${(p['transform'] as List).join(' ')})"');
     out.write('/>');
   }

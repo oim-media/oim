@@ -127,6 +127,9 @@ jobs:
           cd packages/spec
           OIM_VECTORS=vectors-2 node tools/render-web-goldens.mjs "$RUNNER_TEMP/parity/scene" --renderer scene --suffix ""
           node tools/parity.mjs "$RUNNER_TEMP/parity/scene" --renderer scene --golden-dir vectors-2/golden --vectors-dir vectors-2 --out "$RUNNER_TEMP/parity/diff/scene"
+      # The web player's 2.0 renders against the 1.x goldens: catches a 1.x golden left stale when only vectors-2 is regenerated.
+      - name: Web player against the 1.x goldens
+        run: pnpm --filter @oim-media/spec run parity:v2
       - uses: ./.github/actions/setup-flutter
       - name: Flutter against the goldens
         run: |

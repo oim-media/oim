@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { buildSlot } from "../build-queue.js";
 import { OIMRegistry } from '../render/registry.js';
 import { setFlag } from '../../../scene/src/runtime/attrs.js';
 import { playerString } from '../../../scene/src/runtime/strings.js';
@@ -88,6 +89,9 @@ export class ImageEngine extends EngineShell {
     if (paints) {
       const doc = sceneDocument(file);
       await ensureFeatures(featuresOf([file, doc.layers])).catch(report);
+      if (ticket !== this._renderTicket) return;
+      // One scene build per frame across the page, works on screen first.
+      await buildSlot((this.host as { _isVisible?: boolean | null })._isVisible !== false);
       if (ticket !== this._renderTicket) return;
       const byId = layersById(doc.layers);
       this._doc = doc;

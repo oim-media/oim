@@ -5,7 +5,7 @@
  */
 
 import { DYNAMIC_COLOR_ROLES, filterClipPath, GRAIN_LAYER_TYPES, resolvePalette } from "@oim-media/core";
-import { geometryOutline, hasBaseLayer, paintColors, palettesOf, type Animation as LayerAnimation, type Box, type Layer, type OimDocument, type Outline, type PaintColors } from "@oim-media/core/v2";
+import { animationCycle, geometryOutline, hasBaseLayer, paintColors, palettesOf, type Animation as LayerAnimation, type Box, type Layer, type OimDocument, type Outline, type PaintColors } from "@oim-media/core/v2";
 import { applyBox, type Frame } from "./box.js";
 import { applyCorners } from "./blocks/corners.js";
 import { effectsToStyle } from "./blocks/effects.js";
@@ -287,13 +287,43 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     }
     return runs;
   };
-  const animationsOf = (layer: Layer, on: string) => (layer.animations ?? []).filter((a) => a.on === on && canAnimate(a));
+  // "load" also reads the older "loop" (load + forever).
+  const animationsOf = (layer: Layer, on: string) => (layer.animations ?? []).filter((a) => animationCycle(a).trigger === on && canAnimate(a));
+  /** A loop stopped by the user goes back to its rest frame along its own path, in at most 300 ms. */
+  const easeToRest = (el: HTMLElement, layer: Layer, a: LayerAnimation, loops: Animation[]) => {
+    const duration = Number(animationTiming(a).duration) || 0;
+    const at = duration > 0 ? (Number(loops[0]?.currentTime) || 0) % duration : 0;
+    for (const run of loops) run.cancel();
+    if (at <= 0) return;
+    for (const run of animateLayer(el, layer, a, { ...animationTiming(a), delay: 0, iterations: 1, fill: "none" })) {
+      run.currentTime = at;
+      run.playbackRate = -at / Math.min(300, duration);
+    }
+  };
+  /**
+   * A press or play action on an animation that says its repeat: once plays forward and holds the end,
+   * the next press plays back from wherever it is; forever starts, the next press stops it to rest.
+   */
+  const actionToggles = new WeakMap<LayerAnimation, () => void>();
+  const toggleOf = (el: HTMLElement, layer: Layer, a: LayerAnimation) => {
+    let runs: Animation[] = [];
+    let on = false;
+    return () => {
+      if (paused) return;
+      if (animationCycle(a).repeat === "forever") {
+        if (on) easeToRest(el, layer, a, runs);
+        else runs = animateLayer(el, layer, a, { ...animationTiming(a), delay: 0 });
+      } else if (runs.length) for (const run of runs) run.reverse();
+      else runs = animateLayer(el, layer, a, { ...animationTiming(a), fill: "both" });
+      on = !on;
+    };
+  };
   /**
    * The animations that rebuild a text's content in units (timed text, entrances).
    * They run again whenever the text is repainted, which drops those units.
    */
   const textAnimationsOf = (layer: Layer) =>
-    [...animationsOf(layer, "load"), ...animationsOf(layer, "loop")].filter((a) => isTimedText(a) || isEntrance(a));
+    animationsOf(layer, "load").filter((a) => isTimedText(a) || isEntrance(a));
   const bindTextAnimations = (el: HTMLElement, layer: Layer) => {
     for (const run of timersOf.get(el) ?? []) {
       run.stop();
@@ -346,12 +376,16 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   };
   const bindAnimations = (el: HTMLElement, layer: Layer) => {
     bindTextAnimations(el, layer);
-    for (const a of [...animationsOf(layer, "load"), ...animationsOf(layer, "loop")]) {
+    for (const a of animationsOf(layer, "load")) {
       if (isTimedText(a) || isEntrance(a)) continue;
       animateLayer(el, layer, a, animationTiming(a));
     }
-    // A press plays once, from the pointer's first touch; it leaves no end state behind.
+    // A press without a repeat plays once, from the pointer's first touch, and leaves no end state behind.
     for (const a of animationsOf(layer, "press")) {
+      if (a.repeat !== undefined) {
+        el.addEventListener("pointerdown", toggleOf(el, layer, a));
+        continue;
+      }
       let last: Animation[] = [];
       el.addEventListener("pointerdown", () => {
         if (paused) return;
@@ -359,9 +393,23 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
         last = animateLayer(el, layer, a, { ...animationTiming(a), fill: "none" });
       });
     }
-    const hover = animationsOf(layer, "hover");
+    let hover = animationsOf(layer, "hover");
     if (!hover.length) return;
     const runs: Animation[] = [];
+    // A hover that repeats forever loops while the pointer is over the layer and goes to rest when it leaves.
+    const loops = hover.filter((a) => animationCycle(a).repeat === "forever");
+    const looping = new Map<LayerAnimation, Animation[]>();
+    if (loops.length) {
+      el.addEventListener("pointerenter", () => {
+        if (!paused) for (const a of loops) looping.set(a, animateLayer(el, layer, a, { ...animationTiming(a), delay: 0 }));
+      });
+      el.addEventListener("pointerleave", () => {
+        for (const [a, live] of looping) easeToRest(el, layer, a, live);
+        looping.clear();
+      });
+    }
+    hover = hover.filter((a) => !loops.includes(a));
+    if (!hover.length) return;
     el.addEventListener("pointerenter", () => {
       if (paused) return;
       if (runs.length) for (const r of runs) { r.playbackRate = 1; r.play(); }
@@ -410,7 +458,13 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
         continue;
       }
       if (action.type === "play") {
-        for (const a of animationsOf(entry.layer, "action")) if (!paused) animateLayer(entry.el, entry.layer, a, { ...animationTiming(a), fill: "none" });
+        for (const a of animationsOf(entry.layer, "action")) {
+          if (a.repeat !== undefined) {
+            let toggle = actionToggles.get(a);
+            if (!toggle) actionToggles.set(a, (toggle = toggleOf(entry.el, entry.layer, a)));
+            toggle();
+          } else if (!paused) animateLayer(entry.el, entry.layer, a, { ...animationTiming(a), fill: "none" });
+        }
         continue;
       }
       const { visibility, texts } = resolveActions([action], { [action.target]: entry.layer.visible !== false });

@@ -8,6 +8,7 @@
 import { trimDash, type Trim } from "./trim.js";
 import type { Animation } from "./schema.js";
 import { animationCycle } from "./animation-cycle.js";
+import { seamlessTrack } from "./seamless-track.js";
 import { easingToCss, revealFrames } from "../reveal.js";
 import type { RevealEffect } from "../schema.js";
 import { entranceKeyframes, ENTRANCE_SECONDS, isEntranceEffect, type EntranceEffect } from "../text-effects.js";
@@ -133,7 +134,10 @@ export function trimFrames(tracks: readonly Track[], rest: Trim | undefined): Ke
 
 /** An animation's frames: its tracks, or the reveal its preset names. */
 export function animationFrames(a: Animation, len: (px: number) => string): Keyframe[] {
-  if (a.tracks) return trackFrames(a.tracks, len);
+  if (a.tracks) {
+    const { repeat } = animationCycle(a);
+    return trackFrames(a.tracks.map((t) => seamlessTrack(t, repeat)), len);
+  }
   return namedFrames(a) ?? revealFrames(a.preset as RevealEffect, true);
 }
 

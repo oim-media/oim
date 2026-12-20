@@ -23,3 +23,12 @@ describe("timing follows repeat", () => {
     expect(v2.animationTiming({ on: "action", duration: 1000, tracks: [] } as never).iterations).toBe(1);
   });
 });
+
+describe("looping rotation", () => {
+  const tracks = [{ property: "rotation" as const, keyframes: [0, 90, 180, 270, 0].map((v, i) => ({ t: i / 4, v })) }];
+  const len = (px: number) => `${px}px`;
+  it("a forever rotation that ends where it starts keeps turning forward; a once track is untouched", () => {
+    expect(v2.animationFrames({ on: "load", repeat: "forever", duration: 2000, tracks } as v2.Animation, len).at(-1)?.rotate).toBe("360deg");
+    expect(v2.animationFrames({ on: "load", duration: 2000, tracks } as v2.Animation, len).at(-1)?.rotate).toBe("0deg");
+  });
+});

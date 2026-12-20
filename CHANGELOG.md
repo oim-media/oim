@@ -3,6 +3,12 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.46.1
+
+- Android and Flutter: a path dash of zero length (e.g. `[0, 6]`) draws as SVG does: dots with a round cap, squares with a square cap, nothing with a butt cap. Android used to draw it solid and Flutter not at all.
+- Android and Flutter draw a per-path SVG dash (1.46.0).
+- Spec: `svg-path-dash-zero` vector; refreshed 1.x goldens of `svg-path-dash`, `frame-shapes` and `shape-shadows`; CI runs the web player against the 1.x goldens.
+
 ## 1.46.0
 
 - Core: a 2.x drawing path can carry its own `dash: [dash, gap]`. `normalizeSvg` keeps different dashes on their own paths (a negative dash draws solid, a huge one is capped), and the 1.x upgrade keeps a dash shared by every path of an SVG layer.

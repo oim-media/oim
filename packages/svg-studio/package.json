@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@oim-media/core": "workspace:1.47.0",
+    "@oim-media/core": "workspace:1.47.1",
     "opentype.js": "2.0.2"
   },
   "devDependencies": {

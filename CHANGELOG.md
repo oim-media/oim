@@ -3,6 +3,13 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.47.1
+
+- Player: a press or `play` action on an animation that says its `repeat` toggles: `once` plays forward and holds the end, the next press plays back from where it is; `forever` starts, the next press stops it and eases back to rest. Without `repeat` a press plays as before.
+- Player: a hover with `repeat: "forever"` loops while hovered and eases back to rest on leave.
+- Core/player: a looping rotation that ends where it starts keeps turning forward (`animationFrames` runs tracks through `seamlessTrack`).
+- Player: a page builds at most one scene per frame, works on screen first.
+
 ## 1.47.0
 
 - Core (2.x): animations take an optional `repeat` (`once` | `forever`). `animationCycle` reads trigger and repeat from any animation; `on: "loop"` is read as `load` + `forever`, and the upgrade now writes that instead of `loop`.

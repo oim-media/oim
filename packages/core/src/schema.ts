@@ -395,7 +395,9 @@ export const styleSchema = z.object({
     delay: z.number().min(0).max(10).optional(),
     keyframes: z.array(keyframeSchema).max(240).optional(),
     // 1.22.0: "action" waits at the first keyframe until a `play` runs it once.
-    trigger: z.enum(["load", "action"]).optional(),
+    // 1.48.0: also "press" and "hover"; `repeat` says once or forever (2.0 `repeat`).
+    trigger: z.enum(["load", "action", "press", "hover"]).optional(),
+    repeat: z.enum(["once", "forever"]).optional(),
   }).optional(),
   reveal: revealSchema.optional(),
   shader_fx: z.object({

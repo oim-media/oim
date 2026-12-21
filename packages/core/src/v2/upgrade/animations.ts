@@ -102,6 +102,17 @@ function stateInteraction(state: V1Object, on: "hover" | "press"): Interaction |
   return actions.length > 0 ? { on, actions } : undefined;
 }
 
+/**
+ * When a 1.x timeline plays. Without a word of its own it keeps what every player did:
+ * an action runs it once, anything else loops for ever. A press without a repeat keeps
+ * the older press (plays, then resets).
+ */
+function timelineCycle(trigger: unknown, repeat: unknown): Pick<Animation, "on" | "repeat"> {
+  const on = trigger === "action" || trigger === "press" || trigger === "hover" ? trigger : "load";
+  if (repeat === "once" || repeat === "forever") return { on, repeat };
+  return on === "load" ? { on, repeat: "forever" } : { on };
+}
+
 export function convertAnimations(ctx: UpgradeContext, slot: V1Slot, layer: DraftLayer): void {
   const { raw, style } = slot;
   const animations: Animation[] = [];
@@ -116,7 +127,7 @@ export function convertAnimations(ctx: UpgradeContext, slot: V1Slot, layer: Draf
     const seconds = said || 8;
     const tracks = Array.isArray(animation.keyframes) && seconds > 0 ? tracksOf(animation.keyframes, seconds) : [];
     // Keyframes loop for ever unless an action starts them, which is how every player runs them.
-    if (tracks.length > 0) animations.push(animation.trigger === "action" ? { on: "action", tracks, duration: seconds * 1000 } : { on: "load", repeat: "forever", tracks, duration: seconds * 1000 });
+    if (tracks.length > 0) animations.push({ ...timelineCycle(animation.trigger, animation.repeat), tracks, duration: seconds * 1000 });
     if (typeof animation.loop === "string" && animation.loop !== "none" && animation.loop !== "custom") {
       // No duration of its own: the preset decides it (0).
       animations.push({ on: "load", repeat: "forever", preset: animation.loop, duration: said && said > 0 ? said * 1000 : 0, ...(delay && delay > 0 ? { delay: delay * 1000 } : {}) });

@@ -815,3 +815,22 @@ conforming to the schema; a writer SHOULD NOT rely on them being painted.
 Painted since the draft of this appendix: a cutout's `feather` (its edge blurred by that standard deviation), length bindings `{ var }`, a gradient `preset` on any fill, `geometry.trim` and the `trimStart` / `trimEnd` tracks, an animation
 `on: "press"`, `animation.stagger`, a layer's own `languages`, `extensionsRequired` (refusal), and a cutout mask
 inside a group. The root `timestamp` is part of the schema (section 1.2).
+
+## 12. Appendix E: experimental `oim:states`
+
+Experimental: it may change or go away. A document that uses it lists `"oim:states"` in `extensionsUsed` (never in `extensionsRequired`), so a reader that does not know it paints the work as is, in its initial look.
+
+`extensions["oim:states"]`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `initial` | state name | The state the work starts in. |
+| `transition` | `{ duration?, easing? }` | Default tween: seconds (0–2, default 0.3) and a CSS easing (default `ease-out`). |
+| `list` | `{ [name]: State }` | 1–8 states. |
+
+A `State` has `layers` (up to 32: layer id → `{ x?, y?, scale?, rotation?, opacity?, fill?, visible? }`; `x`/`y` are canvas units from the layer's own place), `on` (up to 16: event → state name, or `{ to, duration?, easing? }`) and `loop` (a layer whose `repeat: "forever"` track runs only while in this state).
+
+Events: `press`, `hover`, `leave`, the same with `@<layerId>` to name one layer (it wins over the bare event for that layer), or a named event `[a-z0-9-]{1,32}` fired by the host (`player.fire(name)`) or by an interaction action `{ type: "fire", target: <the layer>, value: <name> }`.
+
+Behaviour: a transition tweens the changed properties once and holds the destination. An event during a transition starts the next one from the current values; events are not queued. Under reduced motion or `disable-animations` the state changes with no tween. A reader runs states only when actions are allowed: with `disable-actions` it loads nothing and shows the initial state. An invalid block is ignored as a whole. A pressable layer is focusable and Enter or Space press it. The player reports each state entered with the `oim:state` event (`detail.state`).
+

@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.48.0
+
+- Contract (1.x): `style.animation.trigger` also takes `"press"` and `"hover"`, and `style.animation.repeat` (`"once"` | `"forever"`) says how the timeline plays. The upgrade writes them to the 2.0 `on` and `repeat` as written; without `repeat` nothing changes.
+
 ## 1.47.1
 
 - Player: a press or `play` action on an animation that says its `repeat` toggles: `once` plays forward and holds the end, the next press plays back from where it is; `forever` starts, the next press stops it and eases back to rest. Without `repeat` a press plays as before.

@@ -92,7 +92,23 @@ class _OimMotionState extends State<OimMotion> with SingleTickerProviderStateMix
     if (widget.disableAnimations || _frames.isEmpty || _duration <= 0) return;
     _delayTimer?.cancel();
     final c = _controller ??= AnimationController(vsync: this, duration: Duration(microseconds: (_duration * 1e6).round()));
-    c.forward(from: 0);
+    // As the web's toggle: once runs forward then back; forever loops, then eases back to rest.
+    switch (widget.animation['repeat']) {
+      case 'forever':
+        if (c.isAnimating) {
+          c.animateBack(0, duration: Duration(microseconds: math.min(300000, (c.value * _duration * 1e6).round())));
+        } else {
+          c.repeat();
+        }
+      case 'once':
+        if (c.value > 0 && c.status != AnimationStatus.reverse) {
+          c.reverse();
+        } else {
+          c.forward();
+        }
+      default:
+        c.forward(from: 0);
+    }
   }
 
   void _setup() {
@@ -120,12 +136,16 @@ class _OimMotionState extends State<OimMotion> with SingleTickerProviderStateMix
     // The CSS delay applies once; afterwards the loop repeats without it.
     if (_delay > 0) {
       _delayTimer = Timer(Duration(microseconds: (_delay * 1e6).round()), () {
-        if (_controller == c) c.repeat();
+        if (_controller == c) _start(c);
       });
     } else {
-      c.repeat();
+      _start(c);
     }
   }
+
+  /// A keyframed `repeat: "once"` plays one time and stays on its last keyframe.
+  void _start(AnimationController c) =>
+      widget.animation['repeat'] == 'once' && widget.animation['keyframes'] is List ? c.forward() : c.repeat();
 
   @override
   void dispose() {

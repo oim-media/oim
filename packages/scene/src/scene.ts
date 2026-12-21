@@ -35,6 +35,8 @@ import { TRACK_CLASS } from "../../core/src/parallaxCss.js";
 import { REVEAL_DEFAULT, revealFrames } from "../../core/src/reveal.js";
 import { unsupportedUse } from "./coverage.js";
 import { resolveLengthBindings } from "../../core/src/v2/length-bindings.js";
+import { readStates } from "../../core/src/v2/states.js";
+import type { StatesRun } from "./blocks/states.js";
 
 export type SceneOptions = {
   language?: string;
@@ -52,6 +54,8 @@ export type SceneOptions = {
   registerFonts?: boolean;
   /** Each press or hover before its actions run, with the layer that fired it; false vetoes them (the player's cancelable oim:action). */
   onAction?: (fired: { source: string; trigger: string; actions: StateAction[] }) => boolean;
+  /** Each state the experimental oim:states enters (the player's oim:state). */
+  onState?: (state: string) => void;
 };
 
 export type Scene = {
@@ -65,6 +69,8 @@ export type Scene = {
   seek(t: number): void;
   /** How far, in ms, the scene's load and loop animations have played. */
   time(): number;
+  /** Fires a named event of the experimental oim:states; nothing until they load, or without them. */
+  fire(event: string): void;
   destroy(): void;
 };
 
@@ -527,7 +533,28 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     }
     for (const t of timed) t.seek(ms);
   };
+  // Experimental oim:states: its code loads only when the document has states and actions are allowed.
+  let statesRun: StatesRun | null = null;
+  let destroyed = false;
+  const statesDoc = readStates(document);
+  if (statesDoc && !_options.disableActions) {
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    void import("./blocks/states.js").then(({ bindStates }) => {
+      if (destroyed) return;
+      statesRun = bindStates(statesDoc, {
+        elementOf: (id) => entries.get(id)?.el ?? null,
+        len: canvasLen,
+        kindOf: (id) => entries.get(id)?.layer.type,
+        still: reduced || !!_options.disableAnimations,
+        onState: _options.onState,
+      });
+    });
+  }
+
   const api: Scene = {
+    fire(event) {
+      statesRun?.fire(event);
+    },
     elementOf: (id) => entries.get(id)?.el ?? null,
     update(id, changes) {
       const entry = entries.get(id);
@@ -589,6 +616,8 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     },
     time,
     destroy() {
+      destroyed = true;
+      statesRun?.destroy();
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
       pendingMoves.clear();

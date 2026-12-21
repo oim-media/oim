@@ -8,12 +8,13 @@ import 'package:oim_flutter/src/ui/motion.dart';
 
 const _key = Key('box');
 
-Widget _host(Map<String, dynamic> anim, {bool disable = false}) => Directionality(
+Widget _host(Map<String, dynamic> anim, {bool disable = false, int plays = 0}) => Directionality(
       textDirection: TextDirection.ltr,
       child: Center(
         child: OimMotion(
           animation: anim,
           disableAnimations: disable,
+          playCount: plays,
           child: const SizedBox(key: _key, width: 20, height: 20),
         ),
       ),
@@ -82,5 +83,40 @@ void main() {
     await mouse.moveTo(Offset.zero);
     await t.pumpAndSettle();
     expect(_matrix(t).entry(0, 0), closeTo(1, 0.001));
+  });
+
+  const slide = [
+    {'t': 0, 'x': 0},
+    {'t': 1, 'x': 100},
+  ];
+
+  testWidgets('repeat once plays one time and stays on its last keyframe', (t) async {
+    await t.pumpWidget(_host({'duration': 1, 'repeat': 'once', 'keyframes': slide}));
+    await t.pump(const Duration(seconds: 3));
+    expect(_matrix(t).getTranslation().x, closeTo(100, 0.01));
+    expect(t.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('action once: the second play reverses it to rest', (t) async {
+    final a = {'duration': 1, 'trigger': 'action', 'repeat': 'once', 'keyframes': slide};
+    await t.pumpWidget(_host(a));
+    await t.pumpWidget(_host(a, plays: 1));
+    await t.pump(const Duration(seconds: 2));
+    expect(_matrix(t).getTranslation().x, closeTo(100, 0.01));
+    await t.pumpWidget(_host(a, plays: 2));
+    await t.pump(const Duration(seconds: 2));
+    expect(_matrix(t).getTranslation().x, closeTo(0, 0.01));
+  });
+
+  testWidgets('action forever: the first play loops, the second eases it back to rest', (t) async {
+    final a = {'duration': 1, 'trigger': 'action', 'repeat': 'forever', 'keyframes': slide};
+    await t.pumpWidget(_host(a));
+    await t.pumpWidget(_host(a, plays: 1));
+    await t.pump(const Duration(milliseconds: 2500));
+    expect(t.hasRunningAnimations, isTrue);
+    await t.pumpWidget(_host(a, plays: 2));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(_matrix(t).getTranslation().x, closeTo(0, 0.01));
+    expect(t.hasRunningAnimations, isFalse);
   });
 }

@@ -827,8 +827,13 @@ void _applyAnimations(List animations, Map<String, dynamic> style, String rawTyp
     if (item['tracks'] is List && (item['tracks'] as List).isNotEmpty) {
       final effectiveDur = durSec ?? 1.0;
       motion['duration'] = effectiveDur;
-      if (on == 'action') motion['trigger'] = 'action';
-      motion['keyframes'] = _tracksToKeyframes(item['tracks'] as List, effectiveDur);
+      // As `animationCycle` in core: `loop` means load + forever, anything else once unless it says.
+      final repeat = item['repeat']?.toString() ?? (on == 'loop' ? 'forever' : 'once');
+      motion['repeat'] = repeat;
+      if (on == 'action' || on == 'press') motion['trigger'] = 'action';
+      if (on == 'press') motion['press'] = true;
+      final tracks = item['tracks'] as List;
+      motion['keyframes'] = _tracksToKeyframes(repeat == 'forever' ? [for (final t in tracks) _seamlessTrack(t)] : tracks, effectiveDur);
     } else if (on == 'loop' && preset != null) {
       motion['loop'] = preset.replaceFirst('loop-', '');
       if (durSec != null) motion['duration'] = durSec;
@@ -836,6 +841,30 @@ void _applyAnimations(List animations, Map<String, dynamic> style, String rawTyp
     }
   }
   if (motion.isNotEmpty) style['animation'] = motion;
+}
+
+/// `seamlessTrack` in core: a looping rotation written as 0 → 180 → 0 keeps turning (0 → 180 → 360)
+/// instead of spinning back each lap.
+dynamic _seamlessTrack(dynamic tr) {
+  if (tr is! Map || (tr['property'] ?? tr['prop']) != 'rotation') return tr;
+  final frames = tr['keyframes'] ?? tr['frames'];
+  if (frames is! List || frames.length < 2 || frames.any((f) => f is! Map || f['v'] is! num)) return tr;
+  if (((frames.last['v'] as num) - (frames.first['v'] as num)).abs() > 1e-6) return tr;
+  num offset = 0;
+  var changed = false;
+  final out = <Map>[];
+  for (var i = 0; i < frames.length; i++) {
+    final f = frames[i] as Map;
+    if (i > 0) {
+      final step = (f['v'] as num) - (frames[i - 1]['v'] as num);
+      if (step.abs() > 180) {
+        offset -= step.sign * 360;
+        changed = true;
+      }
+    }
+    out.add(offset == 0 ? f : {...f, 'v': (f['v'] as num) + offset});
+  }
+  return changed ? {...tr, 'keyframes': out} : tr;
 }
 
 List<Map<String, dynamic>> _tracksToKeyframes(List tracks, double durationSec) {

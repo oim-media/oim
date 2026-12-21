@@ -743,6 +743,14 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final anim = style['animation'];
     if (anim is Map<String, dynamic>) {
       w = OimMotion(animation: anim, disableAnimations: widget.disableAnimations, playCount: _plays[id] ?? 0, child: w);
+      // `on: "press"`: a tap on the layer itself plays it, a second one undoes it.
+      if (anim['press'] == true && widget.isInteractive) {
+        w = GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _plays[id] = (_plays[id] ?? 0) + 1),
+          child: MouseRegion(cursor: SystemMouseCursors.click, child: w),
+        );
+      }
     }
     // `isInteractive: false` on the widget is the web's `disableActions`.
     if (widget.isInteractive) {

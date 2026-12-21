@@ -1,0 +1,99 @@
+/**
+ * @license
+ * Copyright (c) 2026 Xue Studios LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+// Experimental `extensions["oim:states"]`: named states, events and one tween between two
+// states. Checked by hand, not with Zod, so a player can read it without the schema bundle.
+
+export const STATES_EXTENSION = "oim:states";
+export const STATES_LIMITS = { states: 8, events: 16, layers: 32, maxDuration: 2 } as const;
+
+export interface StateProps {
+  x?: number;
+  y?: number;
+  scale?: number;
+  rotation?: number;
+  opacity?: number;
+  fill?: string;
+  visible?: boolean;
+}
+export type StateTarget = string | { to: string; duration?: number; easing?: string };
+export interface OimState {
+  layers?: Record<string, StateProps>;
+  on?: Record<string, StateTarget>;
+  /** A layer whose forever track runs only while in this state. */
+  loop?: string;
+}
+export interface OimStates {
+  initial: string;
+  transition?: { duration?: number; easing?: string };
+  list: Record<string, OimState>;
+}
+export interface Resolved {
+  to: string;
+  duration: number;
+  easing: string;
+}
+
+const NUM_PROPS = new Set(["x", "y", "scale", "rotation", "opacity"]);
+const EVENT = /^(?:(?:press|hover|leave)(?:@[\w-]{1,128})?|[a-z0-9-]{1,32})$/;
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const okDuration = (d: unknown) => d === undefined || (typeof d === "number" && d >= 0 && d <= STATES_LIMITS.maxDuration);
+const okEasing = (e: unknown) => e === undefined || (typeof e === "string" && e.length <= 64);
+
+function okProps(p: unknown): boolean {
+  if (!isObj(p)) return false;
+  return Object.entries(p).every(([k, v]) =>
+    NUM_PROPS.has(k) ? typeof v === "number" && Number.isFinite(v)
+      : k === "fill" ? typeof v === "string" && v.length <= 64
+        : k === "visible" ? typeof v === "boolean" : false);
+}
+
+function okState(s: unknown, names: Set<string>): boolean {
+  if (!isObj(s)) return false;
+  if (Object.keys(s).some((k) => k !== "layers" && k !== "on" && k !== "loop")) return false;
+  if (s.loop !== undefined && typeof s.loop !== "string") return false;
+  if (s.layers !== undefined) {
+    if (!isObj(s.layers) || Object.keys(s.layers).length > STATES_LIMITS.layers) return false;
+    if (!Object.values(s.layers).every(okProps)) return false;
+  }
+  if (s.on !== undefined) {
+    if (!isObj(s.on) || Object.keys(s.on).length > STATES_LIMITS.events) return false;
+    for (const [event, target] of Object.entries(s.on)) {
+      if (!EVENT.test(event)) return false;
+      const t = typeof target === "string" ? { to: target } : target;
+      if (!isObj(t) || typeof t.to !== "string" || !names.has(t.to) || !okDuration(t.duration) || !okEasing(t.easing)) return false;
+    }
+  }
+  return true;
+}
+
+/** The document's states, or null when absent or invalid: a bad block never stops the work painting. */
+export function readStates(doc: { extensions?: Record<string, unknown> }): OimStates | null {
+  const s = doc.extensions?.[STATES_EXTENSION];
+  if (!isObj(s) || typeof s.initial !== "string" || !isObj(s.list)) return null;
+  const names = new Set(Object.keys(s.list));
+  if (names.size === 0 || names.size > STATES_LIMITS.states || !names.has(s.initial)) return null;
+  if (s.transition !== undefined && !(isObj(s.transition) && okDuration(s.transition.duration) && okEasing(s.transition.easing))) return null;
+  if (!Object.values(s.list).every((st) => okState(st, names))) return null;
+  return s as unknown as OimStates;
+}
+
+/** Where an event leads from `current`; `press@layer` wins over `press` for that layer. */
+export function resolveEvent(states: OimStates, current: string, event: string, layerId?: string): Resolved | null {
+  const on = states.list[current]?.on;
+  const target = (layerId && on?.[`${event}@${layerId}`]) || on?.[event];
+  if (!target) return null;
+  const t = typeof target === "string" ? { to: target } : target;
+  return {
+    to: t.to,
+    duration: t.duration ?? states.transition?.duration ?? 0.3,
+    easing: t.easing ?? states.transition?.easing ?? "ease-out",
+  };
+}
+
+export function stateProps(states: OimStates, name: string): Record<string, StateProps> {
+  return states.list[name]?.layers ?? {};
+}

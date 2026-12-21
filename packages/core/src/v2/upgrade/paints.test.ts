@@ -298,6 +298,11 @@ describe("1.x SVG layers", () => {
     expect(svgLayer({ fillColor: "#00ff00" }).geometry.paths.map((p: any) => p.fill)).toEqual(["currentColor"]);
     expect(svgLayer({ fillColor: "transparent" }).geometry.paths[0].fill).toBeUndefined();
   });
+  it("a path with its own gradient keeps it instead of the layer fill", () => {
+    const svg = '<svg viewBox="0 0 10 10"><defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient></defs><rect width="10" height="10" fill="url(#g)"/><path d="M0 0h5v5z"/></svg>';
+    const l = upgrade({ oim: "1.27.9", canvas: { natural_width: 1000, natural_height: 1000 }, slots: [{ id: "a", type: "svg", position: [0, 0], content: { es: svg }, style: { width: 10, height: 10, fillColor: "#00ff00" } }] } as never).document.layers[1] as any;
+    expect(l.geometry.paths.map((p: any) => [p.fill, !!p.fillGradient])).toEqual([[undefined, true], ["currentColor", false]]);
+  });
   it("an svg layer whose drawing is in svgRawXml is tinted too", () => {
     const l = upgrade({ oim: "1.27.9", canvas: { natural_width: 1000, natural_height: 1000 }, slots: [{ id: "a", type: "svg", position: [0, 0], style: { width: 10, height: 10, strokeColor: "#2563EB", svgRawXml: ICON } }] } as never).document.layers[1] as any;
     expect(l.strokes).toEqual([{ paint: { kind: "color", value: "#2563EB" }, width: 0 }]);

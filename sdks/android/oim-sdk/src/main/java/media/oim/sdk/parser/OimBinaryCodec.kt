@@ -1906,7 +1906,8 @@ object OimBinaryCodec {
                         opacity = if (pObj.has("opacity") && !pObj.isNull("opacity")) {
                             pObj.optDouble("opacity", 1.0).takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0f, 1f) ?: 1f
                         } else 1f,
-                        transform = transform
+                        transform = transform,
+                        fillGradient = pathGradient(pObj.optJSONObject("fillGradient"))
                     )
                 )
             }
@@ -2234,4 +2235,20 @@ object OimBinaryCodec {
         data[offset + 2] = ((value ushr 8) and 0xFF).toByte()
         data[offset + 3] = (value and 0xFF).toByte()
     }
+}
+
+/** A path's `fillGradient` (core `PathGradient`), with SVG's defaults; null when it has no stops. */
+internal fun pathGradient(g: org.json.JSONObject?): media.oim.sdk.model.OimPathGradient? {
+    val stops = g?.optJSONArray("stops") ?: return null
+    val list = (0 until stops.length()).mapNotNull { i ->
+        val s = stops.optJSONObject(i) ?: return@mapNotNull null
+        val o = s.optDouble("offset", 0.0).toFloat()
+        (if (o.isNaN()) 0f else o.coerceIn(0f, 1f)) to s.optString("color", "#000000")
+    }.sortedBy { it.first }.let { if (it.size == 1) it + (1f to it[0].second) else it }
+    // Compose throws below two stops: one stop is padded to a flat gradient of its colour.
+    if (list.isEmpty()) return null
+    val linear = g.optString("type") != "radial"
+    val defaults = if (linear) mapOf("x1" to 0f, "y1" to 0f, "x2" to 1f, "y2" to 0f) else mapOf("cx" to .5f, "cy" to .5f, "r" to .5f)
+    val geo = defaults.mapValues { (k, v) -> g.optDouble(k, v.toDouble()).toFloat() }
+    return media.oim.sdk.model.OimPathGradient(linear, g.optString("units") == "userSpaceOnUse", geo, list)
 }

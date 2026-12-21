@@ -271,7 +271,17 @@ data class OimSvgPathItem(
     val opacity: Float = 1f,
     val transform: List<Float>? = null,
     /** [dash, gap] in viewBox units; null draws the stroke solid. */
-    val dash: List<Float>? = null
+    val dash: List<Float>? = null,
+    /** The path's own fill gradient; it wins over [fill]. */
+    val fillGradient: OimPathGradient? = null
+)
+
+/** An SVG gradient of one path: `geo` holds x1..y2 (linear) or cx, cy, r (radial), SVG defaults applied. */
+data class OimPathGradient(
+    val linear: Boolean,
+    val userSpace: Boolean,
+    val geo: Map<String, Float>,
+    val stops: List<Pair<Float, String>>
 )
 
 /** A `texture` effect: a catalog tile blended over the layer (inside the glyphs for text). Defaults already resolved. */

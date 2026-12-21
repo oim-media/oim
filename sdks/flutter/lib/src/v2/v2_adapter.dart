@@ -630,11 +630,35 @@ String? _drawingSvg(dynamic geo, Map<String, dynamic> style) {
 String? _pathsToSvg(Map geo, {String? fill, String? stroke}) {
   if (geo['paths'] is! List || geo['viewBox'] is! List) return null;
   String? colour(dynamic v, String? current) => v == 'currentColor' ? (current ?? 'currentColor') : v?.toString();
-  final out = StringBuffer('<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(geo['viewBox'] as List).join(' ')}">');
+  final defs = StringBuffer();
+  var ids = 0;
+  // A path's own gradient wins over its colour, as core's pathsToSvg writes it.
+  String? gradient(dynamic g) {
+    if (g is! Map || g['stops'] is! List) return null;
+    final id = 'pg${ids++}';
+    final linear = g['type'] != 'radial';
+    final tag = linear ? 'linearGradient' : 'radialGradient';
+    final keys = linear ? ['x1', 'y1', 'x2', 'y2'] : ['cx', 'cy', 'r', 'fx', 'fy'];
+    defs.write('<$tag id="$id"');
+    if (g['units'] != null) defs.write(' gradientUnits="${g['units']}"');
+    for (final k in keys) {
+      if (g[k] != null) defs.write(' $k="${g[k]}"');
+    }
+    defs.write('>');
+    for (final st in g['stops'] as List) {
+      if (st is! Map) continue;
+      defs.write('<stop offset="${st['offset']}" stop-color="${st['color']}"');
+      if (st['opacity'] != null) defs.write(' stop-opacity="${st['opacity']}"');
+      defs.write('/>');
+    }
+    defs.write('</$tag>');
+    return 'url(#$id)';
+  }
+  final out = StringBuffer();
   for (final p in geo['paths'] as List) {
     if (p is! Map || p['d'] is! String) continue;
-    out.write('<path d="${p['d']}" fill="${colour(p['fill'], fill) ?? 'none'}"');
-    final s = colour(p['stroke'], stroke);
+    out.write('<path d="${p['d']}" fill="${gradient(p['fillGradient']) ?? colour(p['fill'], fill) ?? 'none'}"');
+    final s = gradient(p['strokeGradient']) ?? colour(p['stroke'], stroke);
     if (s != null) out.write(' stroke="$s"');
     const attrs = {'strokeWidth': 'stroke-width', 'fillRule': 'fill-rule', 'cap': 'stroke-linecap', 'join': 'stroke-linejoin', 'opacity': 'opacity'};
     attrs.forEach((key, attr) {
@@ -649,7 +673,8 @@ String? _pathsToSvg(Map geo, {String? fill, String? stroke}) {
     if (p['transform'] is List) out.write(' transform="matrix(${(p['transform'] as List).join(' ')})"');
     out.write('/>');
   }
-  return '$out</svg>';
+  final head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(geo['viewBox'] as List).join(' ')}">';
+  return '$head${defs.isEmpty ? '' : '<defs>$defs</defs>'}$out</svg>';
 }
 
 String? _gradientToCss(Map grad, Map<String, dynamic> varDefaults) {

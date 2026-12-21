@@ -173,7 +173,8 @@ export function convertGeometry(ctx: UpgradeContext, slot: V1Slot, layer: DraftL
   // included: each path's fill becomes the layer's fill.
   const first = layer.fills?.[0];
   if (drawsMarkup(slot) && layer.geometry?.kind === "paths" && first && "kind" in first && first.kind === "color") {
-    for (const path of layer.geometry.paths) path.fill = "currentColor";
+    // A path with its own gradient keeps it: the gradient wins over the layer colour.
+    for (const path of layer.geometry.paths) if (!path.fillGradient) path.fill = "currentColor";
   }
   else for (const key of ["geoShape", "geoType", "svgPath", "pathNetwork", "customBlobPath", "svgViewBox", "svgRawXml", "svgLayers"]) ctx.take(style, key);
   // The canvas background repeated its own drawing: it travels as the pattern's tile, on a plain rect.

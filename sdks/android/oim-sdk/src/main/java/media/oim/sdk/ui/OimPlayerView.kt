@@ -2550,7 +2550,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
                     join = androidJoin
                 )
             } else {
-                if (resolvedFill.alpha > 0f) {
+                val gradient = item.fillGradient?.takeIf { tintOverride == null }
+                if (gradient != null) {
+                    drawPath(parsed, pathGradientBrush(gradient, parsed.getBounds(), itemMatrix, itemScale, palette), alpha = itemOpacity)
+                } else if (resolvedFill.alpha > 0f) {
                     drawPath(parsed, resolvedFill)
                 }
                 if (resolvedStroke.alpha > 0f && pathStrokePx > 0f) {
@@ -3425,3 +3428,20 @@ internal fun OimLayer.withShadow(s: OimShadow): OimLayer = copy(
         extraShadows = emptyList(),
     )
 )
+
+/** A path gradient as a brush over the drawn (already transformed) path, as SVG paints it. */
+// shortcut: a bounding-box radial is drawn round, not stretched to the box; make it elliptical if a file shows it.
+internal fun pathGradientBrush(g: media.oim.sdk.model.OimPathGradient, bounds: androidx.compose.ui.geometry.Rect, matrix: AndroidMatrix, scale: Float, palette: Map<String, String>): Brush {
+    fun at(x: Float, y: Float): Offset = if (g.userSpace) {
+        val p = floatArrayOf(x, y).also { matrix.mapPoints(it) }
+        Offset(p[0], p[1])
+    } else Offset(bounds.left + x * bounds.width, bounds.top + y * bounds.height)
+    val stops = g.stops.map { (o, c) -> o.coerceIn(0f, 1f) to parseOimColor(c, palette, Color.Black) }.toTypedArray()
+    val k = g.geo
+    return if (g.linear) {
+        Brush.linearGradient(*stops, start = at(k.getValue("x1"), k.getValue("y1")), end = at(k.getValue("x2"), k.getValue("y2")))
+    } else {
+        val r = k.getValue("r") * if (g.userSpace) scale else maxOf(bounds.width, bounds.height)
+        Brush.radialGradient(*stops, center = at(k.getValue("cx"), k.getValue("cy")), radius = r.coerceAtLeast(0.01f))
+    }
+}

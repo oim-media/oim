@@ -99,4 +99,23 @@ void main() {
     expect(slot['type'], 'geo');
     expect((slot['style'] as Map)['svgPath'], 'M0 0H24V24Z');
   });
+  test('a path gradient wins over its colour, written as an SVG gradient', () {
+    final svg = _slot({
+      'id': 'g',
+      'type': 'shape',
+      'box': {'x': 0, 'y': 0, 'width': 100, 'height': 100},
+      'geometry': {
+        'kind': 'paths',
+        'viewBox': [0, 0, 10, 10],
+        'paths': [
+          {'d': 'M0 0H10V10Z', 'fill': 'currentColor', 'fillGradient': {'type': 'linear', 'x1': 0, 'y1': 0, 'x2': 1, 'y2': 1, 'stops': [{'offset': 0, 'color': '#f59e0b'}, {'offset': 1, 'color': '#db2777'}]}},
+          {'d': 'M0 0H5V5Z', 'fill': 'currentColor'},
+        ],
+      },
+      'fills': [{'kind': 'color', 'value': '#00ff00'}],
+    })['style']['svgRawXml'] as String;
+    expect(svg, contains('<defs><linearGradient id="pg0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#db2777"/></linearGradient></defs>'));
+    expect(svg, contains('<path d="M0 0H10V10Z" fill="url(#pg0)"'));
+    expect(svg, contains('<path d="M0 0H5V5Z" fill="#00ff00"'));
+  });
 }

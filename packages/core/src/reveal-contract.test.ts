@@ -28,7 +28,9 @@ describe("contract 1.22.0: reveal, trigger and play", () => {
   it("accepts animation.trigger and rejects other values", () => {
     const frames = [{ t: 0, o: 0 }, { t: 1, o: 1 }];
     expect(styleSchema.safeParse({ animation: { keyframes: frames, trigger: "action" } }).success).toBe(true);
-    expect(styleSchema.safeParse({ animation: { keyframes: frames, trigger: "hover" } }).success).toBe(false);
+    expect(styleSchema.safeParse({ animation: { keyframes: frames, trigger: "hover", repeat: "once" } }).success).toBe(true);
+    expect(styleSchema.safeParse({ animation: { keyframes: frames, trigger: "scroll" } }).success).toBe(false);
+    expect(styleSchema.safeParse({ animation: { keyframes: frames, repeat: "twice" } }).success).toBe(false);
   });
 
   it("a style with a reveal validates, and one without still does", () => {

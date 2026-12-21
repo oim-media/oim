@@ -381,6 +381,17 @@ describe("animations, motion and interactions", () => {
   // delay was the named loop's alone), ran 8 seconds when it said no duration,
   // needed two keyframes, and drew position, scale and rotation at rest on a
   // frame that left them out.
+  it("a timeline that says its trigger and repeat keeps them (1.48.0)", () => {
+    const kf = [{ t: 0, r: 0 }, { t: 1, r: 90 }];
+    const of = (animation: object) => layer({ animation: { duration: 1, keyframes: kf, ...animation } }).animations?.[0];
+    expect(of({ trigger: "press", repeat: "once" })).toMatchObject({ on: "press", repeat: "once" });
+    expect(of({ trigger: "hover", repeat: "forever" })).toMatchObject({ on: "hover", repeat: "forever" });
+    expect(of({ trigger: "action", repeat: "forever" })).toMatchObject({ on: "action", repeat: "forever" });
+    expect(of({ repeat: "once" })).toMatchObject({ on: "load", repeat: "once" });
+    expect(of({ trigger: "press" })).toEqual(expect.objectContaining({ on: "press" }));
+    expect(of({ trigger: "press" })).not.toHaveProperty("repeat"); // older press: plays and resets
+  });
+
   it("a trigger of action plays once when something starts it; the delay belongs to the named loop", () => {
     const anims = layer({ animation: { duration: 1, delay: 0.5, trigger: "action", loop: "pulse", keyframes: [{ t: 0, s: 1 }, { t: 1, s: 2 }] } }).animations;
     expect(anims?.[0]).toMatchObject({ on: "action", duration: 1000 });

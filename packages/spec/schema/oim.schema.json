@@ -1405,7 +1405,16 @@
           "type": "string",
           "enum": [
             "load",
-            "action"
+            "action",
+            "press",
+            "hover"
+          ]
+        },
+        "repeat": {
+          "type": "string",
+          "enum": [
+            "once",
+            "forever"
           ]
         }
       }

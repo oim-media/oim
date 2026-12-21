@@ -22,6 +22,10 @@ describe("readStates", () => {
   it("reads a valid block", () => {
     expect(readStates(doc(button))?.initial).toBe("idle");
   });
+  it("takes keyword, cubic-bezier and steps easings", () => {
+    for (const easing of ["linear", "ease-in-out", "cubic-bezier(0.2, 1, 0.3, 1)", "steps(4, end)"])
+      expect(readStates(doc({ ...button, transition: { easing } }))).not.toBeNull();
+  });
   it("is null when absent", () => {
     expect(readStates({})).toBeNull();
   });
@@ -31,6 +35,7 @@ describe("readStates", () => {
     ["too many states", { ...button, list: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`s${i}`, {}])), initial: "s0" }],
     ["duration over 2 s", { ...button, transition: { duration: 3 } }],
     ["unknown property", { ...button, list: { ...button.list, idle: { layers: { knob: { width: 4 } } } } }],
+    ["an easing the browser rejects", { ...button, transition: { easing: "bogus" } }],
     ["bad event key", { ...button, list: { ...button.list, idle: { on: { "Press!": "idle" } } } }],
   ])("is null when %s", (_, states) => {
     expect(readStates(doc(states))).toBeNull();

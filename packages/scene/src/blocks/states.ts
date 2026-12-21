@@ -29,21 +29,27 @@ export interface StatesRun {
 
 const POINTER: Record<string, string> = { press: "click", hover: "pointerenter", leave: "pointerleave" };
 
-function css(p: StateProps, kind: string | undefined, len: (px: number) => string): Keyframe {
+/** The CSS of a state for one layer: every property any state touches, those this state leaves out at the layer's own value. */
+function css(p: StateProps, touched: Set<string>, base: Keyframe, kind: string | undefined, len: (px: number) => string): Keyframe {
   const k: Keyframe = {};
+  const fillKey = kind === "text" ? "color" : "backgroundColor";
   // The individual transform properties compose with the layer's own transform instead of replacing it.
-  if (p.x !== undefined || p.y !== undefined) k.translate = `${len(p.x ?? 0)} ${len(p.y ?? 0)}`;
-  if (p.scale !== undefined) k.scale = String(p.scale);
-  if (p.rotation !== undefined) k.rotate = `${p.rotation}deg`;
-  if (p.opacity !== undefined) k.opacity = String(p.opacity);
-  if (p.fill !== undefined) k[kind === "text" ? "color" : "backgroundColor"] = p.fill;
+  if (touched.has("x") || touched.has("y")) k.translate = `${len(p.x ?? 0)} ${len(p.y ?? 0)}`;
+  if (touched.has("scale")) k.scale = String(p.scale ?? 1);
+  if (touched.has("rotation")) k.rotate = `${p.rotation ?? 0}deg`;
+  if (touched.has("opacity")) k.opacity = p.opacity !== undefined ? String(p.opacity) : base.opacity || "1";
+  if (touched.has("fill")) k[fillKey] = p.fill ?? base[fillKey] ?? "";
   return k;
 }
+
+/** A layer hidden by display:none cannot commit; it then jumps, which is all it can show anyway. */
+const commit = (a: Animation) => { try { a.commitStyles(); } catch { /* not rendered */ } a.cancel(); };
 
 export function bindStates(states: OimStates, host: StatesHost): StatesRun {
   let current = states.initial;
   const running = new Map<HTMLElement, Animation>();
   const listeners: Array<() => void> = [];
+  const handled = new WeakSet<Event>();
 
   const loops = (name: string, play: boolean) => {
     const id = states.list[name]?.loop;
@@ -51,14 +57,27 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
     el?.getAnimations?.().forEach((a) => (play ? a.play() : a.pause()));
   };
 
+  // Each layer any state moves, the properties they touch, and its own values before any state.
+  const touched = new Map<string, Set<string>>();
+  for (const st of Object.values(states.list))
+    for (const [id, p] of Object.entries(st.layers ?? {})) for (const key of Object.keys(p)) (touched.get(id) ?? touched.set(id, new Set()).get(id)!).add(key);
+  const bases = new Map<string, Keyframe & { visibility: string }>();
+  for (const id of touched.keys()) {
+    const el = host.elementOf(id);
+    if (el) bases.set(id, { opacity: el.style.opacity, color: el.style.color, backgroundColor: el.style.backgroundColor, visibility: el.style.visibility });
+  }
+
   const apply = (name: string, duration: number, easing: string) => {
-    for (const [id, props] of Object.entries(stateProps(states, name))) {
+    const layers = stateProps(states, name);
+    for (const [id, keys] of touched) {
       const el = host.elementOf(id);
-      if (!el) continue;
-      const to = css(props, host.kindOf(id), host.len);
+      const base = bases.get(id);
+      if (!el || !base) continue;
+      const props = layers[id] ?? {};
+      const to = css(props, keys, base, host.kindOf(id), host.len);
       const prev = running.get(el);
-      if (prev) { prev.commitStyles(); prev.cancel(); }
-      if (props.visible !== undefined) el.style.visibility = props.visible ? "visible" : "hidden";
+      if (prev) commit(prev);
+      if (keys.has("visible")) el.style.visibility = props.visible === undefined ? base.visibility : props.visible ? "visible" : "hidden";
       if (host.still || duration === 0) { Object.assign(el.style, to); running.delete(el); continue; }
       // From the computed values, so an interrupted tween goes on from where it is.
       const cs = getComputedStyle(el);
@@ -66,7 +85,7 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
       for (const key of Object.keys(to)) from[key] = cs.getPropertyValue(key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)) || (el.style as never)[key];
       const a = el.animate([from, to], { duration: duration * 1000, easing, fill: "forwards" });
       running.set(el, a);
-      a.finished.then(() => { if (running.get(el) !== a) return; a.commitStyles(); a.cancel(); running.delete(el); }, () => {});
+      a.finished.then(() => { if (running.get(el) !== a) return; commit(a); running.delete(el); }, () => {});
     }
   };
 
@@ -95,7 +114,7 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
     if (!el) continue;
     el.style.pointerEvents = "auto";
     for (const ev of events) {
-      const h = () => fire(ev, id);
+      const h = (e: Event) => { if (handled.has(e)) return; handled.add(e); fire(ev, id); };
       el.addEventListener(POINTER[ev], h);
       listeners.push(() => el.removeEventListener(POINTER[ev], h));
     }

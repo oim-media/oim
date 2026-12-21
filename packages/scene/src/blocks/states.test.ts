@@ -41,6 +41,42 @@ function host(still = false) {
 afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
 describe("bindStates", () => {
+  it("going back to a state that leaves a property out returns it to the layer's own value", () => {
+    stubAnimate();
+    const { knob, host: h } = host();
+    const s = readStates({ extensions: { "oim:states": { initial: "idle", list: {
+      idle: { on: { press: "pressed" } }, pressed: { layers: { knob: { opacity: 0.5, y: 20 } }, on: { press: "idle" } } } } } })!;
+    bindStates(s, h);
+    knob.click();
+    knob.click();
+    expect(calls[1].frames[1]).toMatchObject({ opacity: "1", translate: "0px 0px" });
+  });
+
+  it("a click on a moved child inside a moved group presses once", () => {
+    stubAnimate();
+    const group = document.createElement("div");
+    const child = document.createElement("div");
+    group.appendChild(child);
+    document.body.appendChild(group);
+    const s = readStates({ extensions: { "oim:states": { initial: "idle", list: {
+      idle: { layers: { g: { x: 0 }, c: { x: 0 } }, on: { press: "pressed" } },
+      pressed: { layers: { g: { x: 10 }, c: { x: 5 } }, on: { press: "idle" } } } } } })!;
+    const run = bindStates(s, { elementOf: (id) => (id === "g" ? group : id === "c" ? child : null), len: (px) => `${px}px`, kindOf: () => "shape", still: false });
+    child.click();
+    expect(run.current()).toBe("pressed");
+  });
+
+  it("a running animation that cannot commit (hidden layer) does not stop the change", () => {
+    stubAnimate();
+    const { knob, host: h } = host();
+    const run = bindStates(states, h);
+    knob.click();
+    calls[0].anim.commitStyles.mockImplementation(() => { throw new DOMException("not rendered", "InvalidStateError"); });
+    expect(() => knob.click()).not.toThrow();
+    expect(run.current()).toBe("idle");
+    expect(calls).toHaveLength(2);
+  });
+
   it("shows the initial state at once, with no tween, and skips a missing layer", () => {
     stubAnimate();
     const { knob, host: h } = host();

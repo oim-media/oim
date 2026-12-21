@@ -41,7 +41,10 @@ const NUM_PROPS = new Set(["x", "y", "scale", "rotation", "opacity"]);
 const EVENT = /^(?:(?:press|hover|leave)(?:@[\w-]{1,128})?|[a-z0-9-]{1,32})$/;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const okDuration = (d: unknown) => d === undefined || (typeof d === "number" && d >= 0 && d <= STATES_LIMITS.maxDuration);
-const okEasing = (e: unknown) => e === undefined || (typeof e === "string" && e.length <= 64);
+// Only easings WAAPI accepts: a rejected one would throw mid-transition.
+const N = String.raw`\s*-?\d*\.?\d+\s*`;
+const EASING = new RegExp(String.raw`^(?:linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|cubic-bezier\((?:${N},){3}${N}\)|steps\(\s*\d+\s*(?:,\s*(?:start|end|jump-start|jump-end|jump-none|jump-both)\s*)?\))$`);
+const okEasing = (e: unknown) => e === undefined || (typeof e === "string" && e.length <= 64 && EASING.test(e));
 
 function okProps(p: unknown): boolean {
   if (!isObj(p)) return false;

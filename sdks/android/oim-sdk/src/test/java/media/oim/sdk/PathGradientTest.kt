@@ -27,4 +27,10 @@ class PathGradientTest {
 
     @Test
     fun noStopsIsNoGradient() = assertNull(pathGradient(JSONObject("""{"type":"linear","stops":[]}""")))
+
+    @Test
+    fun oneStopIsPaddedAndOffsetsAreSortedAndClamped() {
+        assertEquals(listOf(0.5f to "#f00", 1f to "#f00"), pathGradient(JSONObject("""{"stops":[{"offset":0.5,"color":"#f00"}]}"""))!!.stops)
+        assertEquals(listOf(0f to "#00f", 1f to "#f00"), pathGradient(JSONObject("""{"stops":[{"offset":3,"color":"#f00"},{"offset":-1,"color":"#00f"}]}"""))!!.stops)
+    }
 }

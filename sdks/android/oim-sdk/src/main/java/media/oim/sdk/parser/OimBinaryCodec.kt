@@ -2242,8 +2242,10 @@ internal fun pathGradient(g: org.json.JSONObject?): media.oim.sdk.model.OimPathG
     val stops = g?.optJSONArray("stops") ?: return null
     val list = (0 until stops.length()).mapNotNull { i ->
         val s = stops.optJSONObject(i) ?: return@mapNotNull null
-        s.optDouble("offset", 0.0).toFloat() to s.optString("color", "#000000")
-    }
+        val o = s.optDouble("offset", 0.0).toFloat()
+        (if (o.isNaN()) 0f else o.coerceIn(0f, 1f)) to s.optString("color", "#000000")
+    }.sortedBy { it.first }.let { if (it.size == 1) it + (1f to it[0].second) else it }
+    // Compose throws below two stops: one stop is padded to a flat gradient of its colour.
     if (list.isEmpty()) return null
     val linear = g.optString("type") != "radial"
     val defaults = if (linear) mapOf("x1" to 0f, "y1" to 0f, "x2" to 1f, "y2" to 0f) else mapOf("cx" to .5f, "cy" to .5f, "r" to .5f)

@@ -3,6 +3,11 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.48.1
+
+- Upgrade: an SVG layer's fill colour paints only the figures its drawing fills; `fill="none"` stays unfilled, and a path with its own gradient keeps it.
+- Flutter and Android: a 2.x drawing paints each path's own fill gradient, as the web does. Flutter and Android also play `repeat` and press/action toggles like the web.
+
 ## 1.48.0
 
 - Contract (1.x): `style.animation.trigger` also takes `"press"` and `"hover"`, and `style.animation.repeat` (`"once"` | `"forever"`) says how the timeline plays. The upgrade writes them to the 2.0 `on` and `repeat` as written; without `repeat` nothing changes.

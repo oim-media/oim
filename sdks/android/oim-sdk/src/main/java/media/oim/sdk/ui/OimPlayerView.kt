@@ -214,6 +214,8 @@ fun OimPlayerView(
     replayTrigger: Int = 0,
     cornerRadius: Dp = 20.dp,
     showFrameBorder: Boolean = true,
+    /** As the web's `disable-animations`: looping keyframes hold their first frame; entrances still settle. */
+    disableAnimations: Boolean = false,
     externalBlurDp: Dp = 0.dp,
     /** Debug: frame rate, frame time and stutters drawn over the player (see OimPerformanceOverlay). */
     showPerformanceOverlay: Boolean = false,
@@ -546,7 +548,7 @@ fun OimPlayerView(
                             )
 
                             val scaleFactor = canvasWidthPx / doc.canvas.width.coerceAtLeast(1).toFloat()
-                            val kfState = rememberKeyframeState(layer, layerPlayCount)
+                            val kfState = rememberKeyframeState(layer, layerPlayCount, still = disableAnimations && layer.animation.loop)
                             val loopAnim = rememberLoopAnimValues(layer.animation.kind, layer.animation.durationMs, layer.animation.loop, scaleFactor)
                             val entranceAnim = rememberEntranceTransform(
                                 layer = layer,
@@ -897,7 +899,7 @@ private fun rememberEntranceTransform(
 }
 
 @Composable
-private fun rememberKeyframeState(layer: OimLayer, playTrigger: Int): KeyframeState {
+private fun rememberKeyframeState(layer: OimLayer, playTrigger: Int, still: Boolean = false): KeyframeState {
     val keyframes = layer.animation.keyframes
     if (keyframes.isEmpty()) return KeyframeState(0f, 0f, 0f, 1f, 1f, 0f)
 
@@ -909,7 +911,7 @@ private fun rememberKeyframeState(layer: OimLayer, playTrigger: Int): KeyframeSt
     val lastT = remember(layer.id, keyframes) { doubleArrayOf(0.0) }
 
     LaunchedEffect(layer.id, keyframes, playTrigger) {
-        if (layer.animation.trigger == "action" && playTrigger == 0) return@LaunchedEffect
+        if (still || (layer.animation.trigger == "action" && playTrigger == 0)) return@LaunchedEffect
         // Every second play undoes the first, as the web's toggle: once runs back, forever eases to rest.
         if (layer.animation.trigger == "action" && playTrigger % 2 == 0) {
             val from = lastT[0]

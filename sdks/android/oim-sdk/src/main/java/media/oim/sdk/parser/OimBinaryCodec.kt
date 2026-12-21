@@ -1502,8 +1502,9 @@ object OimBinaryCodec {
                 "GLOW" -> OimAnimationKind.GLOW
                 else -> OimAnimationKind.NONE
             }
-            val isLoop = on == "loop" || animObj.optBoolean("loop", false)
-            val keyframes = parseV2AnimationTracks(tracksArr, durationMs / 1000.0, topEasingKw, topBezier)
+            val repeat = animObj.optString("repeat", "").ifBlank { if (on == "loop") "forever" else "once" }
+            val isLoop = repeat == "forever" || animObj.optBoolean("loop", false)
+            val keyframes = parseV2AnimationTracks(if (isLoop) seamlessTracks(tracksArr) else tracksArr, durationMs / 1000.0, topEasingKw, topBezier)
             if (hasTracks || isLoop || kind != OimAnimationKind.NONE) {
                 val candidate = OimAnimationSpec(
                     kind = kind,
@@ -1512,7 +1513,9 @@ object OimBinaryCodec {
                     delayMs = delayMs,
                     loop = isLoop,
                     keyframes = keyframes,
-                    trigger = if (on == "action" || on == "press") "action" else "load"
+                    trigger = if (on == "action" || on == "press") "action" else "load",
+                    repeat = if (isLoop) "forever" else "once",
+                    press = on == "press"
                 )
                 if (!hasTrackOrLoopSpec || (isLoop && !primarySpec.loop) || (keyframes.isNotEmpty() && primarySpec.keyframes.isEmpty())) {
                     primarySpec = candidate
@@ -1531,6 +1534,34 @@ object OimBinaryCodec {
             textAnimationSpeed = textAnimationSpeed,
             textAnimationDelay = textAnimationDelay
         )
+    }
+
+    /** Core `seamlessTrack`: a looping rotation written 0 → 240 → 0 keeps turning (… → 360) instead of spinning back. */
+    private fun seamlessTracks(tracks: JSONArray?): JSONArray? {
+        if (tracks == null) return null
+        val out = JSONArray()
+        for (i in 0 until tracks.length()) {
+            val tr = tracks.optJSONObject(i)
+            val frames = tr?.optJSONArray("keyframes")
+            if (tr == null || tr.optString("property") != "rotation" || frames == null || frames.length() < 2 ||
+                Math.abs(frames.getJSONObject(frames.length() - 1).optDouble("v") - frames.getJSONObject(0).optDouble("v")) > 1e-6
+            ) {
+                out.put(tracks.opt(i)); continue
+            }
+            var offset = 0.0
+            val fixed = JSONArray()
+            for (k in 0 until frames.length()) {
+                val f = JSONObject(frames.getJSONObject(k).toString())
+                if (k > 0) {
+                    val step = frames.getJSONObject(k).optDouble("v") - frames.getJSONObject(k - 1).optDouble("v")
+                    if (Math.abs(step) > 180) offset -= Math.signum(step) * 360
+                }
+                f.put("v", f.optDouble("v") + offset)
+                fixed.put(f)
+            }
+            out.put(JSONObject(tr.toString()).put("keyframes", fixed))
+        }
+        return out
     }
 
     private fun parseV2AnimationTracks(

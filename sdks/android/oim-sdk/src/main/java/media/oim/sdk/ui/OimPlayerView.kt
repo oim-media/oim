@@ -354,6 +354,7 @@ fun OimPlayerView(
     )
 
     fun dispatchSlotInteraction(layer: OimLayer) {
+        if (layer.animation.press) playCounters[layer.id] = (playCounters[layer.id] ?: 0) + 1
         val nextActive = !(activeSlotIds[layer.id] ?: false)
         activeSlotIds[layer.id] = nextActive
         val activeState = layer.states?.active
@@ -901,12 +902,31 @@ private fun rememberKeyframeState(layer: OimLayer, playTrigger: Int): KeyframeSt
     if (keyframes.isEmpty()) return KeyframeState(0f, 0f, 0f, 1f, 1f, 0f)
 
     val durationSec = (layer.animation.durationMs / 1000.0).coerceAtLeast(0.05)
-    var state by remember(layer.id, keyframes, playTrigger) {
+    var state by remember(layer.id, keyframes) {
         mutableStateOf(OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, 0.0))
     }
+    // Where the animation is now, so a second play can take it back from there.
+    val lastT = remember(layer.id, keyframes) { doubleArrayOf(0.0) }
 
     LaunchedEffect(layer.id, keyframes, playTrigger) {
         if (layer.animation.trigger == "action" && playTrigger == 0) return@LaunchedEffect
+        // Every second play undoes the first, as the web's toggle: once runs back, forever eases to rest.
+        if (layer.animation.trigger == "action" && playTrigger % 2 == 0) {
+            val from = lastT[0]
+            val undoSec = if (layer.animation.loop) minOf(0.3, from) else from
+            var start = -1L
+            var done = false
+            while (!done) {
+                withFrameNanos { frameNanos ->
+                    if (start < 0L) start = frameNanos
+                    val t = undoTime(from, (frameNanos - start) / 1_000_000_000.0, undoSec)
+                    state = OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, t)
+                    lastT[0] = t
+                    done = t <= 0.0
+                }
+            }
+            return@LaunchedEffect
+        }
         val delayNs = layer.animation.delayMs.toLong() * 1_000_000L
         var startNanos = -1L
         var finished = false
@@ -917,16 +937,22 @@ private fun rememberKeyframeState(layer: OimLayer, playTrigger: Int): KeyframeSt
                 val elapsedSec = elapsedAfterDelayNs / 1_000_000_000.0
                 if (!layer.animation.loop && elapsedSec >= durationSec) {
                     state = OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, durationSec)
+                    lastT[0] = durationSec
                     finished = true
                 } else {
                     val t = if (layer.animation.loop) elapsedSec % durationSec else elapsedSec
                     state = OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, t)
+                    lastT[0] = t
                 }
             }
         }
     }
     return state
 }
+
+/** The time of an undo [elapsedSec] into it: from [fromSec] back to 0 over [undoSec]. */
+internal fun undoTime(fromSec: Double, elapsedSec: Double, undoSec: Double): Double =
+    if (undoSec <= 0.0) 0.0 else maxOf(0.0, fromSec * (1 - elapsedSec / undoSec))
 
 private data class LoopAnimValues(
     val scale: Float = 1f,
@@ -1146,7 +1172,7 @@ private fun OimLayerNode(
         }
     }
 
-    val interactiveMod = if (layer.isInteractive || layer.kind == OimLayerKind.HOTSPOT || layer.detailContent.isNotEmpty() || layer.states?.active != null) {
+    val interactiveMod = if (layer.isInteractive || layer.animation.press || layer.kind == OimLayerKind.HOTSPOT || layer.detailContent.isNotEmpty() || layer.states?.active != null) {
         Modifier.clickable(onClick = onTap)
     } else {
         Modifier

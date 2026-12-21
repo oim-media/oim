@@ -169,12 +169,11 @@ export function convertGeometry(ctx: UpgradeContext, slot: V1Slot, layer: DraftL
   const media = layer.type === "text" ? undefined : mediaOf(ctx, slot);
 
   if (layer.type === "shape") layer.geometry = shapeGeometry(ctx, slot, layer.id, media, layer.box);
-  // 1.x painted an SVG layer's fillColor into every figure of its drawing, fill="none"
-  // included: each path's fill becomes the layer's fill.
+  // An SVG layer's fillColor paints the figures its drawing fills (each fill links to the layer).
   const first = layer.fills?.[0];
   if (drawsMarkup(slot) && layer.geometry?.kind === "paths" && first && "kind" in first && first.kind === "color") {
-    // A path with its own gradient keeps it: the gradient wins over the layer colour.
-    for (const path of layer.geometry.paths) if (!path.fillGradient) path.fill = "currentColor";
+    // Only figures the drawing fills take the layer colour: fill="none" stays unfilled, a gradient keeps itself.
+    for (const path of layer.geometry.paths) if (path.fill && !path.fillGradient) path.fill = "currentColor";
   }
   else for (const key of ["geoShape", "geoType", "svgPath", "pathNetwork", "customBlobPath", "svgViewBox", "svgRawXml", "svgLayers"]) ctx.take(style, key);
   // The canvas background repeated its own drawing: it travels as the pattern's tile, on a plain rect.

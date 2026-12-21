@@ -294,8 +294,10 @@ describe("1.x SVG layers", () => {
     expect(l.geometry.kind).toBe("paths");
     expect(l.strokes?.[0].width).toBe(0);
   });
-  it("fillColor paints every figure: each fill links to the layer", () => {
-    expect(svgLayer({ fillColor: "#00ff00" }).geometry.paths.map((p: any) => p.fill)).toEqual(["currentColor"]);
+  it("fillColor paints the filled figures; fill=none stays unfilled", () => {
+    expect(svgLayer({ fillColor: "#00ff00" }).geometry.paths.map((p: any) => p.fill)).toEqual([undefined]);
+    const filled = upgrade({ oim: "1.27.9", canvas: { natural_width: 1000, natural_height: 1000 }, slots: [{ id: "a", type: "svg", position: [0, 0], content: { es: '<svg viewBox="0 0 10 10"><path d="M0 0h5v5z" fill="#f00"/><path d="M5 5h5v5z" fill="none" stroke="#000"/></svg>' }, style: { width: 10, height: 10, fillColor: "#00ff00" } }] } as never).document.layers[1] as any;
+    expect(filled.geometry.paths.map((p: any) => p.fill)).toEqual(["currentColor", undefined]);
     expect(svgLayer({ fillColor: "transparent" }).geometry.paths[0].fill).toBeUndefined();
   });
   it("a path with its own gradient keeps it instead of the layer fill", () => {

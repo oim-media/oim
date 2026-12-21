@@ -78,6 +78,8 @@ class VisualParityTest(private val name: String) {
                     parallaxEnabled = false,
                     cornerRadius = 0.dp,
                     showFrameBorder = false,
+                    // The web goldens are painted with animations disabled: a loop holds still.
+                    disableAnimations = true,
                 )
             }
         }

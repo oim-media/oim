@@ -35,6 +35,8 @@ import { TRACK_CLASS } from "../../core/src/parallaxCss.js";
 import { REVEAL_DEFAULT, revealFrames } from "../../core/src/reveal.js";
 import { unsupportedUse } from "./coverage.js";
 import { resolveLengthBindings } from "../../core/src/v2/length-bindings.js";
+import { readStates } from "../../core/src/v2/states.js";
+import type { StatesRun } from "./blocks/states.js";
 
 export type SceneOptions = {
   language?: string;
@@ -52,6 +54,8 @@ export type SceneOptions = {
   registerFonts?: boolean;
   /** Each press or hover before its actions run, with the layer that fired it; false vetoes them (the player's cancelable oim:action). */
   onAction?: (fired: { source: string; trigger: string; actions: StateAction[] }) => boolean;
+  /** Each state the experimental oim:states enters (the player's oim:state). */
+  onState?: (state: string) => void;
 };
 
 export type Scene = {
@@ -65,6 +69,8 @@ export type Scene = {
   seek(t: number): void;
   /** How far, in ms, the scene's load and loop animations have played. */
   time(): number;
+  /** Fires a named event of the experimental oim:states; nothing until they load, or without them. */
+  fire(event: string): void;
   destroy(): void;
 };
 
@@ -111,6 +117,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   const canvasLen = (px: number) => `${+((px / width) * 100).toFixed(4)}cqw`;
   const tileSize = (px: number) => { const v = `${+((px / width) * 100).toFixed(4)}cqw`; return `${v} ${v}`; };
   const entries = new Map<string, Entry>();
+  let statesRun: StatesRun | null = null;
   const canvas: Frame = { x: 0, y: 0, width, height };
   // With both light and dark palettes, the reader's colour scheme decides, as the player does.
   const prefersDark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
@@ -449,8 +456,13 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   const runActions = (source: string) => (actions: StateAction[], revert: boolean, trigger = "press") => {
     if (!revert && _options.onAction && _options.onAction({ source, trigger, actions }) === false) return;
     const flip: Record<string, string> = { show: "hide", hide: "show" };
-    const list = revert ? actions.filter((a) => a.type !== "setText" && a.type !== "play").map((a) => ({ ...a, type: flip[a.type] ?? a.type })).reverse() : actions;
+    const list = revert ? actions.filter((a) => a.type !== "setText" && a.type !== "play" && a.type !== "fire").map((a) => ({ ...a, type: flip[a.type] ?? a.type })).reverse() : actions;
     for (const action of list) {
+      // fire: a named event for the experimental oim:states; its target is the firing layer.
+      if (action.type === "fire") {
+        if (typeof action.value === "string") statesRun?.fire(action.value);
+        continue;
+      }
       const entry = entries.get(action.target);
       if (!entry) {
         if (!warnedTargets.has(action.target)) console.warn(`[oim scene] an action of "${source}" targets "${action.target}", which does not exist`);
@@ -527,7 +539,27 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     }
     for (const t of timed) t.seek(ms);
   };
+  // Experimental oim:states: its code loads only when the document has states and actions are allowed.
+  let destroyed = false;
+  const statesDoc = readStates(document);
+  if (statesDoc && !_options.disableActions) {
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    void import("./blocks/states.js").then(({ bindStates }) => {
+      if (destroyed) return;
+      statesRun = bindStates(statesDoc, {
+        elementOf: (id) => entries.get(id)?.el ?? null,
+        len: canvasLen,
+        kindOf: (id) => entries.get(id)?.layer.type,
+        still: reduced || !!_options.disableAnimations,
+        onState: _options.onState,
+      });
+    });
+  }
+
   const api: Scene = {
+    fire(event) {
+      statesRun?.fire(event);
+    },
     elementOf: (id) => entries.get(id)?.el ?? null,
     update(id, changes) {
       const entry = entries.get(id);
@@ -589,6 +621,8 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     },
     time,
     destroy() {
+      destroyed = true;
+      statesRun?.destroy();
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
       pendingMoves.clear();

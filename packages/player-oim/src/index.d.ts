@@ -62,6 +62,8 @@ export interface OimPlayerInstance extends HTMLElement {
   setZoom(zoom: number): void;
   play(): void;
   pause(): void;
+  /** Fires a named event of the experimental `oim:states` extension. */
+  fire(name: string): void;
   seek(time: number): void;
   getEngine(): any;
 }

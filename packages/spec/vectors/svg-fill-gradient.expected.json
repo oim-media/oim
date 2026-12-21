@@ -1,0 +1,46 @@
+{
+  "description": "An SVG layer made in the editor (core 1.48.1): a rect with its own gradient, a dashed circle with fill=\"none\" and a currentColor triangle. The layer colour fills only the triangle: the gradient stays, the circle stays hollow.",
+  "canvas": {
+    "natural_height": 600,
+    "natural_width": 800
+  },
+  "signed": true,
+  "key_version": "v1",
+  "reedit": "author_only",
+  "slots": [
+    {
+      "id": "bg",
+      "type": "container",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Background",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "100.0cqw",
+        "height": "75.0cqw",
+        "fillColor": "#ffffff"
+      }
+    },
+    {
+      "id": "svg1",
+      "type": "svg",
+      "position": [
+        25,
+        16.6667
+      ],
+      "name": "Drawing",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "50.0cqw",
+        "height": "50.0cqw",
+        "fillColor": "#0f766e"
+      }
+    }
+  ]
+}

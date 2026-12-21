@@ -66,6 +66,7 @@ initial 20-vector matrix plus every capability added since contract 1.10.0:
 | 47 | `svg-path-dash` | A dash per path (1.46.0): an SVG layer with two lines dashed differently and one solid |
 | 48 | `svg-path-dash-zero` | A zero-length dash: dots with a round cap, squares with a square cap, nothing with a butt cap |
 | 49 | `animation-loop-rotation` | A rotation that loops back to 0: a 2.x reader plays it forever, turning the same way all round |
+| 50 | `svg-fill-gradient` | An SVG layer from the editor: a path gradient is kept, `fill="none"` stays hollow, the layer colour fills only `currentColor` |
 
 ## How to use it from another language
 

@@ -18,7 +18,8 @@ const doc = (): OimDocument => ({
   extensionsUsed: ["oim:states"],
   extensions: { "oim:states": { initial: "idle", list: { idle: { layers: { knob: { x: 0 } }, on: { open: "open" } }, open: { layers: { knob: { x: 200 } }, on: { close: "idle" } } } } },
 }) as OimDocument;
-const settle = () => new Promise((r) => setTimeout(r, 0));
+// The module the scene imports, then a turn for its then(): waits on the load, not on the clock.
+const settle = async () => { await import("./blocks/states.js"); await new Promise((r) => setTimeout(r, 0)); };
 
 describe("experimental oim:states in a scene", () => {
   it("fire() and a fire action move the state and report it", async () => {

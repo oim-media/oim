@@ -573,6 +573,11 @@ OimPlayerElement.play = function (this: any) {
   this._startAutoRotateLang();
 };
 
+/** Fires a named event of the experimental oim:states; nothing without them or with disable-actions. */
+OimPlayerElement.fire = function (this: any, name: string) {
+  this._engine?._scene?.fire?.(name);
+};
+
 OimPlayerElement.pause = function (this: any) {
   this.classList.add('oim-player-paused');
   if (this._engine && this._engine.pause) {
@@ -621,6 +626,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('oim-player')) 
   OimPlayerClass.prototype.setZoom = OimPlayerElement.setZoom;
   OimPlayerClass.prototype.play = OimPlayerElement.play;
   OimPlayerClass.prototype.pause = OimPlayerElement.pause;
+  OimPlayerClass.prototype.fire = OimPlayerElement.fire;
   OimPlayerClass.prototype.seek = OimPlayerElement.seek;
   OimPlayerClass.prototype.getEngine = OimPlayerElement.getEngine;
   OimPlayerClass.prototype._initPlayer = OimPlayerElement._initPlayer;

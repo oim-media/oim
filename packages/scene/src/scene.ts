@@ -117,6 +117,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   const canvasLen = (px: number) => `${+((px / width) * 100).toFixed(4)}cqw`;
   const tileSize = (px: number) => { const v = `${+((px / width) * 100).toFixed(4)}cqw`; return `${v} ${v}`; };
   const entries = new Map<string, Entry>();
+  let statesRun: StatesRun | null = null;
   const canvas: Frame = { x: 0, y: 0, width, height };
   // With both light and dark palettes, the reader's colour scheme decides, as the player does.
   const prefersDark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
@@ -455,8 +456,13 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   const runActions = (source: string) => (actions: StateAction[], revert: boolean, trigger = "press") => {
     if (!revert && _options.onAction && _options.onAction({ source, trigger, actions }) === false) return;
     const flip: Record<string, string> = { show: "hide", hide: "show" };
-    const list = revert ? actions.filter((a) => a.type !== "setText" && a.type !== "play").map((a) => ({ ...a, type: flip[a.type] ?? a.type })).reverse() : actions;
+    const list = revert ? actions.filter((a) => a.type !== "setText" && a.type !== "play" && a.type !== "fire").map((a) => ({ ...a, type: flip[a.type] ?? a.type })).reverse() : actions;
     for (const action of list) {
+      // fire: a named event for the experimental oim:states; its target is the firing layer.
+      if (action.type === "fire") {
+        if (typeof action.value === "string") statesRun?.fire(action.value);
+        continue;
+      }
       const entry = entries.get(action.target);
       if (!entry) {
         if (!warnedTargets.has(action.target)) console.warn(`[oim scene] an action of "${source}" targets "${action.target}", which does not exist`);
@@ -534,7 +540,6 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     for (const t of timed) t.seek(ms);
   };
   // Experimental oim:states: its code loads only when the document has states and actions are allowed.
-  let statesRun: StatesRun | null = null;
   let destroyed = false;
   const statesDoc = readStates(document);
   if (statesDoc && !_options.disableActions) {

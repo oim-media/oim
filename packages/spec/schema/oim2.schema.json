@@ -2784,7 +2784,8 @@
             "hide",
             "toggle",
             "setText",
-            "play"
+            "play",
+            "fire"
           ]
         },
         "target": {

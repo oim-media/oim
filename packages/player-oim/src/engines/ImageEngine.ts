@@ -110,6 +110,7 @@ export class ImageEngine extends EngineShell {
         disableActions: this.disableActions,
         disableAnimations: this.disableAnimations,
         registerFonts: false,
+        onState: (state) => this.host.dispatchEvent(new CustomEvent('oim:state', { detail: { state } })),
         onAction: ({ source, trigger, actions }) => {
           // The detail carries only identifiers the author put in the file; preventDefault() vetoes the local effect.
           const event = new CustomEvent('oim:action', {

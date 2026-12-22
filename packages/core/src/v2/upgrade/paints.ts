@@ -35,7 +35,10 @@ const numbers = (value: unknown): number[] | undefined =>
 
 /** The pattern fields that share a prefix: `fillPattern*` on a layer, `backgroundPattern*` on a layer or the canvas. */
 function patternOf(ctx: UpgradeContext, owner: V1Object, prefix: string, cssAnimation?: unknown, canvasBackground = false): Paint | undefined {
-  const preset = ctx.take(owner, `${prefix}Type`);
+  const type = ctx.take(owner, `${prefix}Type`);
+  // The editor wrote its first figure here too, markup included; `preset` is an id of at most 64.
+  const drawn = typeof type === "string" && type.length > 64;
+  const preset = drawn ? undefined : type;
   const single = colorOf(ctx, owner, `${prefix}Color`, `${prefix}ColorRole`);
   const bg = colorOf(ctx, owner, `${prefix}BgColor`, `${prefix}BgColorRole`);
   const list = ctx.take(owner, `${prefix}Colors`);
@@ -51,7 +54,7 @@ function patternOf(ctx: UpgradeContext, owner: V1Object, prefix: string, cssAnim
   // A raw SVG tile carries no preset: only the colours it is recoloured with, its fit and its motion.
   // Only the canvas background tiles its raw SVG; any other SVG layer is a drawing.
   const tile = canvasBackground && prefix === "backgroundPattern" && typeof owner.svgRawXml === "string" && owner.svgRawXml !== "";
-  if ((typeof preset !== "string" || !preset) && !tile && single === undefined && bg === undefined && colors.length === 0) return undefined;
+  if ((typeof type !== "string" || !type) && !tile && single === undefined && bg === undefined && colors.length === 0) return undefined;
 
   const pattern: Extract<Paint, { kind: "pattern" }>["pattern"] = typeof preset === "string" && preset ? { preset } : {};
   // The first colour of the list is the one the role tints.
@@ -64,6 +67,7 @@ function patternOf(ctx: UpgradeContext, owner: V1Object, prefix: string, cssAnim
   if (counts) pattern.counts = counts;
   if (dispersions) pattern.dispersions = dispersions;
   if (Array.isArray(svgs) && svgs.length > 0) pattern.svgs = svgs.filter((s) => typeof s === "string");
+  else if (drawn) pattern.svgs = [type];
 
   // 1.x said how the pattern moves twice: in these fields and, on the canvas
   // background, as a CSS animation string. Either one is enough.

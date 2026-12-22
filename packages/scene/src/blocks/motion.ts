@@ -5,7 +5,7 @@
  */
 
 import type { Layer } from "@oim-media/core/v2";
-import { ensureParallaxKeyframes, infiniteLayerPlan, TRACK_CLASS } from "../../../core/src/parallaxCss.js";
+import { ensureParallaxKeyframes, infiniteLayerPlan, isVerticalLoop, TRACK_CLASS } from "../../../core/src/parallaxCss.js";
 
 /**
  * A layer that scrolls forever: the core's plan, the same track and copies the
@@ -14,11 +14,13 @@ import { ensureParallaxKeyframes, infiniteLayerPlan, TRACK_CLASS } from "../../.
  *
  * shortcut: laid once when the layer is painted; an `update` of the loop or the box does not rebuild the track.
  */
-export function applyLoop(el: HTMLElement, layer: Layer, canvasWidth: number, len: (px: number) => string): void {
+export function applyLoop(el: HTMLElement, layer: Layer, canvasWidth: number, canvasHeight: number, len: (px: number) => string): void {
   const loop = layer.motion?.loop;
   if (!loop) return;
-  const width = layer.box.width ?? canvasWidth;
-  const plan = infiniteLayerPlan({ speedPxSec: loop.speedPxSec, direction: loop.direction ?? "right_to_left", mirror: loop.mirror ?? true, pauseOnHover: !!loop.pauseOnHover }, width, canvasWidth);
+  const vertical = isVerticalLoop(loop.direction);
+  const canvas = vertical ? canvasHeight : canvasWidth;
+  const piece = (vertical ? layer.box.height : layer.box.width) ?? canvas;
+  const plan = infiniteLayerPlan({ speedPxSec: loop.speedPxSec, direction: loop.direction ?? "right_to_left", mirror: loop.mirror ?? true, pauseOnHover: !!loop.pauseOnHover }, piece, canvas);
   if (!plan.duplicate) return;
   const doc = el.ownerDocument;
   ensureParallaxKeyframes(doc);

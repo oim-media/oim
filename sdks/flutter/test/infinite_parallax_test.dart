@@ -181,6 +181,27 @@ void main() {
       expect(stretched.length, plan.copies);
     });
 
+    testWidgets('a vertical loop stacks its pieces and starts one lap up when it moves down', (tester) async {
+      final cfg = parseInfiniteParallax(const {
+        'parallax': {'enabled': true, 'infinite': {'speedPxSec': 40, 'direction': 'top_to_bottom', 'mirror': false}},
+      }, const {})!;
+      expect(cfg.direction, 'top_to_bottom');
+      final plan = computeInfiniteLayerPlan(cfg, 100, 100);
+      await tester.pumpWidget(MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: InfiniteParallaxTrack(plan: plan, pieceWidth: 200, pieceHeight: 100, child: const Text('Tile')),
+        ),
+      ));
+      final tiles = find.text('Tile');
+      expect(tiles, findsNWidgets(2));
+      expect(tester.getTopLeft(tiles.at(0)), const Offset(0, -100));
+      expect(tester.getTopLeft(tiles.at(1)), Offset.zero);
+      await tester.pump(const Duration(milliseconds: 1250)); // half of the 2.5 s lap
+      expect(tester.getTopLeft(tiles.at(0)).dy, closeTo(-50, 0.5));
+      expect(tester.getTopLeft(tiles.at(0)).dx, 0);
+    });
+
     testWidgets('renders correct number of duplicated copies and alternates mirroring', (tester) async {
       final plan = computeInfiniteLayerPlan(
         const InfiniteLayerConfig(

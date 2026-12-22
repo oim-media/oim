@@ -240,7 +240,7 @@ export function convertAnimations(ctx: UpgradeContext, slot: V1Slot, layer: Draf
       layer.motion = {
         loop: {
           speedPxSec: Math.min(500, Math.max(-500, speed)),
-          ...(direction === "left_to_right" || direction === "right_to_left" ? { direction } : {}),
+          ...(direction === "left_to_right" || direction === "right_to_left" || direction === "top_to_bottom" || direction === "bottom_to_top" ? { direction } : {}),
           ...(mirror !== undefined ? { mirror: !!mirror } : {}),
           ...(pauseOnHover !== undefined ? { pauseOnHover: !!pauseOnHover } : {}),
         },

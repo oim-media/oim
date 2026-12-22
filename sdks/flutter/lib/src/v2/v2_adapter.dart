@@ -227,7 +227,10 @@ bool _appendLayer(
   }
   if (layer['motion'] is Map) {
     final loop = (layer['motion'] as Map)['loop'];
-    if (loop is Map) style['sceneLoop'] = loop;
+    if (loop is Map) {
+      style['sceneLoop'] = loop; // clips
+      style['parallax'] = {'enabled': true, 'infinite': Map<String, dynamic>.from(loop)}; // moves
+    }
   }
 
   final slot = <String, dynamic>{

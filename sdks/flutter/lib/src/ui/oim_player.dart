@@ -683,7 +683,9 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
 
       // Check if group itself has infinite motion / parallax
       if (parallaxCfg != null) {
-        final plan = computeInfiniteLayerPlan(parallaxCfg, containerWidth, containerWidth, _unit);
+        final plan = isVerticalLoop(parallaxCfg.direction)
+            ? computeInfiniteLayerPlan(parallaxCfg, containerHeight, containerHeight, _unit)
+            : computeInfiniteLayerPlan(parallaxCfg, containerWidth, containerWidth, _unit);
         if (plan.duplicate) {
           groupWrapper = InfiniteParallaxTrack(
             plan: plan,
@@ -819,7 +821,9 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     if (parallaxCfg != null) {
       final pieceW = slotWidth ?? containerWidth;
       final pieceH = slotHeight ?? containerHeight;
-      final plan = computeInfiniteLayerPlan(parallaxCfg, pieceW, containerWidth, _unit);
+      final plan = isVerticalLoop(parallaxCfg.direction)
+          ? computeInfiniteLayerPlan(parallaxCfg, pieceH, containerHeight, _unit)
+          : computeInfiniteLayerPlan(parallaxCfg, pieceW, containerWidth, _unit);
       if (plan.duplicate) {
         slotWidget = InfiniteParallaxTrack(
           plan: plan,

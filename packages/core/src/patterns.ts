@@ -71,6 +71,36 @@ export const PATTERN_PRESET_SVGS: Record<string, string> = {
   zigzags: `<path d="M0 12 L6 18 L18 6 L24 12" fill="none" stroke-width="2" stroke-linejoin="round" />`
 };
 
+/** The paint attributes an icon states on its root, which its figures inherit. */
+const ROOT_PAINT = ["fill", "fill-rule", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin"];
+
+/**
+ * A custom figure's markup in the 24-unit box every figure is placed by.
+ *
+ * Only the inside of the `<svg>` goes into the tile, so what its root said is
+ * put back here: an outline icon keeps `fill="none" stroke="currentColor"`
+ * there, and a drawing on another viewBox (256, 512) would come out ten times
+ * too big. `currentColor` becomes the figure's colour, written out: the tile
+ * is an image with no page to inherit from, where it means black.
+ */
+function customFigure(item: string, color: string): string {
+  const svg = item.match(/<svg\b([^>]*)>([\s\S]*)<\/svg>/i);
+  const attr = (name: string) => svg?.[1].match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*["']([^"'<>]*)["']`, "i"))?.[1];
+  // The tile's group sets stroke-width 0; SVG's own default is 1.
+  const paint = ROOT_PAINT.map((name) => [name, attr(name) ?? (name === "stroke-width" ? "1" : undefined)])
+    .filter(([, value]) => value !== undefined)
+    .map(([name, value]) => ` ${name}="${value}"`)
+    .join("");
+  const size = ["width", "height"].map((name) => (/^[\d.]+(px)?$/.test(attr(name) ?? "") ? parseFloat(attr(name)!) : NaN));
+  const view = attr("viewBox")?.trim().split(/[\s,]+/).map(Number) ?? [0, 0, ...size];
+  const [x, y, w, h] = view.length === 4 && view.every(Number.isFinite) && view[2] > 0 && view[3] > 0 ? view : [0, 0, 24, 24];
+  const k = 24 / Math.max(w, h);
+  const fit = x === 0 && y === 0 && w === 24 && h === 24
+    ? ""
+    : ` transform="translate(${(24 - w * k) / 2 - x * k}, ${(24 - h * k) / 2 - y * k}) scale(${k})"`;
+  return `<g${paint}${fit}>${svg ? svg[2] : item}</g>`.replace(/currentColor/gi, () => color);
+}
+
 export function generatePatternSVG(options: {
   type: string;
   bgColor: string;
@@ -104,19 +134,15 @@ export function generatePatternSVG(options: {
   const MAX_FIGURE = 8000;
   const escapeText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   // One figure's markup, shared by both layouts below.
-  const figureMarkup = (raw: string): string => {
+  const figureMarkup = (raw: string, color: string): string => {
     const item = raw && raw.length <= MAX_FIGURE ? raw : (options.type || "clouds");
     if (PATTERN_PRESET_SVGS[item as keyof typeof PATTERN_PRESET_SVGS]) return PATTERN_PRESET_SVGS[item as keyof typeof PATTERN_PRESET_SVGS];
     if (item.includes("<svg") || item.includes("<path") || item.includes("<circle")) {
-      if (item.includes("<svg")) {
-        const match = item.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
-        return match ? match[1] : item;
-      }
-      return item;
+      return customFigure(item, color);
     }
     if (item.startsWith("M") || item.startsWith("m")) return `<path d="${escapeText(item)}" />`;
     const fontSize = item.length > 2 ? (item.length > 4 ? 8 : 11) : 16;
-    return `<text x="12" y="12" font-size="${fontSize}" font-family="system-ui, -apple-system, sans-serif" text-anchor="middle" dominant-baseline="central" fill="currentColor">${escapeText(item)}</text>`;
+    return `<text x="12" y="12" font-size="${fontSize}" font-family="system-ui, -apple-system, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${color}">${escapeText(item)}</text>`;
   };
 
   const { counts, dispersions } = options;
@@ -135,7 +161,7 @@ export function generatePatternSVG(options: {
       const cols = Math.ceil(Math.sqrt(itemCount));
       const rows = Math.ceil(itemCount / cols);
       const gridSize = baseSize / Math.max(1, cols);
-      const markup = figureMarkup(svgItem);
+      const markup = figureMarkup(svgItem, itemColor);
       const isStrokeOnly = svgItem === "waves" || svgItem === "grid" || svgItem === "stripes" || svgItem === "zigzags";
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
@@ -187,7 +213,7 @@ export function generatePatternSVG(options: {
       const scaleVar = (0.8 + (seededRandom(seedBase + 13.9) - 0.5) * 0.7 * dispersionVal) * itemSizeMultiplier * scale;
       const rotVar = seededRandom(seedBase + 19.3) * 360 * dispersionVal;
 
-      const contentSvg = figureMarkup(svgItem);
+      const contentSvg = figureMarkup(svgItem, color);
 
       const offsets = [
         { dx: 0, dy: 0 },

@@ -380,12 +380,12 @@ function animationFor(targets: readonly [string, ...string[]]) {
 export const animationSchema = animationFor(["layer", "chars", "words", "lines"]);
 const layerOnlyAnimation = animationFor(["layer"]);
 
-// A layer that scrolls forever, like a background repeating sideways. It is
+// A layer that scrolls forever, like a background repeating sideways or falling snow. It is
 // the only motion 2.0 keeps: the parallax that followed the pointer is retired.
 const loop = z
   .object({
     speedPxSec: z.number().min(-500).max(500),
-    direction: z.enum(["left_to_right", "right_to_left"]).optional(),
+    direction: z.enum(["left_to_right", "right_to_left", "top_to_bottom", "bottom_to_top"]).optional(),
     // Every other copy mirrored, so the seam does not show. On unless said.
     mirror: z.boolean().optional(),
     pauseOnHover: z.boolean().optional(),

@@ -138,6 +138,23 @@ List<PatternFigure> patternLayout({
   return out;
 }
 
+final _root = RegExp(r'<svg\b([^>]*)>', caseSensitive: false);
+
+/// The matrix that fits a figure's own viewBox in the 24-unit box (web `customFigure`); null when it is already that box.
+Matrix4? figureFit(Map<String, String> root) {
+  final sizes = [for (final k in ['width', 'height']) RegExp(r'^[\d.]+(px)?$').hasMatch(root[k] ?? '') ? double.tryParse(root[k]!.replaceAll('px', '')) : null];
+  final view = root['viewBox'] != null
+      ? root['viewBox']!.trim().split(RegExp(r'[\s,]+')).map(double.tryParse).toList()
+      : [0.0, 0.0, ...sizes];
+  if (view.length != 4 || view.any((v) => v == null || !v.isFinite)) return null;
+  final [x, y, w, h] = view.cast<double>();
+  if (w <= 0 || h <= 0 || (x == 0 && y == 0 && w == 24 && h == 24)) return null;
+  final k = 24 / math.max(w, h);
+  return Matrix4.identity()
+    ..translateByDouble((24 - w * k) / 2 - x * k, (24 - h * k) / 2 - y * k, 0, 1)
+    ..scaleByDouble(k, k, 1, 1);
+}
+
 final _elem = RegExp(r'<(path|circle)\b([^>]*)/?>', caseSensitive: false);
 final _attr = RegExp(r'([\w-]+)\s*=\s*"([^"]*)"');
 
@@ -157,9 +174,17 @@ void _paintFigure(Canvas canvas, String item, Color color) {
     tp.paint(canvas, Offset(12 - tp.width / 2, 12 - tp.height / 2));
     return;
   }
+  final rootTag = _root.firstMatch(markup);
+  final root = {if (rootTag != null) for (final x in _attr.allMatches(rootTag.group(1)!)) x.group(1)!: x.group(2)!};
+  final fit = figureFit(root);
+  if (fit != null) canvas.transform(fit.storage);
   // shortcut: only <path> and <circle> of custom SVG figures are drawn; other elements are skipped.
   for (final m in _elem.allMatches(markup)) {
-    final a = {for (final x in _attr.allMatches(m.group(2)!)) x.group(1)!: x.group(2)!};
+    // An outline icon says fill="none" stroke="currentColor" on its root.
+    final a = {
+      for (final k in ['fill', 'stroke', 'stroke-width']) if (root[k] != null) k: root[k]!,
+      for (final x in _attr.allMatches(m.group(2)!)) x.group(1)!: x.group(2)!,
+    };
     final Path path;
     if (m.group(1)!.toLowerCase() == 'circle') {
       final cx = double.tryParse(a['cx'] ?? '') ?? 0, cy = double.tryParse(a['cy'] ?? '') ?? 0;

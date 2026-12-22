@@ -12,6 +12,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 - Patterns: `spread` (1 to 4) lets the figures cover up to 640 units before they repeat, on one shared grid where none sits on another; the 160-unit tile repeated in sight and piled its figures up at a high dispersion. Without it every pattern is drawn as before. 1.x: `fillPatternSpread`. An older player draws the 160-unit tile, and an older validator refuses the file.
 - Flutter: a 2.x pattern keeps its `sizes`, `counts`, `dispersions`, own `svgs` and `motion`; the player dropped them, so it drew 15 still figures of the preset.
 - Android does not draw `spread` yet, nor a pattern's `sizes`, `counts`, `dispersions` or `svgs`: it keeps its own 160-unit tile.
+- Android: a group with its own `languages` hides its children in the others, as on the web.
+- Android: a layer or a group whose box is huge, or holds something that is not a number, no longer crashes the player.
 
 ## 1.51.0
 

@@ -14,6 +14,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../binary/oim_extractor.dart';
 import '../security/keys.dart';
 import '../security/verify.dart';
+import '../v2/states.dart';
 import 'embedded_fonts.dart';
 import 'color_util.dart';
 import 'generative_fill.dart';
@@ -28,6 +29,7 @@ import 'lottie_slot.dart';
 import 'motion.dart';
 import 'actions.dart';
 import 'artistic_text.dart';
+import 'page_states.dart';
 import 'interaction.dart';
 import 'css_gradient.dart';
 import 'grain.dart';
@@ -79,7 +81,15 @@ class OimPlayer extends StatefulWidget {
     this.verifySignature = true,
     this.keys = oimEmbeddedKeys,
     this.onSecurityStatus,
+    this.statesController,
+    this.onState,
   });
+
+  /// Fires named events into the file's page states (experimental `oim:states`).
+  final OimStatesController? statesController;
+
+  /// Each page state entered, by name.
+  final void Function(String state)? onState;
 
   @override
   State<OimPlayer> createState() => _OimPlayerState();
@@ -106,6 +116,23 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
   // Web _switchWithFade: on phones and with reduced motion only the changing layers fade out and back.
   late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 120));
   Set<String> _fading = const {};
+  // Page states: only with interaction on, so a list of thumbnails pays nothing.
+  StatesRunner? _states;
+
+  void _startStates() {
+    _states?.dispose();
+    final states = widget.isInteractive && !_posterOnly && _renderMetadata != null ? readStates(_renderMetadata!) : null;
+    _states = states == null
+        ? null
+        : StatesRunner(
+            states,
+            vsync: this,
+            still: () => widget.disableAnimations || (MediaQuery.maybeDisableAnimationsOf(context) ?? false),
+            onState: (name) => widget.onState?.call(name),
+          );
+  }
+
+  void _fire(String event) => _states?.fire(event);
 
   @override
   void initState() {
@@ -113,11 +140,14 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     // Created now, not on first use: dispose() must not create them once the tree is unmounting.
     _blur;
     _fade;
+    attachStates(widget.statesController, _fire);
     _parseOim();
   }
 
   @override
   void dispose() {
+    detachStates(widget.statesController, _fire);
+    _states?.dispose();
     _blur.dispose();
     _fade.dispose();
     super.dispose();
@@ -162,6 +192,11 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(OimPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.statesController != oldWidget.statesController) {
+      detachStates(oldWidget.statesController, _fire);
+      attachStates(widget.statesController, _fire);
+    }
+    if (widget.isInteractive != oldWidget.isInteractive && widget.bytes == oldWidget.bytes) _startStates();
     if (widget.bytes != oldWidget.bytes) {
       _lang = widget.language ?? oimDefaultLanguage;
       _parseOim();
@@ -187,6 +222,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
         _renderMetadata = renderMeta;
         _error = null;
         _posterOnly = posterOnly;
+        _startStates();
       });
       // Text repaints in the embedded fonts once FontLoader has them.
       loadEmbeddedFonts(renderMeta['fonts'] as List<dynamic>?).then((_) {
@@ -197,6 +233,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
         _error = e;
         _extractionResult = null;
         _renderMetadata = null;
+        _startStates();
       });
     }
   }
@@ -216,6 +253,9 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
 
   /// Runs a slot's actions; with [hoverOf] it records what they change so [_revert] can undo it.
   void _run(List actions, {String? hoverOf}) {
+    // `fire` names an event of the page states, not a layer.
+    final events = [for (final a in actions) if (a is Map && a['type'] == 'fire' && a['value'] is String) a['value'] as String];
+    actions = [for (final a in actions) if (a is! Map || a['type'] != 'fire') a];
     setState(() {
       final current = <String, bool>{};
       for (final a in actions) {
@@ -239,6 +279,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       _visible.addAll(res.visibility);
       _texts.addAll(res.texts);
     });
+    events.forEach(_fire);
   }
 
   void _revert(String slotId) {
@@ -500,7 +541,50 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     return Rect.fromLTWH((pos[0] as num).toDouble() / 100 * cw, (pos[1] as num).toDouble() / 100 * ch, w, h);
   }
 
+  /// A layer as its page state paints it; one no state touches, as it is.
   Widget? _buildSlotEntry(
+    Map<String, dynamic> raw,
+    Map<String, Map<String, dynamic>> byId,
+    Map<String, List<String>> groupChildrenMap,
+    String currentLang,
+    OimPalette? activePalette,
+    double containerWidth,
+    double containerHeight, {
+    Map<String, dynamic>? parentSceneLoop,
+  }) {
+    Widget? paint(Map<String, dynamic> raw) => _paintSlotEntry(raw, byId, groupChildrenMap, currentLang, activePalette, containerWidth, containerHeight,
+        parentSceneLoop: parentSceneLoop);
+    final state = _states?.of(raw['id']?.toString() ?? '');
+    if (state == null || state.touched.isEmpty || !slotShownIn(raw, currentLang)) return paint(raw);
+    return ValueListenableBuilder(
+      valueListenable: state.look,
+      builder: (_, look, __) => paint(_stated(raw, state, look, activePalette)) ?? const SizedBox.shrink(),
+    );
+  }
+
+  /// [raw] with the opacity and the fill of its state.
+  Map<String, dynamic> _stated(Map<String, dynamic> raw, StatedLayer state, StateLook look, OimPalette? palette) {
+    final style = {...?(raw['style'] as Map<String, dynamic>?)};
+    if (state.touched.contains('opacity')) {
+      style['opacity'] = stateOpacity(look, _opacityOf(style)) * 100;
+      style['keepOpacity'] = true;
+    }
+    final type = raw['type'];
+    final text = type == 'text';
+    // A gradient, a pattern or a picture stays: the state's colour is for a layer painted with one.
+    if (state.touched.contains('fill') && style['fillType'] == null && (text || type == 'geo' || type == 'shape' || type == 'container')) {
+      final own = text
+          ? resolveColor(style['colorRole'] ?? style['fillColorRole'], style['color'] ?? style['fillColor'], palette) ?? const Color(0xFF000000)
+          : resolveColor(style['fillColorRole'], style['fillColor'], palette) ?? const Color(0x00000000);
+      final argb = stateFill(look, own).toARGB32().toRadixString(16).padLeft(8, '0');
+      style[text ? 'color' : 'fillColor'] = '#${argb.substring(2)}${argb.substring(0, 2)}';
+      style.remove('fillColorRole');
+      if (text) style.remove('colorRole');
+    }
+    return {...raw, 'style': style};
+  }
+
+  Widget? _paintSlotEntry(
     Map<String, dynamic> raw,
     Map<String, Map<String, dynamic>> byId,
     Map<String, List<String>> groupChildrenMap,
@@ -526,6 +610,17 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       final effectiveGroupLoop = groupSceneLoop ?? parentSceneLoop;
 
       final childrenWidgets = <Widget>[];
+      final at = raw['position'], wPx = raw['width_px'], hPx = raw['height_px'];
+      if (_states?.targets[slotId] != null && at is List && wPx is num && hPx is num) {
+        // The group's own box takes the pointer too, as its element does on the web.
+        childrenWidgets.add(Positioned(
+          left: (at[0] as num) / 100 * containerWidth,
+          top: (at[1] as num) / 100 * containerHeight,
+          width: wPx * _unit,
+          height: hPx * _unit,
+          child: const Listener(behavior: HitTestBehavior.opaque),
+        ));
+      }
       for (final cid in childrenIds) {
         final childRaw = byId[cid];
         if (childRaw != null) {
@@ -570,7 +665,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       final v2Blend = blendModeOf(style['v2Blend']);
       if (v2Blend != null) {
         groupWrapper = _BlendMask(mode: v2Blend, opacity: opacity.clamp(0.0, 1.0), child: groupWrapper);
-      } else if (opacity < 1.0) {
+      } else if (opacity < 1.0 || style['keepOpacity'] == true) {
         groupWrapper = Opacity(opacity: opacity.clamp(0.0, 1.0), child: groupWrapper);
       }
 
@@ -692,7 +787,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final v2Blend = blendModeOf(style['v2Blend']);
     if (v2Blend != null) {
       slotWidget = _BlendMask(mode: v2Blend, opacity: opacity.clamp(0.0, 1.0), child: slotWidget);
-    } else if (opacity < 1.0) {
+    } else if (opacity < 1.0 || style['keepOpacity'] == true) {
       slotWidget = Opacity(opacity: opacity.clamp(0.0, 1.0), child: slotWidget);
     }
 
@@ -781,7 +876,25 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
         );
       }
     }
-    return OimReveal(
+    final states = _states;
+    final group = raw['type'] == 'group';
+    if (states != null) {
+      final events = states.targets[id];
+      if (events != null) {
+        w = StatePointers(
+          events: events,
+          group: group,
+          onPress: (pointer) => _states?.press(pointer, id),
+          onHover: (event) => _states?.fire(event, id),
+          onSemanticTap: () => _states?.fire('press', id),
+          child: w,
+        );
+      } else if (!group && !_takesPointer(raw, style)) {
+        // Web: a layer without interactions lets the pointer through to the one below.
+        w = IgnorePointer(child: w);
+      }
+    }
+    w = OimReveal(
       visible: _visible[id] ?? true,
       reveal: style['reveal'] is Map ? style['reveal'] as Map : null,
       canvasWidth: canvasWidth,
@@ -789,6 +902,23 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       // Always in the tree, only its animation swaps: changing the wrapper would remount the layer.
       child: FadeTransition(opacity: _fading.contains(id) ? ReverseAnimation(_fade) : kAlwaysCompleteAnimation, child: w),
     );
+    // shortcut: a mask layer is painted over the whole canvas, so its states only hide it and move it; give it a pivot if one scales or turns.
+    final state = states?.of(id);
+    if (state == null) return w;
+    final pivot = style['rotationPivot'];
+    return StateMoved(
+      layer: state,
+      unit: _unit,
+      // A group fills the canvas: it turns about the centre of its box.
+      pivot: pivot is List && pivot.length == 2 ? FractionalOffset((pivot[0] as num) / 100, (pivot[1] as num) / 100) : Alignment.center,
+      child: w,
+    );
+  }
+
+  bool _takesPointer(Map raw, Map style) {
+    final i = readInteraction(raw);
+    final anim = style['animation'];
+    return (i.isInteractive && i.states != null) || (anim is Map && anim['press'] == true) || raw['interaction'] is Map;
   }
 
   Widget _buildTextSlot(

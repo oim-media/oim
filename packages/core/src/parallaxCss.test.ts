@@ -11,6 +11,20 @@ import { describe, it, expect } from "vitest";
 import { infiniteLayerPlan, CSS_PARALLAX, TRACK_CLASS, LEGACY_TRACK_CLASS, ensureParallaxKeyframes } from "./parallaxCss";
 
 describe("parallaxCss - infiniteLayerPlan", () => {
+  it("a vertical loop is the horizontal one turned: same lap and copies, along Y", () => {
+    const cfg = { speedPxSec: 40, mirror: true, pauseOnHover: false };
+    const across = infiniteLayerPlan({ ...cfg, direction: "right_to_left" }, 300, 800);
+    const up = infiniteLayerPlan({ ...cfg, direction: "bottom_to_top" }, 300, 800);
+    const down = infiniteLayerPlan({ ...cfg, direction: "top_to_bottom" }, 300, 800);
+    expect(up.copies).toBe(across.copies);
+    expect(up.container["animation-duration"]).toBe(across.container["animation-duration"]);
+    expect(up.container).toMatchObject({ "animation-name": "oim-parallax-infinite-y", "animation-direction": "normal", "flex-direction": "column" });
+    expect(down.container["animation-direction"]).toBe("reverse");
+    expect(up.secondCopy.transform).toBe(across.secondCopy.transform.replaceAll("X(", "Y("));
+    expect(across.container["flex-direction"]).toBeUndefined();
+    expect(CSS_PARALLAX).toContain("@keyframes oim-parallax-infinite-y");
+  });
+
   it("a still layer is not duplicated or animated", () => {
     // The rule that protects the real case: a mountain and a cabin inside the group,
     // still. Duplicating them would give two cabins.

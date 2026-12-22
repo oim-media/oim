@@ -44,6 +44,33 @@ describe("phase B: figure safety", () => {
   });
 });
 
+describe("custom figures: colour and size", () => {
+  const one = (figure: string, extra = {}) =>
+    svgDe(generatePatternSVG({ ...base, bgColor: "#0A1228", fgColor: "#FFFFFF", svgs: [figure], colors: ["#FFFFFF"], counts: [1], dispersions: [0], ...extra }));
+
+  it("currentColor is the figure's colour in both layouts, for a drawing and for text", () => {
+    const flake = '<svg width="100%" height="100%" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h16v16H4z"/></svg>';
+    for (const svg of [one(flake), one(flake, { counts: undefined, dispersions: undefined, count: 1 }), one('<path stroke="currentColor" d="M4 4h16"/>'), one("★")]) {
+      expect(svg).not.toMatch(/currentColor/i);
+      expect(svg).toMatch(/(fill|stroke)="#FFFFFF"[^>]*(d=|>★)/);
+    }
+  });
+
+  it("an outline icon keeps the paint its root states", () => {
+    const svg = one('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4L20 20"/></svg>');
+    expect(svg).toContain('<g fill="none" stroke="#FFFFFF" stroke-width="2"><path d="M4 4L20 20"/></g>');
+  });
+
+  it("another viewBox is fitted and centred in the 24-unit box", () => {
+    expect(one('<svg viewBox="0 0 256 256"><path d="M0 0h256"/></svg>')).toContain('transform="translate(0, 0) scale(0.09375)"');
+    expect(one('<svg viewBox="-10 0 20 40"><path d="M0 0h9"/></svg>')).toContain('transform="translate(12, 0) scale(0.6)"');
+    expect(one('<svg width="48" height="48px"><path d="M0 0h9"/></svg>')).toContain("scale(0.5)");
+    for (const root of ['viewBox="0 0 24 24"', 'viewBox="0 0 0 0"', 'viewBox="a b"', ""]) {
+      expect(one(`<svg ${root}><path d="M0 0h9"/></svg>`)).toContain('<g stroke-width="1"><path');
+    }
+  });
+});
+
 describe("phase B: CSS compatibility of the data URI", () => {
   it("escapes parentheses in the URI so CSS parsers do not discard the background", () => {
     const uri = generatePatternSVG({ ...base, counts: [1], dispersions: [0] });

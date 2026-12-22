@@ -5,6 +5,9 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- Patterns: a figure drawn from an SVG takes its colour. `currentColor` came out black, an outline icon lost the `fill="none" stroke` of its root, and a drawing on a viewBox other than 24 came out at its own size. A published file whose pattern showed any of these looks different with this player.
+- Contract: a loop's `direction` also takes `top_to_bottom` and `bottom_to_top` (1.x `parallax.infinite` and 2.x `motion.loop`). An older player loops them sideways, and an older validator refuses the file.
+- Flutter and Android: vertical loops run as on the web. Flutter: a 2.x `motion.loop` moves its layer (it was read and not run), and a pattern's figure keeps the paint and viewBox of its root.
 - Flutter and Android: both players run the experimental `oim:states`, with the web's rules: taps, hovers and named events move between states, a tween holds its end, and an event halfway starts from the values on screen. Flutter: `statesController`, `onState`. Android: `statesController`, `onState` and `disableActions`. A state's `loop` is read and not run.
 - Flutter: a group inside a group is painted inside it, so it follows its parent's opacity, rotation, visibility and actions; it was painted apart.
 - Flutter: a turned layer takes taps on its drawn figure, not on its unturned box.

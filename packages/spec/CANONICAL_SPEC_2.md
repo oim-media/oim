@@ -401,8 +401,9 @@ The `trimStart` and `trimEnd` tracks animate the geometry's trim (3.7) under `lo
 `action`; a track the animation lacks keeps the trim at rest.
 
 **Motion.** `motion` is `{ loop?: { speedPxSec, direction?, mirror?, pauseOnHover? } }`. `loop` scrolls the
-layer's content endlessly sideways: `speedPxSec` is −500..500 canvas pixels per second; `direction` is
-`left_to_right` or `right_to_left` (default `right_to_left`); `mirror` mirrors every other copy so the seam
+layer's content endlessly, sideways or along its height: `speedPxSec` is −500..500 canvas pixels per second;
+`direction` is `left_to_right`, `right_to_left` (the default) or, since 1.51.0, `top_to_bottom` or
+`bottom_to_top`, whose copies are stacked and measured by the layer's height; `mirror` mirrors every other copy so the seam
 does not show (default true); `pauseOnHover` is boolean. The pointer-following parallax of 1.x does not exist in 2.0.
 
 A reader MUST NOT animate when the host asks for no motion (the `disable-animations` attribute, or the

@@ -294,7 +294,8 @@ interface OimParallax {
   infinite?: {
     enabled?: boolean;              // Default: false (true when active)
     speedPxSec?: number;            // Continuous advance speed (-500 to 500 px/s; alias: speed_px_sec)
-    direction?: "left_to_right" | "right_to_left";
+    // The last two (1.51.0) loop along the height; `mode` keeps its name.
+    direction?: "left_to_right" | "right_to_left" | "top_to_bottom" | "bottom_to_top";
     mirror?: boolean;               // Mirror alternate tiles (aliases: seamlessTile, seamless_tile)
     pauseOnHover?: boolean;         // Pause when the cursor rests on it (alias: pause_on_hover)
   };

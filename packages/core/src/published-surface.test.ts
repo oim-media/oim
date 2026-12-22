@@ -205,6 +205,7 @@ const SUPERFICIE = [
   "CSS_PARALLAX",
   "ensureParallaxKeyframes",
   "infiniteLayerPlan",
+  "isVerticalLoop",
   // legacyKeys.ts — reads the Spanish keys of signed files as English (contract 1.23.0).
   "normalizeLegacyKeys",
   // permisoDeReedicion.ts — who may re-edit a .oim.

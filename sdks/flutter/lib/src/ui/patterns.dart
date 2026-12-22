@@ -272,20 +272,20 @@ void _paintFigure(Canvas canvas, String item, Color color) {
       path = parseSvgPath(d);
     }
     final noFill = stroke || a['fill'] == 'none';
-    final sw = double.tryParse(a['stroke-width'] ?? '') ?? (stroke ? 1.5 : 0);
+    // The web's tile gives an outline to the line presets only; an icon starts from SVG's own width, 1.
+    final sw = double.tryParse(a['stroke-width'] ?? '') ?? (stroke ? 1.5 : 1);
+    final outlined = (a['stroke'] ?? (stroke ? 'currentColor' : 'none')) != 'none';
     if (!noFill) canvas.drawPath(path, Paint()..color = color);
-    if (noFill || (a['stroke-width'] != null && sw > 0)) {
-      if (sw > 0) {
-        canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = sw
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round
-            ..color = color,
-        );
-      }
+    if (outlined && sw > 0) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = sw
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = color,
+      );
     }
   }
 }

@@ -23,6 +23,15 @@ void main() {
     expect(await alphas(t, icon), (0, 255));
   });
 
+  testWidgets('a figure is outlined only when it states a stroke, as on the web', (t) async {
+    // The ring of `bubbles` has a width but no stroke: at (72, 80) the web draws nothing.
+    expect(await alphas(t, 'bubbles'), (0, 0));
+    expect(await alphas(t, '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 4H20V20H4Z"/></svg>'), (0, 0));
+    // A stroke without a width is 1 unit wide, SVG's own default.
+    expect((await alphas(t, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4H20V20H4Z"/></svg>')).$2, greaterThan(0));
+    expect((await alphas(t, 'zigzags')).$1, 255);
+  });
+
   testWidgets('another viewBox is fitted in the 24-unit box', (t) async {
     // A square over the left half of a 256 box: it ends at the figure's centre.
     const icon = '<svg viewBox="0 0 256 256"><path fill="currentColor" d="M0 0H120V256H0Z"/></svg>';

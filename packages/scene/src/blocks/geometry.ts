@@ -155,6 +155,8 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
   svg.appendChild(shape);
   shape.setAttribute("d", figure.d!);
   shape.setAttribute("fill", fill ?? "none");
+  // The layer's own colour: a state that changes `fill` paints this path (blocks/states.ts).
+  if (fill) shape.dataset.oimFill = "";
   if (stroke) {
     shape.setAttribute("stroke", stroke.color);
     // The stroke is in the figure's units, so it grows with the layer like everything else: in screen

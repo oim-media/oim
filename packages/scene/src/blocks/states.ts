@@ -27,6 +27,9 @@ export interface StatesRun {
   destroy(): void;
 }
 
+/** The paths a layer's own colour paints when it is drawn as SVG (a circle, a star, a one-colour drawing). */
+const painted = (el: HTMLElement) => [...el.querySelectorAll<SVGElement>(":scope > svg[data-oim-figure] [data-oim-fill]")];
+
 const POINTER: Record<string, string> = { press: "click", hover: "pointerenter", leave: "pointerleave" };
 
 /** The CSS of a state for one layer: every property any state touches, those this state leaves out at the layer's own value. */
@@ -47,7 +50,7 @@ const commit = (a: Animation) => { try { a.commitStyles(); } catch { /* not rend
 
 export function bindStates(states: OimStates, host: StatesHost): StatesRun {
   let current = states.initial;
-  const running = new Map<HTMLElement, Animation>();
+  const running = new Map<Element, Animation>();
   const listeners: Array<() => void> = [];
   const handled = new WeakSet<Event>();
 
@@ -62,10 +65,28 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
   for (const st of Object.values(states.list))
     for (const [id, p] of Object.entries(st.layers ?? {})) for (const key of Object.keys(p)) (touched.get(id) ?? touched.set(id, new Set()).get(id)!).add(key);
   const bases = new Map<string, Keyframe & { visibility: string }>();
-  for (const id of touched.keys()) {
+  // A layer drawn as SVG gets the state's colour on its painted paths: on the box it would paint a rectangle behind them.
+  const shapes = new Map<string, Array<{ path: SVGElement; fill: string }>>();
+  for (const [id, keys] of touched) {
     const el = host.elementOf(id);
-    if (el) bases.set(id, { opacity: el.style.opacity, color: el.style.color, backgroundColor: el.style.backgroundColor, visibility: el.style.visibility });
+    if (!el) continue;
+    bases.set(id, { opacity: el.style.opacity, color: el.style.color, backgroundColor: el.style.backgroundColor, visibility: el.style.visibility });
+    const paths = keys.has("fill") && host.kindOf(id) !== "text" ? painted(el) : [];
+    if (paths.length) shapes.set(id, paths.map((path) => ({ path, fill: path.style.fill || path.getAttribute("fill") || "" })));
   }
+
+  const tween = (el: Element, to: Keyframe, duration: number, easing: string) => {
+    const prev = running.get(el);
+    if (prev) commit(prev);
+    if (host.still || duration === 0) { Object.assign((el as HTMLElement).style, to); running.delete(el); return; }
+    // From the computed values, so an interrupted tween goes on from where it is.
+    const cs = getComputedStyle(el);
+    const from: Keyframe = {};
+    for (const key of Object.keys(to)) from[key] = cs.getPropertyValue(key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)) || ((el as HTMLElement).style as never)[key];
+    const a = el.animate([from, to], { duration: duration * 1000, easing, fill: "forwards" });
+    running.set(el, a);
+    a.finished.then(() => { if (running.get(el) !== a) return; commit(a); running.delete(el); }, () => {});
+  };
 
   const apply = (name: string, duration: number, easing: string) => {
     const layers = stateProps(states, name);
@@ -75,17 +96,13 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
       if (!el || !base) continue;
       const props = layers[id] ?? {};
       const to = css(props, keys, base, host.kindOf(id), host.len);
-      const prev = running.get(el);
-      if (prev) commit(prev);
+      const paths = shapes.get(id);
+      if (paths) {
+        delete to.backgroundColor;
+        for (const { path, fill } of paths) tween(path, { fill: props.fill ?? fill }, duration, easing);
+      }
       if (keys.has("visible")) el.style.visibility = props.visible === undefined ? base.visibility : props.visible ? "visible" : "hidden";
-      if (host.still || duration === 0) { Object.assign(el.style, to); running.delete(el); continue; }
-      // From the computed values, so an interrupted tween goes on from where it is.
-      const cs = getComputedStyle(el);
-      const from: Keyframe = {};
-      for (const key of Object.keys(to)) from[key] = cs.getPropertyValue(key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)) || (el.style as never)[key];
-      const a = el.animate([from, to], { duration: duration * 1000, easing, fill: "forwards" });
-      running.set(el, a);
-      a.finished.then(() => { if (running.get(el) !== a) return; commit(a); running.delete(el); }, () => {});
+      tween(el, to, duration, easing);
     }
   };
 

@@ -27,6 +27,7 @@ describe("applyGeometry", () => {
     expect(svg.getAttribute("viewBox")).toBe(expected.viewBox);
     expect(figure.getAttribute(expected.points ? "points" : "d")).toBe(expected.points ?? expected.d);
     expect(figure.getAttribute("fill")).toBe("#00ff00");
+    expect(figure.hasAttribute("data-oim-fill")).toBe(true);
   });
 
   it("a preset is drawn in the pixels of the layer's box, not stretched to it", () => {

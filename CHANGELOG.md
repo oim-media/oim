@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Web player: a state's `fill` on a layer drawn as SVG (a circle, a star, a one-colour drawing) paints its shape; it painted a rectangle behind it.
+
 ## 1.50.0
 
 - 1.x state actions take `fire` (value: the event name), carried to the 2.x `fire` action of the experimental `oim:states`, so an editor can send named events.

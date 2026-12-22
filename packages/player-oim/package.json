@@ -28,9 +28,9 @@
   "devDependencies": {
     "@types/node": "^25.9.13",
     "happy-dom": "^21.0.4",
-    "jsdom": "^31.1.0",
+    "jsdom": "^31.3.0",
     "typescript": "~6.0.3",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
   "files": [

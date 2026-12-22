@@ -99,7 +99,8 @@ export const stateActionSchema = z.object({
   target: z.string().min(1).max(128),
   // 1.22.0: `play` replays the target's animation; it shows nothing and is
   // never reverted when a hover ends.
-  type: z.enum(["show", "hide", "toggle", "setText", "play"]),
+  // 1.50.0: `fire` sends a named event to the experimental `oim:states` (value = the name).
+  type: z.enum(["show", "hide", "toggle", "setText", "play", "fire"]),
   // 1.23.0: `setText` may carry one text per language ({ es, en }).
   value: z.union([z.string().max(10000), z.record(z.string(), z.string().max(10000))]).optional(),
 });

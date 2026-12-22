@@ -895,6 +895,12 @@ object OimBinaryCodec {
         }
     }
 
+    /** The box without the numbers that are none ("abc", "NaN"): the player rounds them, which throws. A copy: the file is signed. */
+    private fun finiteBox(box: JSONObject): JSONObject {
+        val numbers = setOf("x", "y", "width", "height", "rotation")
+        return JSONObject(box, box.keys().asSequence().filter { it !in numbers || box.isNull(it) || box.optDouble(it).isFinite() }.toList().toTypedArray())
+    }
+
     private fun parseV2LayerJson(
         lObj: JSONObject,
         canvasWidth: Int,
@@ -911,7 +917,7 @@ object OimBinaryCodec {
         val rawType = lObj.optString("type", "text").lowercase().trim()
         val id = lObj.optString("id", "v2_${outLayers.size}")
         val name = lObj.optString("name", "").ifBlank { null }
-        val box = lObj.optJSONObject("box")
+        val box = lObj.optJSONObject("box")?.let(::finiteBox)
         // OIM v2 `box.x` and `box.y` on children are root-canvas coordinates, not group-relative offsets.
         val absX = box?.optDouble("x", 0.0) ?: 0.0
         val absY = box?.optDouble("y", 0.0) ?: 0.0

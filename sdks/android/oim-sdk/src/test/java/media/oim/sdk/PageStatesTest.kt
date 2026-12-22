@@ -403,6 +403,20 @@ class PageStatesTest {
     }
 
     @Test
+    fun aBoxNumberThatIsNoneDoesNotCrashIt() {
+        val good = shape("a", 10, 10, 20, 20)
+        show(file(good, toggle("{}")))
+        for (key in listOf("x", "y", "width", "height", "rotation")) for (bad in listOf("\"abc\"", "\"NaN\"", "\"-Infinity\"", "-1000000")) {
+            fun broken(layer: String) = JSONObject(layer).apply { getJSONObject("box").put(key, JSONObject("""{"v":$bad}""").get("v")) }.toString()
+            val g = broken(group("g", 0, 0, 50, 50, broken(shape("b", 200, 200, 20, 20, "#00ff00"))))
+            val next = file("$good,$g", toggle("""{"g":{"x":50}}""", event = "press@g"))
+            compose.runOnUiThread { asset = next }
+            compose.waitForIdle()
+            assertEquals("$key $bad", blue, at(15, 15))
+        }
+    }
+
+    @Test
     fun aFilesHugeNumbersDoNotCrashIt() {
         val y = "9".repeat(20)
         val far = """{"initial":"off","transition":{"duration":0.4,"easing":"cubic-bezier(0,$y,1,-$y)"},"list":{

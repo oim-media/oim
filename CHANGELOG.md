@@ -9,7 +9,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 - Flutter: a group inside a group is painted inside it, so it follows its parent's opacity, rotation, visibility and actions; it was painted apart.
 - Flutter: a turned layer takes taps on its drawn figure, not on its unturned box.
 - Android: a group with its own `languages` hides its children in the others, as on the web.
-- Android: a layer or a group with a huge box no longer crashes the player.
+- Android: a layer or a group whose box is huge, or holds something that is not a number, no longer crashes the player.
 - Core: `oim:states` refuses the easings a browser throws on: a `cubic-bezier` with an x outside 0..1, and `steps()` with no jump or more than 1000.
 
 ## 1.50.2

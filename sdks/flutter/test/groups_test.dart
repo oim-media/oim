@@ -40,6 +40,11 @@ void main() {
       // Ids repeated in the file: the ring stays open, so painting ends.
       expect(childrenByGroup([g('a', 'a')]), isEmpty);
       expect(childrenByGroup([g('a', 'c'), g('b', 'a'), g('c', 'b')]), {'c': ['a'], 'a': ['b']});
+      // A layer with a group's id closes no ring either, and a repeated one is painted once.
+      final layer = {'id': 'a', 'type': 'geo', 'style': {'groupId': 'b'}};
+      expect(childrenByGroup([layer, g('b', 'a'), g('a', null)]), {'b': ['a']});
+      expect(childrenByGroup([g('b', 'a'), layer, g('a', null)]), {'a': ['b']});
+      expect(childrenByGroup([g('b', 'a'), g('b', 'a'), g('a', null)]), {'a': ['b']});
     });
   });
 }

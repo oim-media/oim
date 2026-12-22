@@ -32,8 +32,9 @@ Map<String, List<String>> childrenByGroup(List<dynamic>? slots) {
   }
 
   final byParent = <String, List<String>>{};
-  // Ids come from the file: a group never goes inside itself, however far down.
-  bool holds(String group, String id) => group == id || (byParent[group]?.any((c) => holds(c, id)) ?? false);
+  // Ids come from the file and can repeat: each goes in one place, and never inside itself, so that painting ends.
+  final placed = <String, String>{};
+  bool inside(String? at, String id) => at != null && (at == id || inside(placed[at], id));
   for (final s in slots ?? const []) {
     if (s is! Map) continue;
     final id = s['id']?.toString();
@@ -41,7 +42,8 @@ Map<String, List<String>> childrenByGroup(List<dynamic>? slots) {
 
     final parent = slotParent(s);
     if (parent == null || !groupIds.contains(parent)) continue;
-    if (isGroup(s) && holds(id, parent)) continue;
+    if (placed.containsKey(id) || inside(parent, id)) continue;
+    placed[id] = parent;
 
     byParent.putIfAbsent(parent, () => <String>[]).add(id);
   }

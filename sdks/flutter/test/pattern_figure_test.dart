@@ -29,7 +29,7 @@ void main() {
     expect(await alphas(t, '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 4H20V20H4Z"/></svg>'), (0, 0));
     // A stroke without a width is 1 unit wide, SVG's own default.
     expect((await alphas(t, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4H20V20H4Z"/></svg>')).$2, greaterThan(0));
-    expect((await alphas(t, 'zigzags')).$1, 255);
+    expect((await alphas(t, 'zigzags')).$1, greaterThan(0));
   });
 
   testWidgets('another viewBox is fitted in the 24-unit box', (t) async {

@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Android: a pattern draws its own `svgs` (icons, paths, emoji), `sizes`, `counts`, `dispersions` and `spread`, on the web's layout, and every preset is the web's (`grid`, `waves`, `stripes`, `zigzags` and `bubbles` were its own drawings). `zoom-in`, `zoom-out` and `pulse` take the period there and back; they took twice as long.
+
 ## 1.52.0
 
 - Patterns: `spread` (1 to 4) lets the figures cover up to 640 units before they repeat, on one shared grid where none sits on another; the 160-unit tile repeated in sight and piled its figures up at a high dispersion. Without it every pattern is drawn as before. 1.x: `fillPatternSpread`. An older player draws the 160-unit tile, and an older validator refuses the file.

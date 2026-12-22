@@ -39,29 +39,20 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.PathParser
 import media.oim.sdk.model.OimGradientFill
 import media.oim.sdk.model.OimPatternFill
 import kotlin.math.abs
-import media.oim.sdk.model.OimSvgPathItem
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
-
-private fun posMod(value: Float, period: Float): Float {
-    if (period <= 0f) return 0f
-    return ((value % period) + period) % period
-}
 
 private fun normalizeHexMatch(raw: String?): String? {
     val s = raw?.trim()?.lowercase() ?: return null
@@ -289,23 +280,20 @@ internal fun OimPatternCanvas(
     naturalWidth: Int,
     modifier: Modifier = Modifier
 ) {
-    @Suppress("NAME_SHADOWING") val pattern = remember(pattern) { scatteredPresetTile(pattern) }
     val bgColor = resolveOimColorString(pattern.bg, palette, Color.Transparent)
-    val fgColor = resolveOimColorString(pattern.colors.firstOrNull(), palette, Color(0x66FFFFFF))
-    val secondaryColor = resolveOimColorString(pattern.colors.getOrNull(1), palette, fgColor.copy(alpha = 0.5f))
-
-    val hasMotion = pattern.motionPeriodSec > 0f && !pattern.motionDirection.isNullOrBlank()
-    val periodMs = (pattern.motionPeriodSec * 1000f).toInt().coerceIn(300, 30000)
-    val animProgress = if (hasMotion) {
-        val dir = pattern.motionDirection.orEmpty()
-        val isOscillating = dir == "zoom-in" || dir == "zoom-out" || dir == "pulse"
+    val spread = remember(pattern) { patternSpread(pattern) }
+    val motionDir = pattern.motionDirection.orEmpty()
+    val oscillates = motionDir == "zoom-in" || motionDir == "zoom-out" || motionDir == "pulse"
+    val animProgress = if (pattern.motionPeriodSec > 0f && motionDir.isNotBlank()) {
+        val periodMs = (pattern.motionPeriodSec * 1000f).toInt().coerceIn(300, 30000)
         val transition = rememberInfiniteTransition(label = "oim_pattern_${pattern.preset}")
         val value by transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = periodMs, easing = LinearEasing),
-                repeatMode = if (isOscillating) RepeatMode.Reverse else RepeatMode.Restart
+                // A period goes there and back; a lap crosses the whole tile, so a wider one takes longer (patternLap).
+                animation = tween(durationMillis = if (oscillates) periodMs / 2 else periodMs * spread, easing = LinearEasing),
+                repeatMode = if (oscillates) RepeatMode.Reverse else RepeatMode.Restart
             ),
             label = "pattern_phase"
         )
@@ -315,7 +303,6 @@ internal fun OimPatternCanvas(
     }
 
     val scaleFactor = (canvasWidthPx / naturalWidth.coerceAtLeast(1).toFloat()).coerceAtLeast(0.1f)
-    val motionDir = pattern.motionDirection.orEmpty()
     val alphaMod = if (motionDir == "pulse") 1f - 0.35f * animProgress else 1f
     val zoomMod = when (motionDir) {
         "zoom-in" -> 1f + 0.15f * animProgress
@@ -323,240 +310,64 @@ internal fun OimPatternCanvas(
         else -> 1f
     }
 
-    val hasTile = pattern.tilePaths.isNotEmpty()
-    val vb = pattern.tileViewBox
-    val vbX = vb?.getOrNull(0) ?: 0f
-    val vbY = vb?.getOrNull(1) ?: 0f
-    val vbW = (vb?.getOrNull(2) ?: 160f).coerceAtLeast(1f)
-    val vbH = (vb?.getOrNull(3) ?: 160f).coerceAtLeast(1f)
-    val bmpW = (vbW * pattern.scale * scaleFactor).roundToInt().coerceIn(16, 1024)
-    val bmpH = (vbH * pattern.scale * scaleFactor).roundToInt().coerceIn(16, 1024)
-    val tileBitmap = remember(pattern, bgColor, fgColor, secondaryColor, bmpW, bmpH, hasTile) {
-        if (!hasTile) {
-            null
-        } else {
+    val drawn = pattern.tilePaths.isNotEmpty()
+    val vb = pattern.tileViewBox?.takeIf { drawn && it.size == 4 }
+    val side = (PATTERN_TILE * spread).toFloat()
+    val tileW = (vb?.get(2) ?: side).coerceAtLeast(1f) * pattern.scale * scaleFactor
+    val tileH = (vb?.get(3) ?: side).coerceAtLeast(1f) * pattern.scale * scaleFactor
+    val maxPx = if (spread > 1) 2048 else 1024
+    val bmpW = tileW.roundToInt().coerceIn(16, maxPx)
+    val bmpH = tileH.roundToInt().coerceIn(16, maxPx)
+    val tileShader = remember(pattern, palette, bmpW, bmpH) {
+        val bitmap = if (drawn) {
+            val fgColor = resolveOimColorString(pattern.colors.firstOrNull(), palette, Color(0x66FFFFFF))
             renderPatternTileBitmap(
                 pattern = pattern,
-                vbX = vbX,
-                vbY = vbY,
-                vbW = vbW,
-                vbH = vbH,
+                vbX = vb?.get(0) ?: 0f,
+                vbY = vb?.get(1) ?: 0f,
+                vbW = (vb?.get(2) ?: side).coerceAtLeast(1f),
+                vbH = (vb?.get(3) ?: side).coerceAtLeast(1f),
                 bmpW = bmpW,
                 bmpH = bmpH,
                 bgColor = bgColor,
                 fgColor = fgColor,
-                secondaryColor = secondaryColor,
+                secondaryColor = resolveOimColorString(pattern.colors.getOrNull(1), palette, fgColor.copy(alpha = 0.5f)),
                 palette = palette
             )
+        } else {
+            patternFiguresBitmap(pattern, palette, spread, bmpW)
         }
+        BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
     }
-    val tileShader = remember(tileBitmap) {
-        tileBitmap?.let { BitmapShader(it, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }
-    }
-    val shaderPaint = remember { AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG) }
+    val shaderPaint = remember { AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG or AndroidPaint.FILTER_BITMAP_FLAG) }
     val shaderMatrix = remember { AndroidMatrix() }
 
     Box(modifier = modifier.then(if (bgColor.alpha > 0f) Modifier.background(bgColor) else Modifier)) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            val baseTile = (160f * pattern.scale * scaleFactor * zoomMod).coerceAtLeast(14f)
-            val strokeW = (2.2f * scaleFactor * pattern.scale).coerceAtLeast(1f)
-            val ink = fgColor.copy(alpha = (fgColor.alpha * alphaMod).coerceIn(0f, 1f))
-            val ink2 = secondaryColor.copy(alpha = (secondaryColor.alpha * alphaMod).coerceIn(0f, 1f))
-
-            fun rawPhase(periodPx: Float): Pair<Float, Float> {
-                val px = when (motionDir) {
-                    "right" -> animProgress * periodPx
-                    "left" -> -animProgress * periodPx
-                    else -> 0f
-                }
-                val py = when (motionDir) {
-                    "down" -> animProgress * periodPx
-                    "up" -> -animProgress * periodPx
-                    else -> 0f
-                }
-                return posMod(px, periodPx) to posMod(py, periodPx)
-            }
-
             clipRect {
-                if (tileShader != null) {
-                    val scaledTileW = (bmpW * zoomMod).coerceAtLeast(1f)
-                    val scaledTileH = (bmpH * zoomMod).coerceAtLeast(1f)
-                    val shiftX = when (motionDir) {
-                        "right" -> posMod(animProgress * scaledTileW, scaledTileW)
-                        "left" -> posMod(-animProgress * scaledTileW, scaledTileW)
+                // The bitmap is whole pixels, and smaller than a very large tile: it is drawn at the tile's own size.
+                val w = tileW * zoomMod
+                val h = tileH * zoomMod
+                shaderMatrix.setScale(w / bmpW, h / bmpH)
+                shaderMatrix.postTranslate(
+                    when (motionDir) {
+                        "right" -> animProgress * w
+                        "left" -> -animProgress * w
+                        else -> 0f
+                    },
+                    when (motionDir) {
+                        "down" -> animProgress * h
+                        "up" -> -animProgress * h
                         else -> 0f
                     }
-                    val shiftY = when (motionDir) {
-                        "down" -> posMod(animProgress * scaledTileH, scaledTileH)
-                        "up" -> posMod(-animProgress * scaledTileH, scaledTileH)
-                        else -> 0f
-                    }
-                    shaderMatrix.reset()
-                    shaderMatrix.setScale(zoomMod, zoomMod)
-                    shaderMatrix.postTranslate(shiftX, shiftY)
-                    tileShader.setLocalMatrix(shaderMatrix)
-                    shaderPaint.shader = tileShader
-                    shaderPaint.alpha = (alphaMod * 255f).roundToInt().coerceIn(0, 255)
-                    drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, shaderPaint)
-                } else when (pattern.preset.lowercase()) {
-                    "waves", "wave", "olas" -> {
-                        val waveRowH = (baseTile / 3f).coerceAtLeast(10f)
-                        val rowPeriod = waveRowH * 2f
-                        val (shiftX, _) = rawPhase(baseTile)
-                        val (_, shiftY) = rawPhase(rowPeriod)
-                        val startY = -rowPeriod + shiftY
-                        val startX = -baseTile + shiftX
-                        val waveRows = ceil((size.height + rowPeriod * 2f) / waveRowH).toInt() + 2
-                        val amp = waveRowH * 0.22f
-                        val segW = baseTile / 2f
-                        val segCols = ceil((size.width + baseTile * 2f) / segW).toInt() + 2
-                        for (r in 0..waveRows) {
-                            val cy = startY + r * waveRowH
-                            val path = Path()
-                            path.moveTo(startX, cy)
-                            for (c in 0..segCols) {
-                                val x0 = startX + c * segW
-                                val midX = x0 + segW / 2f
-                                val x1 = x0 + segW
-                                val peak = if (c % 2 == 0) cy - amp else cy + amp
-                                path.quadraticTo(midX, peak, x1, cy)
-                            }
-                            drawPath(
-                                path = path,
-                                color = if (r % 2 == 0) ink else ink2.takeIf { it.alpha > 0f } ?: ink,
-                                style = Stroke(width = strokeW)
-                            )
-                        }
-                    }
-
-                    "grid", "cuadricula", "lines", "lineas" -> {
-                        val step = (baseTile / 2f).coerceAtLeast(12f)
-                        val (shiftX, shiftY) = rawPhase(step)
-                        val gxCols = ceil(size.width / step).toInt() + 3
-                        val gyRows = ceil(size.height / step).toInt() + 3
-                        for (c in -1..gxCols) {
-                            val x = c * step + shiftX
-                            drawLine(ink, Offset(x, 0f), Offset(x, size.height), strokeWidth = strokeW * 0.7f)
-                        }
-                        for (r in -1..gyRows) {
-                            val y = r * step + shiftY
-                            drawLine(ink, Offset(0f, y), Offset(size.width, y), strokeWidth = strokeW * 0.7f)
-                        }
-                    }
-
-                    "checker", "checkered", "ajedrez" -> {
-                        val half = (baseTile / 2f).coerceAtLeast(10f)
-                        val tile2 = half * 2f
-                        val (shiftX, shiftY) = rawPhase(tile2)
-                        val cCols = ceil(size.width / half).toInt() + 4
-                        val cRows = ceil(size.height / half).toInt() + 4
-                        for (r in -2..cRows) {
-                            for (c in -2..cCols) {
-                                if ((r + c) % 2 == 0) {
-                                    drawRect(
-                                        color = ink,
-                                        topLeft = Offset(c * half + shiftX, r * half + shiftY),
-                                        size = Size(half, half)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    "stripes", "diagonal", "rayas" -> {
-                        val step = (baseTile / 3f).coerceAtLeast(10f)
-                        val (shiftX, shiftY) = rawPhase(step)
-                        val count = ceil((size.width + size.height) / step).toInt() + 4
-                        for (i in -count..count) {
-                            val x = i * step + shiftX - shiftY
-                            drawLine(
-                                color = ink,
-                                start = Offset(x, 0f),
-                                end = Offset(x + size.height, size.height),
-                                strokeWidth = strokeW * 1.4f
-                            )
-                        }
-                    }
-
-                    else -> {
-                        val step = (baseTile / 3f).coerceAtLeast(12f)
-                        val (shiftX, _) = rawPhase(step)
-                        val (_, shiftY) = rawPhase(step * 2f)
-                        val dCols = ceil(size.width / step).toInt() + 4
-                        val dRows = ceil(size.height / step).toInt() + 4
-                        val radius = (step * 0.1f).coerceAtLeast(1.8f)
-                        for (r in -2..dRows) {
-                            val offsetRow = if (r % 2 == 0) 0f else step / 2f
-                            for (c in -2..dCols) {
-                                drawCircle(
-                                    color = ink,
-                                    radius = radius,
-                                    center = Offset(c * step + offsetRow + shiftX, r * step + shiftY)
-                                )
-                            }
-                        }
-                    }
-                }
+                )
+                tileShader.setLocalMatrix(shaderMatrix)
+                shaderPaint.shader = tileShader
+                shaderPaint.alpha = (alphaMod * 255f).roundToInt().coerceIn(0, 255)
+                drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, shaderPaint)
             }
         }
     }
-}
-
-/** seededRandom of @oim-media/core patterns.ts. */
-private fun seededRandom(seed: Double): Double {
-    val x = sin(seed) * 10000.0
-    return x - kotlin.math.floor(x)
-}
-
-/** The filled figures of PATTERN_PRESET_SVGS (@oim-media/core patterns.ts), in their 24 x 24 box. */
-private val SCATTER_FIGURES = mapOf(
-    "clouds" to "M17.5 19A5.5 5.5 0 0 0 18 8.02a7.5 7.5 0 0 0-14.93 2.1A5.5 5.5 0 0 0 4.5 21h13a1 1 0 0 0 0-2z",
-    "stars" to "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z",
-    "heart" to "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z",
-    "bolt" to "M13 2L3 14h9l-1 8 10-12h-9l1-8z",
-    "leaf" to "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 3.5 1 8a7 7 0 0 1-9 10z",
-    "drop" to "M12 22a7 7 0 0 0 7-7c0-4.3-7-13-7-13S5 10.7 5 15a7 7 0 0 0 7 7z",
-    "moon" to "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z",
-    "crown" to "M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z",
-    "dots" to "M6 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0z",
-)
-
-/**
- * A preset pattern without a drawn tile gets the tile generatePatternSVG draws in
- * @oim-media/core: 15 figures scattered over a 160-unit tile (dispersion 0.5), each
- * repeated across the edges. Several colours take turns, as there.
- * shortcut: stroke presets (grid, waves, stripes, zigzags) and bubbles keep the old drawing; port them when a file needs it.
- */
-internal fun scatteredPresetTile(pattern: OimPatternFill): OimPatternFill {
-    if (pattern.tilePaths.isNotEmpty()) return pattern
-    val figure = SCATTER_FIGURES[pattern.preset.lowercase()] ?: return pattern
-    val base = 160.0
-    val count = 15
-    val dispersion = 0.5
-    val cols = kotlin.math.ceil(kotlin.math.sqrt(count.toDouble())).toInt()
-    val rows = kotlin.math.ceil(count.toDouble() / cols).toInt()
-    val grid = base / cols
-    val items = mutableListOf<OimSvgPathItem>()
-    for (r in 0 until rows) for (c in 0 until cols) {
-        val idx = r * cols + c
-        if (idx >= count) break
-        val seed = idx * 23.456 + 1.23
-        val x0 = (c * grid + grid / 2 + (seededRandom(seed) - 0.5) * grid * dispersion * 1.5).coerceIn(5.0, base - 5)
-        val y0 = (r * grid + grid / 2 + (seededRandom(seed + 7.4) - 0.5) * grid * dispersion * 1.5).coerceIn(5.0, base - 5)
-        val k = (0.8 + (seededRandom(seed + 13.9) - 0.5) * 0.7 * dispersion) * pattern.scale
-        val rad = Math.toRadians(seededRandom(seed + 19.3) * 360 * dispersion)
-        val (cs, sn) = cos(rad) * k to sin(rad) * k
-        val color = if (pattern.colors.size > 1) pattern.colors[idx % pattern.colors.size] else null
-        for (dx in -1..1) for (dy in -1..1) {
-            val x = x0 + dx * base
-            val y = y0 + dy * base
-            if (x <= -30 || x >= base + 30 || y <= -30 || y >= base + 30) continue
-            // translate(x, y) scale(k) rotate(r) translate(-12, -12), as an SVG matrix [a b c d e f].
-            val m = listOf(cs, sn, -sn, cs, x - 12 * (cs - sn), y - 12 * (sn + cs)).map { it.toFloat() }
-            items += OimSvgPathItem(d = figure, fill = color, transform = m)
-        }
-    }
-    return pattern.copy(tileViewBox = listOf(0f, 0f, 160f, 160f), tilePaths = items)
 }
 
 /**

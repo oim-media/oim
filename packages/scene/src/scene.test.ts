@@ -100,6 +100,14 @@ describe("mount", () => {
     expect(mount(document.createElement("div"), doc([shape({ box })])).elementOf("a")!.style.transform).toBe(transform);
   });
 
+  it("an anchored box turns about its visual centre, so a state's rotate or scale pivots there too", () => {
+    const text = { id: "t", type: "text", box: { x: 500, y: 250, anchor: "left", rotation: 30 }, text: { content: { es: "Hola" } } } as Layer;
+    const el = mount(document.createElement("div"), doc([text])).elementOf("t")!;
+    // The origin sits where the anchor shift puts the box's centre; the shift then applies inside the turn.
+    expect(el.style.transformOrigin).toBe("50% 0%");
+    expect(el.style.transform).toBe("rotate(30deg) translate(0%, -50%)");
+  });
+
   it("setTransform moves one layer to its new box and leaves the others alone", () => {
     const host = document.createElement("div");
     const scene = mount(host, doc([shape(), shape({ id: "b", box: { x: 0, y: 0, width: 100, height: 100 } })]));

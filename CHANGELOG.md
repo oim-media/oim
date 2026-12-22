@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Web player: a layer placed by an anchor (a text set by its centre or right edge) turns and scales about its own centre, so a state's `rotation` or `scale` pivots there; it pivoted about a point off to one side. The static picture is unchanged.
+
 ## 1.50.1
 
 - Web player: a state's `fill` on a layer drawn as SVG (a circle, a star, a one-colour drawing) paints its shape; it painted a rectangle behind it.

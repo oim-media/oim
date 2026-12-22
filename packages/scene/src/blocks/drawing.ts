@@ -102,6 +102,8 @@ export function drawingElement(doc: Document, geometry: Paths, link: DrawingLink
     } else {
       el.setAttribute('fill', 'none');
       if (fill) el.style.setProperty('fill', fill);
+      // Painted with the layer's colour: a state that changes `fill` paints this path (blocks/states.ts).
+      if (fill && p.fill === 'currentColor' && !p.fillGradient) el.dataset.oimFill = '';
       if (stroke) el.style.setProperty('stroke', stroke);
     }
     if (p.strokeWidth !== undefined) el.setAttribute('stroke-width', String(p.strokeWidth));

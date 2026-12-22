@@ -147,3 +147,21 @@ describe("bindStates", () => {
     expect(run.current()).toBe("pressed");
   });
 });
+
+describe("bindStates fill on a figure", () => {
+  it("a circle drawn as SVG takes the state's colour on its shape, not on its box", () => {
+    stubAnimate();
+    const knob = document.createElement("div");
+    knob.innerHTML = '<svg data-oim-figure=""><path data-oim-fill="" fill="#a3e635"/></svg>';
+    document.body.appendChild(knob);
+    const path = knob.querySelector("path")!;
+    const s = readStates({ extensions: { "oim:states": { initial: "off", list: {
+      off: { on: { press: "on" } }, on: { layers: { knob: { fill: "#f97316" } }, on: { press: "off" } } } } } })!;
+    bindStates(s, { elementOf: (id) => (id === "knob" ? knob : null), len: (px) => `${px}px`, kindOf: () => "shape", still: true });
+    knob.click();
+    expect(path.style.fill).toBe("#f97316");
+    expect(knob.style.backgroundColor).toBe("");
+    knob.click();
+    expect(path.style.fill).toBe("#a3e635");
+  });
+});

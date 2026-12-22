@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { drawingElement } from './drawing.js';
 
 describe('drawingLink and drawingSvg', () => {
   const lit = (v: unknown) => (typeof v === 'string' ? v : undefined);
@@ -94,5 +95,14 @@ describe('drawingLink and drawingSvg', () => {
     const paths = [...host.querySelectorAll('path')];
     expect(paths[0].style.getPropertyValue('fill')).toBe(`url(#${lin.id})`);
     expect(paths[1].style.getPropertyValue('fill')).toBe(`url(#${rad.id})`);
+  });
+});
+
+describe('drawing paths a state can recolour', () => {
+  it('only a path painted with the layer colour is marked', () => {
+    const g = { kind: 'paths', viewBox: [0, 0, 24, 24], paths: [{ d: 'M0 0H24', fill: 'currentColor' }, { d: 'M0 4H24', fill: '#000' }] } as never;
+    const [own, fixed] = [...drawingElement(document, g, { fill: '#a3e635' }).querySelectorAll('path')];
+    expect(own.hasAttribute('data-oim-fill')).toBe(true);
+    expect(fixed.hasAttribute('data-oim-fill')).toBe(false);
   });
 });

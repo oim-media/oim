@@ -150,7 +150,9 @@ Not covered: a state's `loop` is ignored, and a mask and a backdrop filter do no
      - `OimCroppedImage`: `cover`, `contain`, `scale-down`, `fill`, focal framing (`cropX`, `cropY`, `cropZoom`) and mirroring (`flipX`, `flipY`).
      - `effects`: shadow (`blur`, `x`, `y`, `opacity`, `colorRole`), two-pass glow (`0.3r` and `0.7r`) with `BlurredEdgeTreatment.Unbounded` over alpha silhouettes (`BlendMode.SrcIn` for images, `tintAnnotatedTextSilhouette` for text, `tintOverride` for vectors), layer blur and filters (`OimFilterSpec`).
    - **[`OimPatternAndGradientRenderer.kt`](oim-sdk/src/main/java/media/oim/sdk/ui/OimPatternAndGradientRenderer.kt)**:
-     - Vector `pattern.tile` rendering with `renderPatternTileBitmap` + `BitmapShader(TileMode.REPEAT)`, zoom matrix and animated offset (`motion`), palette recoloring (`rawBg`/`rawColors`), procedural presets (`waves`, `grid`, `checker`, `stripes`, `dots`) and `linear`/`radial` gradients (`OimGradientBox`).
+     - Vector `pattern.tile` rendering with `renderPatternTileBitmap` + `BitmapShader(TileMode.REPEAT)`, zoom matrix and animated offset (`motion`), palette recoloring (`rawBg`/`rawColors`) and `linear`/`radial` gradients (`OimGradientBox`).
+   - **[`OimPatternTile.kt`](oim-sdk/src/main/java/media/oim/sdk/ui/OimPatternTile.kt)**:
+     - The tile of a pattern without its own drawing: presets, SVG icons, paths and text laid out as `generatePatternSVG` does (`sizes`, `counts`, `dispersions`, `spread`). Inside an icon, `transform`, `style` and `<use>` are ignored.
    - **[`OimFontLoader.kt`](oim-sdk/src/main/java/media/oim/sdk/ui/OimFontLoader.kt)**:
      - Embedded TTF/OTF, **WOFF1** (`0x774F4646` → SFNT) and **WOFF2** ([`Woff2.kt`](oim-sdk/src/main/java/media/oim/sdk/ui/Woff2.kt): Brotli via `org.brotli:dec`, rebuilt `glyf`/`loca`), and nearest-weight selection (`findBestFont`). A transformed `hmtx` or a font collection falls back to the system font.
    - **[`OimKeyframeSampler.kt`](oim-sdk/src/main/java/media/oim/sdk/animation/OimKeyframeSampler.kt)** and **[`OimTextAnimator.kt`](oim-sdk/src/main/java/media/oim/sdk/animation/OimTextAnimator.kt)**:
@@ -181,6 +183,7 @@ Add `sdk.dir` to `local.properties` or set `ANDROID_HOME`.
 - **Unit suites**:
   - [`SpecConformanceTest.kt`](oim-sdk/src/test/java/media/oim/sdk/SpecConformanceTest.kt): every `@oim-media/spec` vector. The 48 v2 vectors must decode and verify; legacy v1 vectors must be rejected with `OimError.UnsupportedVersion`; `canonical-cases.json` must produce the exact canonical bytes and flag every out-of-range number.
   - [`OimBinaryCodecTest.kt`](oim-sdk/src/test/java/media/oim/sdk/OimBinaryCodecTest.kt): detailed decoding of selected vectors, v2 schema, animations, `pattern.tile` and `glow`/`shadow` effects.
+  - [`OimPatternTileTest.kt`](oim-sdk/src/test/java/media/oim/sdk/OimPatternTileTest.kt): the pattern layout against the cases web and Flutter share (`pattern-cases.json`), and the paint of icons and palette roles.
   - [`OimCanonicalizerTest.kt`](oim-sdk/src/test/java/media/oim/sdk/OimCanonicalizerTest.kt): canonical JSON rules, multilingual fallback, palettes and keyframe sampling.
   - App suites in [`app/src/test/java/com/example/`](../../apps/viewer-android/app/src/test/java/media/oim/viewer/): `OimSdkUnitTest`, `OimCacheAndResilienceTest`.
 - **Conformance files**: read in place from [`packages/spec`](../../packages/spec) (`vectors-2/`, legacy `vectors/`, `canonical-cases.json`); `oim-sdk/build.gradle.kts` passes the path to the tests, so there are no copies to keep in sync.

@@ -152,7 +152,16 @@ data class OimPatternFill(
     val rawBg: String? = null,
     val rawColors: List<String> = emptyList(),
     val tileViewBox: List<Float>? = null,
-    val tilePaths: List<OimSvgPathItem> = emptyList()
+    /** The author's own drawing of the tile; with it the figures below are ignored. */
+    val tilePaths: List<OimSvgPathItem> = emptyList(),
+    /** One to several figures: a preset's name, an SVG icon, a path `d` or text such as an emoji. Empty draws [preset]. */
+    val svgs: List<String> = emptyList(),
+    /** Per figure: size (1 is normal), how many in a 160-unit tile, and disorder from 0 to 1. */
+    val sizes: List<Double> = emptyList(),
+    val counts: List<Double> = emptyList(),
+    val dispersions: List<Double> = emptyList(),
+    /** 160-unit tiles a side before the drawing repeats, 1 to 4. */
+    val spread: Int = 1
 )
 
 data class OimMotionLoop(

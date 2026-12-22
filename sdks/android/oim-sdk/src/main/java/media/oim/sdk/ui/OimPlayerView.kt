@@ -93,6 +93,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -224,6 +227,12 @@ fun OimPlayerView(
      * player keeps its own and listens on its canvas only.
      */
     zoomState: OimZoomState? = null,
+    /** As the web's `disable-actions`: no layer answers a tap and page states do not run. For lists of thumbnails. */
+    disableActions: Boolean = false,
+    /** Fires named events into the file's page states (experimental `oim:states`). */
+    statesController: OimStatesController? = null,
+    /** Each page state entered, by name. */
+    onState: (String) -> Unit = {},
     onSelectLayer: (String?) -> Unit = {}
 ) {
     val doc = asset.document
@@ -290,6 +299,17 @@ fun OimPlayerView(
     val visibilityOverrides = remember(asset.sourceLabel, replayTrigger) { mutableStateMapOf<String, Boolean>() }
     val textOverrides = remember(asset.sourceLabel, replayTrigger) { mutableStateMapOf<String, String>() }
     val playCounters = remember(asset.sourceLabel, replayTrigger) { mutableStateMapOf<String, Int>() }
+
+    val statesScope = rememberCoroutineScope()
+    val latestOnState by rememberUpdatedState(onState)
+    val latestStill by rememberUpdatedState(disableAnimations)
+    val pageStates = remember(doc, asset.sourceLabel, replayTrigger, disableActions) {
+        doc.pageStates?.takeIf { !disableActions }?.let { PageStatesRun(it, doc, statesScope, { latestStill }, { name -> latestOnState(name) }) }
+    }
+    DisposableEffect(statesController, pageStates) {
+        statesController?.run = pageStates
+        onDispose { if (statesController?.run === pageStates) statesController?.run = null }
+    }
 
     // Zoom & pan state
     val zoom = zoomState ?: rememberOimZoomState(asset.sourceLabel)
@@ -378,6 +398,7 @@ fun OimPlayerView(
                             textOverrides[action.target] = text
                         }
                     }
+                    "fire" -> action.value?.let { pageStates?.fire(it) }
                     "play" -> {
                         playCounters[action.target] = (playCounters[action.target] ?: 0) + 1
                     }
@@ -521,6 +542,10 @@ fun OimPlayerView(
                             (layer.name?.let { playCounters[it] } ?: 0) + replayTrigger
 
                         val revealSpec = layer.reveal ?: OimReveal()
+                        val stateMoves = pageStates?.takeIf { it.moves(layer) }
+                        val stateShown = pageStates?.shown(layer) != false
+                        val pressId = if (stateShown) pageStates?.pressTarget(layer) else null
+                        val ownTap = !disableActions && stateShown && layer.takesTaps
                         AnimatedVisibility(
                             visible = effectiveVisible,
                             enter = buildRevealEnter(revealSpec, canvasWidthPx),
@@ -577,6 +602,32 @@ fun OimPlayerView(
                                 ) {
                                     Box(
                                         modifier = Modifier
+                                            // shortcut: a backdrop filter keeps its place and a mask does not move with a state; carry the state into their shapes if a file needs it.
+                                            .then(stateMoves?.let { run ->
+                                                Modifier.graphicsLayer {
+                                                    val m = run.move(
+                                                        layer,
+                                                        Offset(
+                                                            layer.x.toFloat() / 100f * canvasWidthPx + size.width * (0.5f - layer.anchorX.toFloat()),
+                                                            layer.y.toFloat() / 100f * canvasHeightPx + size.height * (0.5f - layer.anchorY.toFloat())
+                                                        ),
+                                                        scaleFactor
+                                                    )
+                                                    translationX = m.x
+                                                    translationY = m.y
+                                                    scaleX = m.scale
+                                                    scaleY = m.scale
+                                                    rotationZ = m.rotation
+                                                    alpha = if (stateShown) 1f else 0f
+                                                }
+                                            } ?: Modifier)
+                                            .then(pageStates?.takeIf { stateShown }?.hoverModifier(layer) ?: Modifier)
+                                            .then(
+                                                // A layer with its own tap presses the state from there: the inner one would take it.
+                                                if (pressId != null && !(ownTap && layer.kind != OimLayerKind.LOTTIE)) {
+                                                    Modifier.clickable(interactionSource = null, indication = null, role = Role.Button) { pageStates?.fire("press", pressId) }
+                                                } else Modifier
+                                            )
                                             .then(
                                                 if (layerBlurDp > 0.2.dp && !handlesBlurInternally) {
                                                     Modifier.blur(radius = layerBlurDp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
@@ -593,7 +644,7 @@ fun OimPlayerView(
                                                 scaleX = flipScaleX * activeScale * kfState.s * loopAnim.scale * entranceAnim.scale
                                                 scaleY = flipScaleY * activeScale * kfState.s * loopAnim.scale * entranceAnim.scale
                                                 rotationZ = layer.rotationDeg.toFloat() + activeRotation + kfState.r + loopAnim.rotation
-                                                alpha = (activeAlpha * kfState.o * loopAnim.alpha * entranceAnim.alpha).coerceIn(0f, 1f)
+                                                alpha = ((stateMoves?.opacity(layer) ?: activeAlpha) * kfState.o * loopAnim.alpha * entranceAnim.alpha).coerceIn(0f, 1f)
                                                 if (layerAlphaClipsItsBlur(handlesBlurInternally, layerBlurSigmaPx)) {
                                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                                                 }
@@ -609,7 +660,9 @@ fun OimPlayerView(
                                                 )
                                             })
                                     ) {
-                                        OimLayerNode(
+                                        if (layer.isGroupBox) {
+                                            with(density) { Spacer(Modifier.size(((layer.widthPx() ?: 0.0) * scaleFactor).toFloat().toDp(), ((layer.heightPx() ?: 0.0) * scaleFactor).toFloat().toDp())) }
+                                        } else OimLayerNode(
                                             layer = painted,
                                             resolvedText = resolvedText,
                                             language = language,
@@ -625,7 +678,12 @@ fun OimPlayerView(
                                             isSelected = isSelected,
                                             showDebugOutline = showPixelGrid,
                                             playTrigger = layerPlayCount,
-                                            onTap = { dispatchSlotInteraction(layer) },
+                                            onTap = {
+                                                dispatchSlotInteraction(layer)
+                                                pressId?.let { pageStates?.fire("press", it) }
+                                            },
+                                            tappable = ownTap,
+                                            tapRole = pressId?.let { Role.Button },
                                             dropShadow = dropShadow,
                                             layerBlurSigmaPx = layerBlurSigmaPx,
                                             trimStart = kfState.ts ?: layer.style.trimStart,
@@ -635,6 +693,7 @@ fun OimPlayerView(
                                 }
                             }
 
+                            val shown = stateMoves?.painted(layer, resolvedPalette) ?: layer
                             val motionLoop = layer.motionLoop
                             if (motionLoop != null && motionLoop.speedPxSec > 0f) {
                                 // parallaxCss.ts: a lap moves one piece (the layer's width) at speedPxSec, with no ceiling.
@@ -666,14 +725,14 @@ fun OimPlayerView(
                                     for (dropShadow in passes) for (copyIdx in 0..1) {
                                         val mirrorCopy = motionLoop.mirror && copyIdx == 1
                                         val copyOffsetX = baseShift + (if (copyIdx == 1) adjacentOffset else 0f)
-                                        paintLayerInstance(copyOffsetX, mirrorCopy, dropShadow, layer)
+                                        paintLayerInstance(copyOffsetX, mirrorCopy, dropShadow, shown)
                                     }
                                 }
                             } else {
                                 // Back to front, like CSS: the last shadow is painted first.
                                 // shortcut: each extra shadow repaints the layer, so a translucent layer darkens; draw shadow-only passes if a file shows it.
-                                for (s in layer.style.extraShadows.asReversed()) paintLayerInstance(0f, false, true, layer.withShadow(s))
-                                paintLayerInstance(0f, false, true, layer)
+                                for (s in layer.style.extraShadows.asReversed()) paintLayerInstance(0f, false, true, shown.withShadow(s))
+                                paintLayerInstance(0f, false, true, shown)
                             }
                         }
                 }
@@ -1046,6 +1105,8 @@ private fun OimLayerNode(
     showDebugOutline: Boolean,
     playTrigger: Int,
     onTap: () -> Unit,
+    tappable: Boolean = true,
+    tapRole: Role? = null,
     /** false: paint without the drop shadow (a loop's second pass, see the motion loop). */
     dropShadow: Boolean = true,
     layerBlurSigmaPx: Float = 0f,
@@ -1174,8 +1235,8 @@ private fun OimLayerNode(
         }
     }
 
-    val interactiveMod = if (layer.isInteractive || layer.animation.press || layer.kind == OimLayerKind.HOTSPOT || layer.detailContent.isNotEmpty() || layer.states?.active != null) {
-        Modifier.clickable(onClick = onTap)
+    val interactiveMod = if (tappable && layer.takesTaps) {
+        Modifier.clickable(role = tapRole, onClick = onTap)
     } else {
         Modifier
     }
@@ -3068,7 +3129,7 @@ private fun decodeDataUriBitmapUntraced(content: String): ImageBitmap? {
     }
 }
 
-private fun resolveSlotColor(
+internal fun resolveSlotColor(
     role: String?,
     rawValue: String?,
     palette: Map<String, String>,
@@ -3411,6 +3472,10 @@ internal fun computeAndroidExtrusionLayers(
 internal fun OimLayer.isShown(overrides: Map<String, Boolean>): Boolean =
     (overrides[id] ?: name?.let { overrides[it] } ?: style.isVisible) &&
         groups.all { g -> overrides[g.id] ?: g.name?.let { overrides[it] } ?: g.visible }
+
+/** A layer that answers a tap by itself, page states aside. */
+private val OimLayer.takesTaps
+    get() = isInteractive || animation.press || kind == OimLayerKind.HOTSPOT || detailContent.isNotEmpty() || states?.active != null
 
 internal fun layerAlphaClipsItsBlur(handlesBlurInternally: Boolean, blurSigmaPx: Float): Boolean =
     handlesBlurInternally && blurSigmaPx > 0f

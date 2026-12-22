@@ -1,0 +1,337 @@
+/**
+ * @license
+ * Copyright (c) 2026 Xue Studios LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package media.oim.sdk
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.unit.dp
+import media.oim.sdk.model.OimLoadedAsset
+import media.oim.sdk.parser.OimBinaryCodec
+import media.oim.sdk.ui.OimPlayerView
+import media.oim.sdk.ui.OimStatesController
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** The player with `oim:states`, read off its pixels: a 400x300 canvas at 1 px per unit. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h600dp-mdpi")
+class PageStatesTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val controller = OimStatesController()
+    private val seen = mutableListOf<String>()
+    private var asset by mutableStateOf<OimLoadedAsset?>(null)
+    private var language by mutableStateOf("es")
+
+    private val real = File(checkNotNull(System.getProperty("oim.spec.dir")), "vectors-2").listFiles { f -> f.name.endsWith(".oim.png") }!!
+        .minBy { it.length() }.let { OimBinaryCodec.decodeAndVerify(it.readBytes(), "vector") }
+
+    private fun file(layers: String, states: String) = real.copy(
+        sourceLabel = states,
+        document = OimBinaryCodec.parseDocumentJson(
+            JSONObject(
+                """{"oim":"2.0.0","canvas":{"width":400,"height":300,"fills":[{"kind":"color","value":"#ffffff"}]},"languages":["es","en"],
+                "layers":[$layers],"extensions":{"oim:states":$states}}"""
+            )
+        )
+    )
+
+    private fun shape(id: String, x: Int, y: Int, w: Int, h: Int, color: String = "#0000ff", more: String = "") =
+        """{"id":"$id","type":"shape","box":{"x":$x,"y":$y,"width":$w,"height":$h},"geometry":{"kind":"rect"},"fills":[{"kind":"color","value":"$color"}]$more}"""
+
+    /** `off` and `on`, each a press or a `flip` away; [on] is what the second state sets. */
+    private fun toggle(on: String, off: String = "{}", event: String = "press") =
+        """{"initial":"off","transition":{"duration":0.4,"easing":"linear"},"list":{
+            "off":{"layers":$off,"on":{"$event":"on","flip":"on"}},"on":{"layers":$on,"on":{"$event":"off","flip":"off"}}}}"""
+
+    private fun show(file: OimLoadedAsset, still: Boolean = false, disableActions: Boolean = false) {
+        asset = file
+        compose.setContent {
+            Box(Modifier.size(400.dp, 300.dp)) {
+                OimPlayerView(
+                    asset = asset!!, language = language, modifier = Modifier.size(400.dp, 300.dp), parallaxEnabled = false, cornerRadius = 0.dp,
+                    showFrameBorder = false, disableAnimations = still, disableActions = disableActions, statesController = controller,
+                    onState = { seen += it }
+                )
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun frame(): Bitmap {
+        val image = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { compose.activity.findViewById<android.view.View>(android.R.id.content).draw(android.graphics.Canvas(image)) }
+        return image
+    }
+
+    private fun at(x: Int, y: Int, image: Bitmap = frame()) = "%06x".format(image.getPixel(x, y) and 0xFFFFFF)
+    private fun tap(x: Int, y: Int) {
+        compose.onRoot().performTouchInput { click(Offset(x.toFloat(), y.toFloat())) }
+        compose.waitForIdle()
+    }
+    private fun fire(event: String) = compose.runOnUiThread { controller.fire(event) }
+
+    /** The first column of [color] in row [y]. */
+    private fun left(y: Int, color: String = "0000ff"): Int = frame().let { f -> (0 until 400).firstOrNull { at(it, y, f) == color } ?: -1 }
+
+    private val blue = "0000ff"
+    private val white = "ffffff"
+    private val knob = shape("knob", 10, 10, 20, 20)
+
+    @Test
+    fun aTapGoesToTheNextStateAndASecondOneComesBack() {
+        show(file(knob, toggle("""{"knob":{"x":100}}""")))
+        assertEquals(10, left(20))
+        tap(20, 20)
+        assertEquals(110, left(20))
+        // The tap follows the layer to where the state put it.
+        tap(20, 20)
+        assertEquals(110, left(20))
+        tap(120, 20)
+        assertEquals(10, left(20))
+        assertEquals(listOf("on", "off"), seen)
+    }
+
+    @Test
+    fun theControllerAndALayersFireActionSendNamedEvents() {
+        val button = shape("button", 100, 100, 40, 20, "#00ff00", ""","interactions":[{"on":"press","actions":[{"type":"fire","target":"button","value":"flip"}]}]""")
+        show(file("$knob,$button", toggle("""{"knob":{"x":100}}""", event = "press@nobody")))
+        fire("nope")
+        compose.waitForIdle()
+        assertEquals(10, left(20))
+        fire("flip")
+        compose.waitForIdle()
+        assertEquals(110, left(20))
+        tap(120, 110)
+        assertEquals(10, left(20))
+    }
+
+    @Test
+    fun anEventHalfwayGoesOnFromTheValuesOnScreen() {
+        show(file(knob, toggle("""{"knob":{"x":100}}""")))
+        compose.mainClock.autoAdvance = false
+        fire("flip")
+        compose.mainClock.advanceTimeBy(216)
+        val half = left(20)
+        assertEquals(60f, half.toFloat(), 8f)
+        fire("flip")
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(half.toFloat(), left(20).toFloat(), 6f)
+        compose.mainClock.advanceTimeBy(200)
+        assertEquals((10 + half) / 2f, left(20).toFloat(), 6f)
+        compose.mainClock.advanceTimeBy(400)
+        assertEquals(10, left(20))
+    }
+
+    @Test
+    fun disableAnimationsJumps() {
+        show(file(knob, toggle("""{"knob":{"x":100}}""")), still = true)
+        compose.mainClock.autoAdvance = false
+        fire("flip")
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(110, left(20))
+    }
+
+    @Test
+    fun disableActionsRunsNoStatesAndNoLayerActions() {
+        val button = shape("button", 100, 100, 40, 20, "#00ff00", ""","interactions":[{"on":"press","actions":[{"type":"hide","target":"button"}]}]""")
+        show(file("$knob,$button", toggle("""{"knob":{"x":100}}""", off = """{"knob":{"x":30}}""")), disableActions = true)
+        assertEquals(10, left(20))
+        tap(20, 20)
+        tap(120, 110)
+        assertEquals(10, left(20))
+        assertEquals("00ff00", at(120, 110))
+        assertEquals(emptyList<String>(), seen)
+    }
+
+    @Test
+    fun oneTapRunsTheStatesAndTheLayersOwnActions() {
+        val button = shape("knob", 10, 10, 20, 20, more = ""","interactions":[{"on":"press","actions":[{"type":"hide","target":"other"}]}]""")
+        show(file("$button,${shape("other", 100, 100, 20, 20, "#00ff00")}", toggle("""{"knob":{"x":100}}""")))
+        tap(20, 20)
+        assertEquals(110, left(20))
+        assertEquals(white, at(110, 110))
+        assertEquals(listOf("on"), seen)
+    }
+
+    @Test
+    fun aTapPassesThroughALayerWithoutInteractions() {
+        show(file("${shape("track", 10, 10, 100, 30, "#00ff00")},$knob", toggle("""{"knob":{"x":50}}""", event = "press@track")))
+        tap(20, 20)
+        assertEquals(listOf("on"), seen)
+        assertEquals(60, left(20))
+    }
+
+    private fun group(id: String, x: Int, y: Int, w: Int, h: Int, children: String, more: String = "") =
+        """{"id":"$id","type":"group","box":{"x":$x,"y":$y,"width":$w,"height":$h},"children":[$children]$more}"""
+
+    @Test
+    fun aGroupGrowsAboutItsOwnBoxAndTakesTapsOnlyThere() {
+        val pair = "${shape("a", 100, 100, 15, 20)},${shape("b", 135, 100, 15, 20)}"
+        show(file(group("g", 100, 100, 50, 20, pair), toggle("""{"g":{"scale":2}}""", event = "press@g")))
+        tap(300, 250)
+        assertEquals(emptyList<String>(), seen)
+        // Between its children, inside its box.
+        tap(125, 110)
+        assertEquals(listOf("on"), seen)
+        // Centre 125,110: from 50x20 to 100x40.
+        assertEquals(75, left(110))
+        val f = frame()
+        assertEquals(blue, at(174, 110, f))
+        assertEquals(white, at(176, 110, f))
+        assertEquals(blue, at(80, 91, f))
+        assertEquals(white, at(125, 110, f))
+    }
+
+    @Test
+    fun ofTwoNestedLayersThatListenTheInnerOneTakesTheTap() {
+        val states = """{"initial":"x","list":{"x":{"on":{"press@g":"outer","press@a":"inner"}},"outer":{"on":{"press@a":"x"}},"inner":{"on":{"press@g":"x"}}}}"""
+        show(file(group("g", 100, 100, 50, 20, shape("a", 100, 100, 15, 20)), states))
+        tap(105, 110)
+        assertEquals(listOf("inner"), seen)
+    }
+
+    @Test
+    fun aGroupsOpacityReplacesItsOwnAndNotItsChildrens() {
+        val half = shape("a", 100, 100, 50, 20, more = ""","opacity":0.5""")
+        show(file(group("g", 100, 100, 50, 20, half, ""","opacity":0"""), toggle("""{"g":{"opacity":1}}""")))
+        assertEquals(white, at(120, 110))
+        fire("flip")
+        compose.waitForIdle()
+        val got = at(120, 110)
+        assertEquals("ff", got.takeLast(2))
+        assertEquals(128f, got.take(2).toInt(16).toFloat(), 2f)
+    }
+
+    @Test
+    fun fillRecoloursAShapeAndATextThroughSrgbAndAGradientStays() {
+        show(file(shape("s", 10, 10, 20, 20, "#000000"), toggle("""{"s":{"fill":"#ffffff"}}""")))
+        compose.mainClock.autoAdvance = false
+        fire("flip")
+        // Compose's own colour mix (Oklab) would give 63 at half way.
+        while (at(20, 20) == "000000") compose.mainClock.advanceTimeByFrame()
+        val from = compose.mainClock.currentTime
+        compose.mainClock.advanceTimeBy(184)
+        assertEquals((compose.mainClock.currentTime - from + 16) / 400f * 255f, at(20, 20).take(2).toInt(16).toFloat(), 12f)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(white, at(20, 20))
+        fire("flip")
+        compose.waitForIdle()
+        assertEquals("000000", at(20, 20))
+
+        val text = """{"id":"s","type":"text","box":{"x":10,"y":10,"width":300,"height":80},"text":{"content":{"*":"HHHH"},"font":{"family":"Inter","size":60,"weight":800}},"fills":[{"kind":"color","value":"#000000"}]}"""
+        compose.runOnUiThread { asset = file(text, toggle("""{"s":{"fill":"#ff0000"}}""", event = "press@s")) }
+        compose.waitForIdle()
+        fun has(color: String) = frame().let { f -> (10 until 200).any { x -> (10 until 90).any { y -> at(x, y, f) == color } } }
+        assertEquals(true, has("000000"))
+        fire("flip")
+        compose.waitForIdle()
+        assertEquals(true, has("ff0000"))
+        assertEquals(false, has("000000"))
+
+        val gradient = shape("s", 10, 10, 20, 20).replace("""{"kind":"color","value":"#0000ff"}""", """{"kind":"gradient","preset":"neon-glow"}""")
+        compose.runOnUiThread { asset = file(gradient, toggle("""{"s":{"fill":"#ff0000"}}""", event = "press@t")) }
+        compose.waitForIdle()
+        val before = at(20, 20)
+        assertNotEquals(white, before)
+        fire("flip")
+        compose.waitForIdle()
+        assertEquals(before, at(20, 20))
+    }
+
+    @Test
+    fun visibleHidesAndTakesNoTapAndAnActionsHideWins() {
+        val hider = shape("hider", 100, 100, 20, 20, "#00ff00", ""","interactions":[{"on":"press","actions":[{"type":"hide","target":"knob"}]}]""")
+        show(file("$knob,$hider", toggle("""{"knob":{"visible":false}}""", off = """{"knob":{"visible":true}}""")))
+        assertEquals(blue, at(20, 20))
+        fire("flip")
+        compose.waitForIdle()
+        assertEquals(white, at(20, 20))
+        tap(20, 20)
+        assertEquals(listOf("on"), seen)
+        tap(110, 110)
+        fire("flip")
+        compose.waitForIdle()
+        assertEquals(white, at(20, 20))
+        tap(20, 20)
+        assertEquals(listOf("on", "off"), seen)
+    }
+
+    @Test
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    fun hoverAndLeaveAnswerTheMouseNotATouch() {
+        show(file(knob, """{"initial":"idle","list":{"idle":{"on":{"hover@knob":"over"}},"over":{"layers":{"knob":{"scale":1.2}},"on":{"leave@knob":"idle"}}}}"""))
+        tap(20, 20)
+        // A finger that slides off the layer and back enters it, but does not hover.
+        compose.onRoot().performTouchInput {
+            down(Offset(20f, 20f)); moveTo(Offset(300f, 200f)); moveTo(Offset(20f, 20f)); moveTo(Offset(300f, 200f)); up()
+        }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), seen)
+        compose.onRoot().performMouseInput { moveTo(Offset(300f, 200f)); moveTo(Offset(20f, 20f)) }
+        compose.waitForIdle()
+        compose.onRoot().performMouseInput { moveTo(Offset(300f, 200f)) }
+        compose.waitForIdle()
+        assertEquals(listOf("over", "idle"), seen)
+    }
+
+    @Test
+    fun anotherFileStartsAtItsOwnFirstStateAndALanguageKeepsIt() {
+        show(file(knob, toggle("""{"knob":{"x":100}}""")))
+        fire("flip")
+        compose.waitForIdle()
+        compose.runOnUiThread { language = "en" }
+        compose.waitForIdle()
+        assertEquals(110, left(20))
+        compose.mainClock.autoAdvance = false
+        fire("flip")
+        compose.mainClock.advanceTimeBy(100)
+        compose.runOnUiThread { asset = file(knob, toggle("""{"knob":{"x":5}}""", off = """{"knob":{"x":50}}""")) }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(60, left(20))
+        fire("flip")
+        compose.waitForIdle()
+        assertEquals(15, left(20))
+    }
+
+    @Test
+    fun aPressableLayerIsAButton() {
+        show(file(knob, toggle("""{"knob":{"x":100}}""")))
+        val buttons = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        buttons.assertCountEquals(1)
+        buttons[0].performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("on"), seen)
+    }
+}

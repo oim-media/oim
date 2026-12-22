@@ -205,7 +205,7 @@ data class OimKeyframe(
 
 data class OimStateAction(
     val target: String,
-    val type: String, // "show", "hide", "toggle", "setText", "play"
+    val type: String, // "show", "hide", "toggle", "setText", "play", "fire" (an event of the page states)
     val value: String? = null,
     /** A `setText` with one text per language; wins over [value]. */
     val values: Map<String, String>? = null
@@ -456,7 +456,14 @@ data class OimShadow(
 )
 
 /** A group a layer sits in: groups are flattened, so their visibility travels with each child. */
-data class OimGroupRef(val id: String, val name: String? = null, val visible: Boolean = true)
+data class OimGroupRef(
+    val id: String,
+    val name: String? = null,
+    val visible: Boolean = true,
+    /** The group's own rotation and opacity, already carried into its children. */
+    val rotationDeg: Double = 0.0,
+    val opacity: Double = 1.0
+)
 
 data class OimLayer(
     val id: String,
@@ -490,7 +497,9 @@ data class OimLayer(
     val motionLoop: OimMotionLoop? = null,
     /** A Lottie layer: its JSON text or a URL (v2 `lottie.src`), and whether it repeats. */
     val lottieSrc: String? = null,
-    val lottieLoop: Boolean = true
+    val lottieLoop: Boolean = true,
+    /** The layer's own opacity: [opacity] carries its groups' too. */
+    val ownOpacity: Double = opacity
 )
 
 data class OimSecurityBlock(
@@ -526,7 +535,9 @@ data class OimDocument(
      * Whether the PNG is the picture's base, painted under the layers. A 2.0 file's PNG is only a
      * poster unless some image layer shows `oim:base` (hasBaseLayer in @oim-media/core).
      */
-    val pngIsBase: Boolean = true
+    val pngIsBase: Boolean = true,
+    /** Experimental `extensions["oim:states"]`; null when absent or invalid. */
+    val pageStates: media.oim.sdk.animation.OimPageStates? = null
 )
 
 data class PngChunkRecord(

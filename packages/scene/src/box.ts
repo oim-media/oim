@@ -27,11 +27,14 @@ export function applyBox(el: HTMLElement, box: Box, parent: Frame): void {
   if (box.width !== undefined) s.width = percent(box.width, parent.width);
   if (box.height !== undefined) s.height = percent(box.height, parent.height);
   const [ax, ay] = ANCHOR_SHIFT[box.anchor ?? "top-left"];
+  // The origin sits on the box's visual centre (where the anchor shift puts it) and the shift goes last,
+  // so the layer's own turn and a state's rotate/scale pivot there. Same picture as shifting first.
+  s.transformOrigin = ax || ay ? `${50 + ax}% ${50 + ay}%` : "";
   const transform = [
-    ax || ay ? `translate(${ax}%, ${ay}%)` : "",
     box.rotation ? `rotate(${box.rotation}deg)` : "",
     box.flipX ? "scaleX(-1)" : "",
     box.flipY ? "scaleY(-1)" : "",
+    ax || ay ? `translate(${ax}%, ${ay}%)` : "",
   ].filter(Boolean);
   s.transform = transform.join(" ");
 }

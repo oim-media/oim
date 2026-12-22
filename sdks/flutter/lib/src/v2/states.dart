@@ -38,8 +38,11 @@ const _n = r'\s*-?\d*\.?\d+\s*';
 final _easing = RegExp('^(?:linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|cubic-bezier\\((?:$_n,){3}$_n\\)|'
     r'steps\(\s*\d+\s*(?:,\s*(?:start|end|jump-start|jump-end|jump-none|jump-both)\s*)?\))$');
 
-bool _okDuration(Object? d) => d == null || (d is num && d >= 0 && d <= _maxDuration);
-bool _okEasing(Object? e) => e == null || (e is String && e.length <= 64 && _easing.hasMatch(e) && _okArgs(e));
+/// `duration` and `easing` of a transition or a target: absent, or valid.
+bool _okTween(Map m) => (!m.containsKey('duration') || _okDuration(m['duration'])) && (!m.containsKey('easing') || _okEasing(m['easing']));
+
+bool _okDuration(Object? d) => d is num && d >= 0 && d <= _maxDuration;
+bool _okEasing(Object? e) => e is String && e.length <= 64 && _easing.hasMatch(e) && _okArgs(e);
 
 List<String> _args(String easing) => easing.substring(easing.indexOf('(') + 1, easing.length - 1).split(',').map((s) => s.trim()).toList();
 
@@ -64,7 +67,7 @@ OimStates? readStates(Map<String, dynamic> metadata) {
   if (s is! Map) return null;
   final initial = s['initial'], list = s['list'], transition = s['transition'];
   if (initial is! String || list is! Map || list.isEmpty || list.length > _maxStates || !list.containsKey(initial)) return null;
-  if (s.containsKey('transition') && !(transition is Map && _okDuration(transition['duration']) && _okEasing(transition['easing']))) return null;
+  if (s.containsKey('transition') && !(transition is Map && _okTween(transition))) return null;
   final out = <String, OimState>{};
   for (final e in list.entries) {
     final state = _readState(e.value, list);
@@ -105,7 +108,7 @@ OimState? _readState(Object? s, Map names) {
     for (final e in o.entries) {
       final t = e.value is String ? {'to': e.value} : e.value;
       if (!_event.hasMatch(e.key.toString()) || t is! Map || t['to'] is! String || !names.containsKey(t['to'])) return null;
-      if (!_okDuration(t['duration']) || !_okEasing(t['easing'])) return null;
+      if (!_okTween(t)) return null;
       on[e.key.toString()] = (to: t['to'] as String, duration: (t['duration'] as num?)?.toDouble(), easing: t['easing'] as String?);
     }
   }

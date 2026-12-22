@@ -24,7 +24,7 @@ Map<String, dynamic> _shape(String id, num x, num y, num w, num h, {Object? fill
     };
 
 Map<String, dynamic> _text(String id, num x, num y, String text) => {
-      'id': id, 'type': 'text', 'box': {'x': x, 'y': y, 'width': 200, 'height': 40}, 'content': {'*': text}, //
+      'id': id, 'type': 'text', 'box': {'x': x, 'y': y, 'width': 200, 'height': 40}, 'text': {'content': {'*': text}}, //
       'fills': [{'kind': 'color', 'value': '#000000'}],
     };
 

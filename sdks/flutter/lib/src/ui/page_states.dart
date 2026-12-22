@@ -61,15 +61,18 @@ class StatedLayer {
     _from = _now;
     final fill = parseCssColor(p?.fill);
     _to = [
-      p?.x ?? 0, p?.y ?? 0, p?.scale ?? 1, p?.rotation ?? 0, //
-      p?.opacity == null ? 1 : 0, p?.opacity ?? 0,
+      _tame(p?.x ?? 0), _tame(p?.y ?? 0), _tame(p?.scale ?? 1), _tame(p?.rotation ?? 0), //
+      p?.opacity == null ? 1 : 0, _tame(p?.opacity ?? 0),
       ...fill == null ? const [1.0, 0.0, 0.0, 0.0, 0.0] : [0.0, fill.r * fill.a, fill.g * fill.a, fill.b * fill.a, fill.a],
     ];
     _visible = p?.visible ?? true;
   }
 
+  /// Far off any canvas: keeps a file's huge numbers from reaching infinity or NaN.
+  static double _tame(double v) => v.clamp(-1e6, 1e6);
+
   void _at(double t) {
-    _now = t == 1 ? _to : [for (var i = 0; i < _to.length; i++) _from[i] + (_to[i] - _from[i]) * t];
+    _now = t == 1 ? _to : [for (var i = 0; i < _to.length; i++) _tame(_from[i] + (_to[i] - _from[i]) * t)];
     move.value = _move;
     look.value = _look;
   }

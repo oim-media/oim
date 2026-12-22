@@ -326,6 +326,25 @@ class PageStatesTest {
     }
 
     @Test
+    fun aFilesHugeNumbersDoNotCrashIt() {
+        val y = "9".repeat(20)
+        val far = """{"initial":"off","transition":{"duration":0.4,"easing":"cubic-bezier(0,$y,1,-$y)"},"list":{
+            "off":{"on":{"flip":"on"}},"on":{"layers":{"s":{"fill":"#ff0000","x":1e300,"scale":1e300,"opacity":-1e300},"g":{"scale":1e300},"h":{"scale":1e300}},"on":{"flip":"off"}}}}"""
+        val nested = group("g", 0, 0, 100, 100, group("h", 0, 0, 100, 100, shape("s", 10, 10, 20, 20)))
+        show(file(nested, far))
+        compose.mainClock.autoAdvance = false
+        // Interrupted again and again: each tween starts where the last one was.
+        repeat(12) {
+            fire("flip")
+            compose.mainClock.advanceTimeBy(100)
+            frame()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(blue, at(20, 20))
+    }
+
+    @Test
     fun aPressableLayerIsAButton() {
         show(file(knob, toggle("""{"knob":{"x":100}}""")))
         val buttons = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))

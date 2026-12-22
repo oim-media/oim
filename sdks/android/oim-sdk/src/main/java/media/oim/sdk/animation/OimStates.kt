@@ -47,12 +47,16 @@ internal object OimStatesEngine {
     private const val MAX_EVENTS = 16
     private const val MAX_LAYERS = 32
     private const val MAX_DURATION = 2.0
+
+    /** Far off any canvas: keeps a file's huge numbers from reaching infinity or NaN in a Float. */
+    private const val FAR = 1e6
     private val NUM_PROPS = setOf("x", "y", "scale", "rotation", "opacity")
     private val EVENT = Regex("""(?:press|hover|leave)(?:@[\w-]{1,128})?|[a-z0-9-]{1,32}""")
-    private const val N = """\s*-?\d*\.?\d+\s*"""
+    // [0-9], not \d: Android's \d also takes digits that toDouble refuses.
+    private const val N = """\s*-?[0-9]*\.?[0-9]+\s*"""
     private val EASING = Regex(
         """linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|cubic-bezier\((?:$N,){3}$N\)|""" +
-            """steps\(\s*\d+\s*(?:,\s*(?:start|end|jump-start|jump-end|jump-none|jump-both)\s*)?\)"""
+            """steps\(\s*[0-9]+\s*(?:,\s*(?:start|end|jump-start|jump-end|jump-none|jump-both)\s*)?\)"""
     )
 
     private fun JSONObject.entries() = keys().asSequence().map { it to get(it) }
@@ -116,7 +120,7 @@ internal object OimStatesEngine {
             }
         }
         if (!ok) return null
-        fun n(key: String) = p.number(key)?.toFloat()
+        fun n(key: String) = p.number(key)?.coerceIn(-FAR, FAR)?.toFloat()
         return OimPageStateProps(n("x"), n("y"), n("scale"), n("rotation"), n("opacity"), p.opt("fill") as? String, p.opt("visible") as? Boolean)
     }
 
@@ -144,7 +148,7 @@ internal object OimStatesEngine {
 
     /** The progress of a CSS easing that passed [read]. */
     fun ease(easing: String, t: Float): Float = when {
-        easing.startsWith("cubic") -> OimKeyframeSampler.easeProgress(null, args(easing).map { it.toDouble() }, t)
+        easing.startsWith("cubic") -> OimKeyframeSampler.easeProgress(null, args(easing).map { it.toDouble().coerceIn(-FAR, FAR) }, t)
         easing == "step-start" -> steps(1, "start", t)
         easing == "step-end" -> steps(1, "end", t)
         easing.startsWith("steps") -> args(easing).let { steps(it[0].toInt(), it.getOrElse(1) { "end" }, t) }
@@ -175,10 +179,16 @@ internal object OimStatesEngine {
             px = g.centerX + tx + dx * g.move.scale
             py = g.centerY + ty + dy * g.move.scale
             scale *= g.move.scale
+            px = tame(px)
+            py = tame(py)
+            scale = tame(scale)
             rotation += g.move.rotation
         }
         return StateMove(px - x, py - y, scale, rotation)
     }
+
+    /** What a tween or a stack of groups may reach, so that it stays a number. */
+    fun tame(v: Float): Float = v.coerceIn(-FAR.toFloat(), FAR.toFloat())
 
     private fun turn(x: Float, y: Float, degrees: Float): Pair<Float, Float> {
         if (degrees == 0f) return x to y

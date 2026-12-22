@@ -81,7 +81,7 @@ internal class PageStatesRun(
         if (t >= 1f) return to
         val from = tween.from.getValue(id)
         val p = OimStatesEngine.ease(tween.easing, t)
-        return FloatArray(to.size) { from[it] + (to[it] - from[it]) * p }
+        return FloatArray(to.size) { OimStatesEngine.tame(from[it] + (to[it] - from[it]) * p) }
     }
 
     fun fire(event: String, layerId: String? = null) {

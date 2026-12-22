@@ -335,6 +335,25 @@ void main() {
     expect(seen, ['on']);
     semantics.dispose();
   });
+
+  testWidgets("a file's huge numbers do not crash it", (t) async {
+    final states = OimStatesController();
+    final y = '9' * 20;
+    final far = _toggle({'knob': {'x': 1e300, 'scale': 1e300, 'opacity': -1e300, 'fill': '#ff0000'}, 'g': {'scale': 1e300}});
+    (far['transition'] as Map)['easing'] = 'cubic-bezier(0,$y,1,-$y)';
+    final group = {'id': 'g', 'type': 'group', 'box': {'x': 0, 'y': 0, 'width': 100, 'height': 100}, 'children': [knob]};
+    await t.pumpWidget(_player(_file([group], far), controller: states));
+    // Interrupted again and again: each tween starts where the last one was.
+    for (var i = 0; i < 40; i++) {
+      states.fire('flip');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(t.takeException(), isNull);
+      expect(t.widgetList<Transform>(find.byType(Transform)).every((w) => w.transform.storage.every((v) => v.isFinite)), isTrue);
+    }
+    await t.pumpAndSettle();
+    expect(_rect(t), const Color(0xFF111111));
+  });
 }
 
 /// Without a MaterialApp, whose own MediaQuery would hide the reduced-motion one.

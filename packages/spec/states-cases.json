@@ -19,6 +19,8 @@
     {"name":"a negative duration","valid":false,"states":{"initial":"idle","list":{"idle":{"on":{"press":{"to":"on","duration":-0.1}}},"on":{}}}},
     {"name":"a null duration","valid":false,"states":{"initial":"idle","transition":{"duration":null},"list":{"idle":{},"on":{}}}},
     {"name":"a null easing","valid":false,"states":{"initial":"idle","list":{"idle":{"on":{"press":{"to":"on","easing":null}}},"on":{}}}},
+    {"name":"a bezier in other digits","valid":false,"states":{"initial":"idle","transition":{"easing":"cubic-bezier(١,0,1,1)"},"list":{"idle":{},"on":{}}}},
+    {"name":"a huge number","valid":true,"states":{"initial":"idle","list":{"idle":{"layers":{"a":{"x":1e+300,"scale":1e+300}}},"on":{}}}},
     {"name":"a cubic-bezier","valid":true,"states":{"initial":"idle","transition":{"easing":"cubic-bezier(.2,0,0,1)"},"list":{"idle":{},"on":{}}}},
     {"name":"a cubic-bezier with three numbers","valid":false,"states":{"initial":"idle","transition":{"easing":"cubic-bezier(.2,0,0)"},"list":{"idle":{},"on":{}}}},
     {"name":"steps","valid":true,"states":{"initial":"idle","transition":{"easing":"steps(3, end)"},"list":{"idle":{},"on":{}}}},

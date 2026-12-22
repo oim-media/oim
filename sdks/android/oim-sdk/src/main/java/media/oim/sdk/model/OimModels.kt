@@ -94,8 +94,13 @@ sealed class OimDimension {
     data class Percent(val value: Double) : OimDimension()
     data class Px(val value: Double) : OimDimension()
 
+    companion object {
+        /** The longest side Compose measures when both are that long; a longer one throws. */
+        const val MAX_PX = 32_766f
+    }
+
     fun resolvePx(canvasWidthPx: Float, canvasHeightPx: Float, naturalReferencePx: Int, isHorizontal: Boolean): Float {
-        return when (this) {
+        val px = when (this) {
             is Cqw -> ((value / 100.0) * canvasWidthPx).toFloat()
             is Percent -> ((value / 100.0) * if (isHorizontal) canvasWidthPx else canvasHeightPx).toFloat()
             is Px -> {
@@ -104,6 +109,7 @@ sealed class OimDimension {
                 ((value / ref) * targetAxis).toFloat()
             }
         }
+        return px.coerceAtMost(MAX_PX)
     }
 
     fun toPercentOf(canvasWidth: Int, canvasHeight: Int, isHorizontal: Boolean): Double {
@@ -478,7 +484,9 @@ data class OimGroupRef(
     val visible: Boolean = true,
     /** The group's own rotation and opacity, already carried into its children. */
     val rotationDeg: Double = 0.0,
-    val opacity: Double = 1.0
+    val opacity: Double = 1.0,
+    /** The group's own languages: its children show only in these too. */
+    val languages: List<String> = listOf("*")
 )
 
 data class OimLayer(

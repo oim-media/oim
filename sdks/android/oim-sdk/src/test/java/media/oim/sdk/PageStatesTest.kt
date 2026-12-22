@@ -378,6 +378,31 @@ class PageStatesTest {
     }
 
     @Test
+    fun aGroupForAnotherLanguageShowsNothingAndTakesNoTap() {
+        val g = group("g", 100, 100, 50, 20, group("h", 100, 100, 50, 20, shape("a", 100, 100, 15, 20)), ""","languages":["en"]""")
+        show(file(g, toggle("""{"g":{"x":50}}""", event = "press@g")))
+        assertEquals(white, at(105, 110))
+        tap(125, 110)
+        assertEquals(emptyList<String>(), seen)
+        compose.runOnUiThread { language = "en" }
+        compose.waitForIdle()
+        assertEquals(blue, at(105, 110))
+        tap(125, 110)
+        assertEquals(listOf("on"), seen)
+    }
+
+    @Test
+    fun aHugeGroupOrLayerDoesNotCrashIt() {
+        val g = group("g", 0, 0, 1_000_000, 1_000_000, shape("a", 10, 10, 20, 20))
+        show(file("${shape("huge", 200, 200, 1_000_000, 1_000_000, "#00ff00")},$g", toggle("""{"g":{"x":50}}""", event = "press@g")))
+        assertEquals("00ff00", at(399, 299))
+        assertEquals(10, left(20))
+        tap(300, 100)
+        assertEquals(listOf("on"), seen)
+        assertEquals(60, left(20))
+    }
+
+    @Test
     fun aFilesHugeNumbersDoNotCrashIt() {
         val y = "9".repeat(20)
         val far = """{"initial":"off","transition":{"duration":0.4,"easing":"cubic-bezier(0,$y,1,-$y)"},"list":{

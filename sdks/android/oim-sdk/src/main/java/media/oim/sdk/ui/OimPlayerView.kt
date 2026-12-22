@@ -599,8 +599,8 @@ fun OimPlayerView(
                                     anchorY = layer.anchorY.toFloat(),
                                     canvasWidthPx = canvasWidthPx,
                                     canvasHeightPx = canvasHeightPx,
-                                    boxWidthPx = (layer.widthDim as? media.oim.sdk.model.OimDimension.Px)?.let { (it.value * scaleFactor).roundToInt() },
-                                    boxHeightPx = (layer.heightDim as? media.oim.sdk.model.OimDimension.Px)?.let { (it.value * scaleFactor).roundToInt() }
+                                    boxWidthPx = (layer.widthDim as? media.oim.sdk.model.OimDimension.Px)?.resolvePx(canvasWidthPx, canvasHeightPx, doc.canvas.width, isHorizontal = true)?.roundToInt(),
+                                    boxHeightPx = (layer.heightDim as? media.oim.sdk.model.OimDimension.Px)?.resolvePx(canvasWidthPx, canvasHeightPx, doc.canvas.height, isHorizontal = false)?.roundToInt()
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -667,7 +667,12 @@ fun OimPlayerView(
                                             })
                                     ) {
                                         if (layer.isGroupBox) {
-                                            with(density) { Spacer(Modifier.size(((layer.widthPx() ?: 0.0) * scaleFactor).toFloat().toDp(), ((layer.heightPx() ?: 0.0) * scaleFactor).toFloat().toDp())) }
+                                            with(density) { Spacer(
+                                                Modifier.size(
+                                                    (layer.widthDim?.resolvePx(canvasWidthPx, canvasHeightPx, doc.canvas.width, isHorizontal = true) ?: 0f).toDp(),
+                                                    (layer.heightDim?.resolvePx(canvasWidthPx, canvasHeightPx, doc.canvas.height, isHorizontal = false) ?: 0f).toDp()
+                                                )
+                                            ) }
                                         } else OimLayerNode(
                                             layer = painted,
                                             resolvedText = resolvedText,
@@ -745,10 +750,7 @@ fun OimPlayerView(
                 // A cutout mask clips every layer painted before it (CANONICAL_SPEC_2 3.11).
                 val visibleLayers = doc.layers
                     .filterNot { it.id in hiddenLayerIds }
-                    .filter { layer ->
-                        layer.slotLanguages.contains("*") ||
-                            layer.slotLanguages.any { it.equals(language, ignoreCase = true) }
-                    }
+                    .filter { it.showsIn(language) }
                 val cut = visibleLayers.indexOfLast { it.style.maskMode == "cutout" }
                 if (cut >= 0) {
                     val cutShape = remember(visibleLayers[cut], doc.canvas.width, doc.canvas.height) { cutoutShape(visibleLayers[cut], doc.canvas.width, doc.canvas.height) }
@@ -3481,10 +3483,14 @@ internal fun OimLayer.isShown(overrides: Map<String, Boolean>): Boolean =
 
 /** What a pressable group is called: its children's alternative text, or their text. */
 private fun groupLabel(doc: media.oim.sdk.model.OimDocument, id: String, language: String): String =
-    doc.layers.filter { l -> !l.style.decorative && l.groups.any { it.id == id } }.map { l ->
+    doc.layers.filter { l -> !l.style.decorative && l.showsIn(language) && l.groups.any { it.id == id } }.map { l ->
         fun text(of: Map<String, String>) = OimCanonicalizerAndVerifier.resolveContent(of, language, doc.defaultLanguage).text
         text(l.style.alt).ifBlank { if (l.kind == OimLayerKind.TEXT || l.kind == OimLayerKind.ARTISTIC_TEXT) text(l.content) else "" }
     }.filter { it.isNotBlank() }.joinToString(" ")
+
+/** Whether a layer, and every group around it, is for [language]. */
+private fun OimLayer.showsIn(language: String): Boolean =
+    (groups.map { it.languages } + listOf(slotLanguages)).all { of -> "*" in of || of.any { it.equals(language, ignoreCase = true) } }
 
 /** A layer that answers a tap by itself, page states aside. */
 private val OimLayer.takesTaps

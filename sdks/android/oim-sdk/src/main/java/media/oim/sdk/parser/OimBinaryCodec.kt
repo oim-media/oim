@@ -926,6 +926,17 @@ object OimBinaryCodec {
         val combinedAnimations = inheritedAnimations + ownAnimations
         val effectiveOpacity = (inheritedOpacity * lObj.optDouble("opacity", 1.0)).coerceIn(0.0, 1.0)
 
+        val slotLangs = buildList {
+            val arr = lObj.optJSONArray("languages")
+            if (arr != null) {
+                for (j in 0 until arr.length()) {
+                    val code = arr.optString(j)
+                    if (code.isNotBlank()) add(code)
+                }
+            }
+            if (isEmpty()) add("*")
+        }
+
         if (rawType == "group") {
             val firstChild = outLayers.size
             val visible = lObj.optBoolean("visible", true)
@@ -936,7 +947,7 @@ object OimBinaryCodec {
                     OimLayer(
                         id = id, name = name, kind = OimLayerKind.OTHER, rawType = "group", zIndex = outLayers.size, groups = groups,
                         x = absX / canvasWidth.coerceAtLeast(1) * 100.0, y = absY / canvasHeight.coerceAtLeast(1) * 100.0,
-                        widthDim = OimDimension.Px(w), heightDim = OimDimension.Px(h),
+                        widthDim = OimDimension.Px(w), heightDim = OimDimension.Px(h), slotLanguages = slotLangs,
                         style = OimLayerStyle(isVisible = visible)
                     )
                 )
@@ -957,7 +968,8 @@ object OimBinaryCodec {
                         groups = groups + media.oim.sdk.model.OimGroupRef(
                             id, name, visible,
                             rotationDeg = box?.optDouble("rotation", 0.0) ?: 0.0,
-                            opacity = lObj.optDouble("opacity", 1.0)
+                            opacity = lObj.optDouble("opacity", 1.0),
+                            languages = slotLangs
                         ),
                         stated = stated
                     )
@@ -999,17 +1011,6 @@ object OimBinaryCodec {
             "image" -> OimLayerKind.IMAGE
             "lottie" -> OimLayerKind.LOTTIE
             else -> OimLayerKind.OTHER
-        }
-
-        val slotLangs = buildList {
-            val arr = lObj.optJSONArray("languages")
-            if (arr != null) {
-                for (j in 0 until arr.length()) {
-                    val code = arr.optString(j)
-                    if (code.isNotBlank()) add(code)
-                }
-            }
-            if (isEmpty()) add("*")
         }
 
         val fillsArr = lObj.optJSONArray("fills")

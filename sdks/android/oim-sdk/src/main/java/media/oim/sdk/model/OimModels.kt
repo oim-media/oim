@@ -157,9 +157,16 @@ data class OimPatternFill(
 
 data class OimMotionLoop(
     val speedPxSec: Float,
+    /** left_to_right, right_to_left, top_to_bottom or bottom_to_top. */
     val direction: String = "right_to_left",
     val mirror: Boolean = true
-)
+) {
+    /** Runs along the height: its copies are stacked, each as tall as the layer. */
+    val vertical: Boolean get() = direction == "top_to_bottom" || direction == "bottom_to_top"
+
+    /** Moves right or down. */
+    val forward: Boolean get() = direction == "left_to_right" || direction == "top_to_bottom"
+}
 
 data class OimGenerativeFill(
     val generatorId: String = "stacked-waves",

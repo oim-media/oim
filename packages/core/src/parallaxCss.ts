@@ -4,12 +4,20 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/** Where a looping layer travels. */
+export type LoopDirection = "left_to_right" | "right_to_left" | "top_to_bottom" | "bottom_to_top";
+
+/** Whether the loop runs along the height: its plan is then asked for with heights. */
+export function isVerticalLoop(direction: string | undefined): boolean {
+  return direction === "top_to_bottom" || direction === "bottom_to_top";
+}
+
 /**
  * Configuration of a layer with infinite motion.
  */
 export interface InfiniteLayer {
   speedPxSec: number; // 0 = still
-  direction: "left_to_right" | "right_to_left";
+  direction: LoopDirection;
   mirror: boolean; // second copy, mirrored
   pauseOnHover: boolean;
 }
@@ -89,6 +97,10 @@ export const CSS_PARALLAX = `@keyframes oim-parallax-infinite {
   0% { transform: translateX(0px); }
   100% { transform: translateX(calc(-1 * var(--oim-parallax-unit, 0px))); }
 }
+@keyframes oim-parallax-infinite-y {
+  0% { transform: translateY(0px); }
+  100% { transform: translateY(calc(-1 * var(--oim-parallax-unit, 0px))); }
+}
 .${TRACK_CLASS}, .${LEGACY_TRACK_CLASS} { display: flex; width: max-content; will-change: transform; }
 .${TRACK_CLASS}:hover, .${LEGACY_TRACK_CLASS}:hover { animation-play-state: var(--oim-parallax-hover, running); }
 @media (prefers-reduced-motion: reduce) {
@@ -105,21 +117,22 @@ export const CSS_PARALLAX = `@keyframes oim-parallax-infinite {
  * - Mirroring only affects the second copy, never the container.
  *
  * @param cfg Configuration of the infinite layer
- * @param pieceWidthPx Width of the element or artboard in pixels
+ * @param piecePx Size of the element along the loop, in pixels: its width, or its height when `isVerticalLoop`
+ * @param canvasPx Size of the canvas along the same axis
  */
 export function infiniteLayerPlan(
   cfg: InfiniteLayer,
-  pieceWidthPx: number,
-  canvasWidthPx: number = pieceWidthPx
+  piecePx: number,
+  canvasPx: number = piecePx
 ): LayerPlan {
   if (
     !cfg ||
     typeof cfg.speedPxSec !== "number" ||
     !Number.isFinite(cfg.speedPxSec) ||
     cfg.speedPxSec <= 0 ||
-    typeof pieceWidthPx !== "number" ||
-    !Number.isFinite(pieceWidthPx) ||
-    pieceWidthPx <= 0
+    typeof piecePx !== "number" ||
+    !Number.isFinite(piecePx) ||
+    piecePx <= 0
   ) {
     return {
       duplicate: false,
@@ -134,7 +147,7 @@ export function infiniteLayerPlan(
   // With `A | mirror(A)` the lap does not close until both have passed, because
   // mirror(A) != A.
   const piecesPerUnit = cfg.mirror ? 2 : 1;
-  const unitPx = pieceWidthPx * piecesPerUnit;
+  const unitPx = piecePx * piecesPerUnit;
 
   // HOW MANY PIECES: as many as needed for the track to cover the canvas during
   // the WHOLE lap, that is `unit + canvas`. This is what 2D engines do
@@ -144,13 +157,15 @@ export function infiniteLayerPlan(
   //
   // Without this, a layer narrower than the canvas leaves empty bands at the
   // sides -the fault seen in the editor- and a wider one builds pieces nobody sees.
-  const canvas = Number.isFinite(canvasWidthPx) && canvasWidthPx > 0 ? canvasWidthPx : pieceWidthPx;
-  let copies = Math.ceil(canvas / pieceWidthPx) + piecesPerUnit;
+  const canvas = Number.isFinite(canvasPx) && canvasPx > 0 ? canvasPx : piecePx;
+  let copies = Math.ceil(canvas / piecePx) + piecesPerUnit;
   // With mirroring the number must be EVEN: half a pair breaks the symmetry and
   // brings back the jump.
   if (cfg.mirror && copies % 2 !== 0) copies += 1;
 
   const duration = unitPx / cfg.speedPxSec;
+  const vertical = isVerticalLoop(cfg.direction);
+  const axis = vertical ? "Y" : "X";
 
   if (!Number.isFinite(duration) || duration <= 0) {
     return {
@@ -173,12 +188,14 @@ export function infiniteLayerPlan(
     "--oim-parallax-unit": `${unitPx}px`,
     // Legacy name, same value: a page may read it from the inline style until 2.0.0.
     "--oim-parallax-unidad": `${unitPx}px`,
-    "animation-name": "oim-parallax-infinite",
+    "animation-name": vertical ? "oim-parallax-infinite-y" : "oim-parallax-infinite",
     "animation-duration": `${duration}s`,
     "animation-timing-function": "linear",
     "animation-iteration-count": "infinite",
-    "animation-direction": cfg.direction === "left_to_right" ? "reverse" : "normal",
+    "animation-direction": cfg.direction === "left_to_right" || cfg.direction === "top_to_bottom" ? "reverse" : "normal",
   };
+  // Stacked instead of side by side, as tall as its pieces and as wide as the layer.
+  if (vertical) Object.assign(container, { "flex-direction": "column", width: "100%", height: "max-content" });
 
   if (cfg.pauseOnHover) {
     container["--oim-parallax-hover"] = "paused";
@@ -194,18 +211,18 @@ export function infiniteLayerPlan(
   // shows through as a 1 px line travelling with the scene (seen in the viewer
   // at the time). Stretching instead of shifting keeps every column of the
   // art and keeps the unit exact; the scale is (w + 1) / w, invisible.
-  const stretch = (pieceWidthPx + SEAM_OVERLAP_PX) / pieceWidthPx;
+  const stretch = (piecePx + SEAM_OVERLAP_PX) / piecePx;
   const copy: Record<string, string> = {
-    flex: `0 0 ${pieceWidthPx}px`,
+    flex: `0 0 ${piecePx}px`,
     "transform-origin": "0 0",
-    transform: `scaleX(${stretch})`,
+    transform: `scale${axis}(${stretch})`,
   };
 
   const secondCopy: Record<string, string> = {};
   if (cfg.mirror) {
     // Mirrored about the stretched width, so it still spans [0, w + 1]: its
     // left edge lands on the right and overlaps the next piece the same way.
-    secondCopy["transform"] = `translateX(${pieceWidthPx + SEAM_OVERLAP_PX}px) scaleX(-1) scaleX(${stretch})`;
+    secondCopy["transform"] = `translate${axis}(${piecePx + SEAM_OVERLAP_PX}px) scale${axis}(-1) scale${axis}(${stretch})`;
   }
 
   return {

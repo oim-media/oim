@@ -687,7 +687,7 @@ export const interactionSchema = z.object({
 export const parallaxInfiniteSchema = z.object({
   enabled: z.boolean().default(false),
   speed_px_sec: z.number().min(-500).max(500).default(20),
-  direction: z.enum(["left_to_right", "right_to_left"]).default("right_to_left"),
+  direction: z.enum(["left_to_right", "right_to_left", "top_to_bottom", "bottom_to_top"]).default("right_to_left"),
   seamless_tile: z.boolean().default(true),
   pause_on_hover: z.boolean().default(false),
 }).passthrough();

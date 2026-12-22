@@ -6,10 +6,15 @@
 
 import 'package:flutter/material.dart';
 
+const _directions = {'left_to_right', 'right_to_left', 'top_to_bottom', 'bottom_to_top'};
+
+/// Whether the loop runs along the height (web `isVerticalLoop`): its plan is then asked for with heights.
+bool isVerticalLoop(String direction) => direction == 'top_to_bottom' || direction == 'bottom_to_top';
+
 /// Configuration of an infinite moving background or parallax layer.
 class InfiniteLayerConfig {
   final double speedPxSec;
-  final String direction; // 'left_to_right' | 'right_to_left'
+  final String direction; // one of _directions
   final bool mirror;
   final bool pauseOnHover;
 
@@ -137,7 +142,7 @@ InfiniteLayerConfig? parseInfiniteParallax(
 
     return InfiniteLayerConfig(
       speedPxSec: speed,
-      direction: direction == 'left_to_right' ? 'left_to_right' : 'right_to_left',
+      direction: _directions.contains(direction) ? direction : 'right_to_left',
       mirror: mirror == true,
       pauseOnHover: pauseOnHover == true,
     );
@@ -146,7 +151,7 @@ InfiniteLayerConfig? parseInfiniteParallax(
   return null;
 }
 
-/// An animated horizontal track that loops child pieces infinitely.
+/// An animated track, horizontal or vertical, that loops child pieces infinitely.
 class InfiniteParallaxTrack extends StatefulWidget {
   final InfiniteLayerPlan plan;
   final double pieceWidth;
@@ -240,6 +245,8 @@ class _InfiniteParallaxTrackState extends State<InfiniteParallaxTrack>
 
     final pieces = <Widget>[];
     final effectivePieceWidth = widget.pieceWidth;
+    final vertical = isVerticalLoop(plan.direction);
+    final stretch = vertical ? (widget.pieceHeight + 1) / widget.pieceHeight : (effectivePieceWidth + 1) / effectivePieceWidth;
 
     for (int i = 0; i < plan.copies; i++) {
       final isOdd = i % 2 == 1;
@@ -247,7 +254,7 @@ class _InfiniteParallaxTrackState extends State<InfiniteParallaxTrack>
       if (isOdd && plan.mirror) {
         pieceContent = Transform(
           alignment: Alignment.center,
-          transform: Matrix4.diagonal3Values(-1.0, 1.0, 1.0),
+          transform: Matrix4.diagonal3Values(vertical ? 1.0 : -1.0, vertical ? -1.0 : 1.0, 1.0),
           child: SizedBox(
             width: effectivePieceWidth,
             height: widget.pieceHeight,
@@ -264,8 +271,8 @@ class _InfiniteParallaxTrackState extends State<InfiniteParallaxTrack>
       // Stretched 1 px under the next piece (web SEAM_OVERLAP_PX): pieces that only touch leave a
       // half-transparent column on a fractional pixel, a 1 px line travelling with the scene.
       pieces.add(Transform(
-        alignment: Alignment.centerLeft,
-        transform: Matrix4.diagonal3Values((effectivePieceWidth + 1) / effectivePieceWidth, 1.0, 1.0),
+        alignment: vertical ? Alignment.topCenter : Alignment.centerLeft,
+        transform: Matrix4.diagonal3Values(vertical ? 1.0 : stretch, vertical ? stretch : 1.0, 1.0),
         child: pieceContent,
       ));
     }
@@ -274,22 +281,23 @@ class _InfiniteParallaxTrackState extends State<InfiniteParallaxTrack>
       animation: _controller,
       builder: (context, child) {
         final val = _controller.value;
-        final double dx;
-        if (plan.direction == 'left_to_right') {
-          dx = -(1.0 - val) * plan.unitPx;
+        final double shift;
+        if (plan.direction == 'left_to_right' || plan.direction == 'top_to_bottom') {
+          shift = -(1.0 - val) * plan.unitPx;
         } else {
-          dx = -val * plan.unitPx;
+          shift = -val * plan.unitPx;
         }
 
         return Transform.translate(
-          offset: Offset(dx, 0.0),
+          offset: vertical ? Offset(0.0, shift) : Offset(shift, 0.0),
           child: OverflowBox(
             alignment: Alignment.topLeft,
-            minWidth: 0.0,
-            maxWidth: double.infinity,
-            minHeight: widget.pieceHeight,
-            maxHeight: widget.pieceHeight,
-            child: Row(
+            minWidth: vertical ? widget.pieceWidth : 0.0,
+            maxWidth: vertical ? widget.pieceWidth : double.infinity,
+            minHeight: vertical ? 0.0 : widget.pieceHeight,
+            maxHeight: vertical ? double.infinity : widget.pieceHeight,
+            child: Flex(
+              direction: vertical ? Axis.vertical : Axis.horizontal,
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: pieces,

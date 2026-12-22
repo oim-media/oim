@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { upgrade } from "../upgrade.js";
+import { documentSchema } from "../schema.js";
 import { parseCssGradient } from "./gradient.js";
 
 const doc = (style: object, type = "geo", root: object = {}) => ({
@@ -78,6 +79,17 @@ describe("fills", () => {
     expect(layer({ backgroundType: "pattern", backgroundPatternType: "stripes", backgroundPatternColor: "#000", backgroundPatternBgColor: "#fff", backgroundPatternDirection: "up", backgroundPatternSpeed: 2 }).fills).toEqual([
       { kind: "pattern", pattern: { preset: "stripes", colors: ["#000"], bg: "#fff", motion: { direction: "up", period: 2 } } },
     ]);
+  });
+
+  it("a pattern whose first figure is a long drawing gives a valid document, with the drawing among its figures", () => {
+    const svg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2v20M3 7l18 10M21 7L3 17"/></svg>`;
+    const patternIn = (style: object) => {
+      const { document } = upgrade(doc(style));
+      expect(documentSchema.safeParse(document).success).toBe(true);
+      return (document.layers[1].fills?.[0] as { pattern: { preset?: string; svgs?: string[] } }).pattern;
+    };
+    expect(patternIn({ fillType: "pattern", fillPatternType: svg, fillPatternSvgs: [svg, "stars"] })).toEqual({ svgs: [svg, "stars"] });
+    expect(patternIn({ backgroundType: "pattern", backgroundPatternType: svg })).toEqual({ svgs: [svg] });
   });
 
   it("the CSS animation of a moving pattern becomes its motion", () => {

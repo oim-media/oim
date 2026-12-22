@@ -591,7 +591,7 @@ fun OimPlayerView(
                             val handlesBlurInternally = isLayerBlurHandledInternally(layer)
 
                             // [onTop]: the copy that takes the pointer, not one painted under it for its shadow.
-                            val paintLayerInstance: @Composable (Float, Boolean, Boolean, OimLayer, Boolean) -> Unit = { copyOffsetX, mirrorCopy, dropShadow, painted, onTop ->
+                            val paintLayerInstance: @Composable (Float, Boolean, Boolean, OimLayer, Boolean) -> Unit = { copyOffset, mirrorCopy, dropShadow, painted, onTop ->
                                 OimAnchoredLayerBox(
                                     xPercent = layer.x.toFloat(),
                                     yPercent = layer.y.toFloat(),
@@ -629,12 +629,15 @@ fun OimPlayerView(
                                                 } else Modifier
                                             )
                                             .graphicsLayer {
-                                                val flipScaleX = (if (layer.style.flipX) -1f else 1f) * (if (mirrorCopy) -1f else 1f)
-                                                val flipScaleY = if (layer.style.flipY) -1f else 1f
-                                                translationX = copyOffsetX +
+                                                // A vertical loop moves and mirrors its copies along Y.
+                                                val alongY = layer.motionLoop?.vertical == true
+                                                val flipScaleX = (if (layer.style.flipX) -1f else 1f) * (if (mirrorCopy && !alongY) -1f else 1f)
+                                                val flipScaleY = (if (layer.style.flipY) -1f else 1f) * (if (mirrorCopy && alongY) -1f else 1f)
+                                                translationX = (if (alongY) 0f else copyOffset) +
                                                     (effectiveTiltX * maxParallaxPx * layer.parallaxDepth.toFloat()) +
                                                     (kfState.x * scaleFactor) + loopAnim.offsetX + entranceAnim.offsetX
-                                                translationY = (effectiveTiltY * maxParallaxPx * layer.parallaxDepth.toFloat()) +
+                                                translationY = (if (alongY) copyOffset else 0f) +
+                                                    (effectiveTiltY * maxParallaxPx * layer.parallaxDepth.toFloat()) +
                                                     (kfState.y * scaleFactor) + loopAnim.offsetY + entranceAnim.offsetY
                                                 scaleX = flipScaleX * activeScale * kfState.s * loopAnim.scale * entranceAnim.scale
                                                 scaleY = flipScaleY * activeScale * kfState.s * loopAnim.scale * entranceAnim.scale
@@ -707,8 +710,9 @@ fun OimPlayerView(
                             val shown = stateMoves?.painted(layer, resolvedPalette) ?: layer
                             val motionLoop = layer.motionLoop
                             if (motionLoop != null && motionLoop.speedPxSec > 0f) {
-                                // parallaxCss.ts: a lap moves one piece (the layer's width) at speedPxSec, with no ceiling.
-                                val pieceNaturalPx = ((layer.width ?: 100.0) / 100.0).toFloat().coerceAtLeast(0.1f) * doc.canvas.width
+                                // parallaxCss.ts: a lap moves one piece (the layer's width, or its height in a vertical loop) at speedPxSec, with no ceiling.
+                                val share = (((if (motionLoop.vertical) layer.height else layer.width) ?: 100.0) / 100.0).toFloat()
+                                val pieceNaturalPx = share.coerceAtLeast(if (motionLoop.vertical) 0.01f else 0.1f) * (if (motionLoop.vertical) doc.canvas.height else doc.canvas.width)
                                 val periodMs = (pieceNaturalPx / motionLoop.speedPxSec * 1000f)
                                     .coerceIn(16f, Int.MAX_VALUE.toFloat()).toInt()
                                 val inf = rememberInfiniteTransition(label = "oim_loop_scroll_${layer.id}")
@@ -721,13 +725,13 @@ fun OimPlayerView(
                                     ),
                                     label = "loop_scroll_progress"
                                 )
-                                val tileW = ((layer.width ?: 100.0) / 100.0).toFloat().coerceAtLeast(0.1f) * canvasWidthPx
+                                val tile = share.coerceAtLeast(if (motionLoop.vertical) 0.01f else 0.1f) * (if (motionLoop.vertical) canvasHeightPx else canvasWidthPx)
                                 // Whole pixels, and the copies overlap by one: at a fractional offset each copy
                                 // half-covers the pixel where they meet, which then shows as a light seam.
-                                val shift = (progress * tileW).roundToInt().toFloat()
-                                val baseShift = if (motionLoop.direction.contains("left_to_right")) shift else -shift
-                                val step = tileW.roundToInt() - 1f
-                                val adjacentOffset = if (motionLoop.direction.contains("left_to_right")) -step else step
+                                val shift = (progress * tile).roundToInt().toFloat()
+                                val baseShift = if (motionLoop.forward) shift else -shift
+                                val step = tile.roundToInt() - 1f
+                                val adjacentOffset = if (motionLoop.forward) -step else step
 
                                 Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
                                     // Each copy's shadow spills onto its neighbour and draws a line where they meet;
@@ -735,8 +739,8 @@ fun OimPlayerView(
                                     val passes = if (layer.style.shadowEnabled) listOf(true, false) else listOf(true)
                                     for (dropShadow in passes) for (copyIdx in 0..1) {
                                         val mirrorCopy = motionLoop.mirror && copyIdx == 1
-                                        val copyOffsetX = baseShift + (if (copyIdx == 1) adjacentOffset else 0f)
-                                        paintLayerInstance(copyOffsetX, mirrorCopy, dropShadow, shown, dropShadow == passes.last())
+                                        val copyOffset = baseShift + (if (copyIdx == 1) adjacentOffset else 0f)
+                                        paintLayerInstance(copyOffset, mirrorCopy, dropShadow, shown, dropShadow == passes.last())
                                     }
                                 }
                             } else {

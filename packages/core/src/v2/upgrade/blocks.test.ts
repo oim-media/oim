@@ -546,6 +546,11 @@ describe("animations, motion and interactions", () => {
     const loop = { speedPxSec: 35, direction: "left_to_right", mirror: false };
     expect(layer({}, "image", { slot: { parallax } }).motion).toEqual({ loop });
     expect(layer({ parallax }, "image").motion).toEqual({ loop });
+    for (const direction of ["top_to_bottom", "bottom_to_top"]) {
+      const vertical = { ...parallax, infinite: { ...parallax.infinite, direction } };
+      expect(layer({ parallax: vertical }, "image").motion).toEqual({ loop: { ...loop, direction } });
+      expect(valid({ parallax: vertical }, "image")).toEqual([]);
+    }
     expect(layer({ parallax: { enabled: true, mode: "infinite_horizontal" } }, "image").motion).toEqual({ loop: { speedPxSec: 20 } });
     expect(valid({ parallax }, "image")).toEqual([]);
   });

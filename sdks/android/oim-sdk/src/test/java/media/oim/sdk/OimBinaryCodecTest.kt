@@ -639,6 +639,9 @@ class OimBinaryCodecTest {
         assertEquals(40f, loopLayer.motionLoop?.speedPxSec ?: -1f, 0.01f)
         assertEquals("right_to_left", loopLayer.motionLoop?.direction)
         assertTrue(loopLayer.motionLoop?.mirror == true)
+        assertFalse(loopLayer.motionLoop!!.vertical || loopLayer.motionLoop!!.forward)
+        val down = loopLayer.motionLoop!!.copy(direction = "top_to_bottom")
+        assertTrue(down.vertical && down.forward)
 
         val themedText = doc.layers[2]
         assertEquals("accent", themedText.style.colorRole)

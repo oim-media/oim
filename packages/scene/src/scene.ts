@@ -500,7 +500,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     // background lets the click through to it, instead of swallowing it.
     el.style.pointerEvents = layer.interactions?.length && !_options.disableActions ? "auto" : "none";
     entries.set(layer.id, { el, layer, frame });
-    applyLoop(el, layer, width, len);
+    applyLoop(el, layer, width, height, len);
     if (!_options.disableActions) bindInteractions(el, layer.interactions, runActions(layer.id));
     bindAnimations(el, layer);
     // only groups have children, and a group is always sized

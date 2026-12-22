@@ -18,7 +18,7 @@ describe("applyLoop", () => {
     const el = document.createElement("div");
     el.style.backgroundColor = "rgb(15, 23, 42)";
     el.style.backgroundImage = "linear-gradient(red, blue)";
-    applyLoop(el, layer({ speedPxSec: 35, direction: "right_to_left" }), 800, cqw);
+    applyLoop(el, layer({ speedPxSec: 35, direction: "right_to_left" }), 800, 600, cqw);
     const track = el.querySelector<HTMLElement>(`:scope > .${TRACK_CLASS}`)!;
     expect(el.style.overflow).toBe("hidden");
     expect(el.style.backgroundColor + el.style.backgroundImage).toBe("");
@@ -29,9 +29,22 @@ describe("applyLoop", () => {
     expect(track.style.getPropertyValue("--oim-parallax-unit")).toBe("200cqw");
   });
 
+  it("a vertical loop stacks the copies and measures them by the layer's height", () => {
+    const el = document.createElement("div");
+    applyLoop(el, layer({ speedPxSec: 60, direction: "top_to_bottom", mirror: false }), 800, 600, cqw);
+    const track = el.querySelector<HTMLElement>(`:scope > .${TRACK_CLASS}`)!;
+    expect(track.children.length).toBe(6); // 600 / 120 pieces to cover the canvas, and one more for the lap
+    expect(track.style.flexDirection).toBe("column");
+    expect(track.style.height).toBe("max-content");
+    expect(track.style.animationName).toBe("oim-parallax-infinite-y");
+    expect(track.style.animationDirection).toBe("reverse");
+    expect(track.style.getPropertyValue("--oim-parallax-unit")).toBe("15cqw");
+    expect((track.children[0] as HTMLElement).style.transform).toMatch(/^scaleY/);
+  });
+
   it("a still layer is not touched", () => {
     const el = document.createElement("div");
-    applyLoop(el, layer({ speedPxSec: 0 }), 800, cqw);
+    applyLoop(el, layer({ speedPxSec: 0 }), 800, 600, cqw);
     expect(el.children.length).toBe(0);
     expect(el.style.overflow).toBe("");
   });

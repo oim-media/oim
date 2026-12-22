@@ -5,6 +5,7 @@
  */
 package media.oim.sdk.parser
 
+import media.oim.sdk.animation.OimStatesEngine
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import media.oim.sdk.crypto.Base64Codec
@@ -733,6 +734,8 @@ object OimBinaryCodec {
         val layers = mutableListOf<OimLayer>()
         val resourcesObj = root.optJSONObject("resources")
         val varDefaults = extractV2VariableDefaults(root.optJSONObject("variables"))
+        val pageStates = OimStatesEngine.read(root)
+        val stated = pageStates?.let { s -> s.list.values.flatMap { it.layers.keys } + OimStatesEngine.pointerTargets(s).keys }.orEmpty().toSet()
         for (i in 0 until layersArr.length()) {
             val lObj = layersArr.optJSONObject(i) ?: continue
             parseV2LayerJson(
@@ -741,7 +744,8 @@ object OimBinaryCodec {
                 canvasHeight = canvasHeight,
                 resources = resourcesObj,
                 varDefaults = varDefaults,
-                outLayers = layers
+                outLayers = layers,
+                stated = stated
             )
         }
         val parallaxEnabledResolved = parallaxObj?.optBoolean("enabled", false) ?: false
@@ -827,7 +831,8 @@ object OimBinaryCodec {
             parallax = parallax,
             layers = layers.sortedBy { it.zIndex },
             security = security,
-            pngIsBase = hasV2BaseLayer(layersArr, root.optJSONObject("resources"))
+            pngIsBase = hasV2BaseLayer(layersArr, root.optJSONObject("resources")),
+            pageStates = pageStates
         )
     }
 
@@ -899,7 +904,9 @@ object OimBinaryCodec {
         outLayers: MutableList<OimLayer>,
         inheritedAnimations: List<JSONObject> = emptyList(),
         inheritedOpacity: Double = 1.0,
-        groups: List<media.oim.sdk.model.OimGroupRef> = emptyList()
+        groups: List<media.oim.sdk.model.OimGroupRef> = emptyList(),
+        /** The layers the page states name: a group among them gets a box of its own. */
+        stated: Set<String> = emptySet()
     ) {
         val rawType = lObj.optString("type", "text").lowercase().trim()
         val id = lObj.optString("id", "v2_${outLayers.size}")
@@ -921,6 +928,19 @@ object OimBinaryCodec {
 
         if (rawType == "group") {
             val firstChild = outLayers.size
+            val visible = lObj.optBoolean("visible", true)
+            if (id in stated) {
+                val w = box?.optDouble("width", 0.0) ?: 0.0
+                val h = box?.optDouble("height", 0.0) ?: 0.0
+                outLayers.add(
+                    OimLayer(
+                        id = id, name = name, kind = OimLayerKind.OTHER, rawType = "group", zIndex = outLayers.size, groups = groups,
+                        x = absX / canvasWidth.coerceAtLeast(1) * 100.0, y = absY / canvasHeight.coerceAtLeast(1) * 100.0,
+                        widthDim = OimDimension.Px(w), heightDim = OimDimension.Px(h),
+                        style = OimLayerStyle(isVisible = visible)
+                    )
+                )
+            }
             val children = lObj.optJSONArray("children")
             if (children != null) {
                 for (i in 0 until children.length()) {
@@ -934,7 +954,12 @@ object OimBinaryCodec {
                         outLayers = outLayers,
                         inheritedAnimations = combinedAnimations,
                         inheritedOpacity = effectiveOpacity,
-                        groups = groups + media.oim.sdk.model.OimGroupRef(id, name, lObj.optBoolean("visible", true))
+                        groups = groups + media.oim.sdk.model.OimGroupRef(
+                            id, name, visible,
+                            rotationDeg = box?.optDouble("rotation", 0.0) ?: 0.0,
+                            opacity = lObj.optDouble("opacity", 1.0)
+                        ),
+                        stated = stated
                     )
                 }
             }
@@ -1252,7 +1277,7 @@ object OimBinaryCodec {
                             val act = acts.optJSONObject(j) ?: continue
                             val t = act.optString("type", "")
                             val target = act.optString("target", "")
-                            if (t.isNotBlank() && target.isNotBlank()) {
+                            if (t.isNotBlank() && (target.isNotBlank() || t == "fire")) {
                                 add(
                                     OimStateAction(
                                         target = target,
@@ -1298,6 +1323,7 @@ object OimBinaryCodec {
                 anchorY = anchorY,
                 rotationDeg = box?.optDouble("rotation", 0.0) ?: 0.0,
                 opacity = effectiveOpacity,
+                ownOpacity = lObj.optDouble("opacity", 1.0).coerceIn(0.0, 1.0),
                 parallaxDepth = 0.0,
                 slotLanguages = slotLangs,
                 content = contentMap,

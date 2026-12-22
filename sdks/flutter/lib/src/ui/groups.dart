@@ -19,8 +19,7 @@ String? slotParent(dynamic slot) {
   return (id != null && id.isNotEmpty) ? id : null;
 }
 
-/// Which slots go inside which group.
-/// Matches `@oim-media/core` `childrenByGroup`.
+/// Which slots go inside which group, groups included.
 Map<String, List<String>> childrenByGroup(List<dynamic>? slots) {
   final groupIds = <String>{};
   for (final s in slots ?? const []) {
@@ -33,13 +32,18 @@ Map<String, List<String>> childrenByGroup(List<dynamic>? slots) {
   }
 
   final byParent = <String, List<String>>{};
+  // Ids come from the file and can repeat: each goes in one place, and never inside itself, so that painting ends.
+  final placed = <String, String>{};
+  bool inside(String? at, String id) => at != null && (at == id || inside(placed[at], id));
   for (final s in slots ?? const []) {
     if (s is! Map) continue;
     final id = s['id']?.toString();
-    if (id == null || id.isEmpty || isGroup(s)) continue;
+    if (id == null || id.isEmpty) continue;
 
     final parent = slotParent(s);
     if (parent == null || !groupIds.contains(parent)) continue;
+    if (placed.containsKey(id) || inside(parent, id)) continue;
+    placed[id] = parent;
 
     byParent.putIfAbsent(parent, () => <String>[]).add(id);
   }

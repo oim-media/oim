@@ -56,12 +56,30 @@ OimPlayer(
 | `fontFamily` | platform | Family for text that names none. Embedded fonts and named families still win. |
 | `errorBuilder` | none | Widget shown when the file cannot be read, or is refused (`OimRefusedException`). |
 | `verifySignature` | `true` | Check the signature and image seal before painting. |
+| `statesController` | none | Fires named events into the file's page states (see Page states). |
+| `onState` | none | Called with the name of each page state entered. |
 | `keys` | `oimEmbeddedKeys` | Public keys the signature is checked against. |
 | `onSecurityStatus` | none | Called with the file's `OimSecurityStatus`. |
 
 Like the web player, `OimPlayer` paints the layers only of a verified file (or a valid one without an image
 seal). An unsigned file, or one signed with an unknown or expired key, shows its PNG alone; an altered one is
 refused through `errorBuilder`. Set `verifySignature: false` only for bytes you verified yourself.
+
+## Page states (experimental)
+
+A 2.x file can carry `extensions["oim:states"]`: named states of the whole work, moved between by `press`, `hover`, `leave` and named events. The player runs them by itself. Send your own events with a controller:
+
+```dart
+final states = OimStatesController();
+
+OimPlayer(bytes: bytes, statesController: states, onState: (name) => debugPrint(name));
+
+states.fire('flip');
+```
+
+The player starts at the file's first state, plays each transition once and holds its end; an event halfway starts from the values on screen. `isInteractive: false` leaves the states out, for lists of thumbnails; `disableAnimations` jumps to each state.
+
+Not covered: a state's `loop` is ignored, and a mask layer does not turn or scale about the centre of a group's state.
 
 ## Read and verify without rendering
 

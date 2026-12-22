@@ -27,6 +27,7 @@
     "canonical-cases.json",
     "keyframe-cases.json",
     "action-cases.json",
+    "states-cases.json",
     "pattern-cases.json",
     "text-effect-cases.json",
     "artistic-text-cases.json",

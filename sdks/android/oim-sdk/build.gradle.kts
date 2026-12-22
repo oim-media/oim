@@ -97,6 +97,7 @@ android {
         it.inputs.dir(specDir.resolve("vectors-2"))
         it.inputs.dir(specDir.resolve("vectors-tampered"))
         it.inputs.file(specDir.resolve("canonical-cases.json"))
+        it.inputs.file(specDir.resolve("states-cases.json"))
       }
     }
   }

@@ -77,6 +77,9 @@ Other sources: `loadFromUri(context, uri)` for a file picked by the user, `loadF
 | `showFrameBorder` | `true` | Thin outline around the frame. |
 | `externalBlurDp` | `0.dp` | Blur the whole work, e.g. behind a dialog. |
 | `zoomState` | `null` | Pass `rememberOimZoomState(key)` and put `Modifier.oimZoomGestures(zoomState)` on your screen to pinch-zoom from anywhere. `null`: zoom on the canvas only. |
+| `disableActions` | `false` | `true` turns off layer taps and page states, for lists of thumbnails. |
+| `statesController` | `null` | `OimStatesController`: fires named events into the file's page states (see Page states). |
+| `onState` | none | Called with the name of each page state entered. |
 | `hiddenLayerIds`, `selectedLayerId`, `onSelectLayer`, `showPixelGrid` | | Inspector tools: hide layers, highlight one, pick by tap, show the pixel grid. |
 | `showPerformanceOverlay` | `false` | Frame-rate overlay (see Performance checks). |
 
@@ -94,6 +97,22 @@ Other sources: `loadFromUri(context, uri)` for a file picked by the user, `loadF
 Signatures: the SDK embeds the current public keys (`v1` and standby `v2`) and verifies signatures 100% offline out of the box without any outbound network call. Optionally, a host app can explicitly call `sdk.syncPublicKeys()` (which fetches `https://api.oim.media/v1/media/keys`) if it chooses to refresh keys. A file that fails verification loads with `asset.verification.isRefused = true`; `OimPlayerView` then shows a refusal notice instead of the work.
 
 The SDK only shows `.oim` files: it has no gallery or catalog. The viewer app's `library.oim.media` browser lives in the app (`apps/viewer-android`).
+
+## Page states (experimental)
+
+A 2.x file can carry `extensions["oim:states"]`: named states of the whole work, moved between by `press`, `hover`, `leave` and named events. The player runs them by itself. Send your own events with a controller:
+
+```kotlin
+val states = remember { OimStatesController() }
+
+OimPlayerView(asset = asset, language = "en", statesController = states, onState = { name -> Log.d("oim", name) })
+
+states.fire("flip") // on the main thread
+```
+
+The player starts at the file's first state, plays each transition once and holds its end; an event halfway starts from the values on screen. `disableActions = true` leaves the states out, for lists of thumbnails; `disableAnimations` jumps to each state.
+
+Not covered: a state's `loop` is ignored, and a mask and a backdrop filter do not follow a state.
 
 ---
 

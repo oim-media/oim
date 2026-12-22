@@ -33,5 +33,13 @@ void main() {
       expect(grouped['g1'], equals(['c1', 'c2']));
       expect(grouped.containsKey('non_existent_g'), isFalse);
     });
+
+    test('a group goes inside a group, never inside itself', () {
+      Map<String, dynamic> g(String id, String? parent) => {'id': id, 'type': 'group', 'style': {if (parent != null) 'groupId': parent}};
+      expect(childrenByGroup([g('a', null), g('b', 'a'), g('c', 'b')]), {'a': ['b'], 'b': ['c']});
+      // Ids repeated in the file: the ring stays open, so painting ends.
+      expect(childrenByGroup([g('a', 'a')]), isEmpty);
+      expect(childrenByGroup([g('a', 'c'), g('b', 'a'), g('c', 'b')]), {'c': ['a'], 'a': ['b']});
+    });
   });
 }

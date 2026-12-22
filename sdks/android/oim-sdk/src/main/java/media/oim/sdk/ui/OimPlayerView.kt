@@ -310,6 +310,7 @@ fun OimPlayerView(
         statesController?.run = pageStates
         onDispose { if (statesController?.run === pageStates) statesController?.run = null }
     }
+    DisposableEffect(pageStates) { onDispose { pageStates?.alive = false } }
 
     // Zoom & pan state
     val zoom = zoomState ?: rememberOimZoomState(asset.sourceLabel)
@@ -589,7 +590,8 @@ fun OimPlayerView(
                             } else 0.dp
                             val handlesBlurInternally = isLayerBlurHandledInternally(layer)
 
-                            val paintLayerInstance: @Composable (Float, Boolean, Boolean, OimLayer) -> Unit = { copyOffsetX, mirrorCopy, dropShadow, painted ->
+                            // [onTop]: the copy that takes the pointer, not one painted under it for its shadow.
+                            val paintLayerInstance: @Composable (Float, Boolean, Boolean, OimLayer, Boolean) -> Unit = { copyOffsetX, mirrorCopy, dropShadow, painted, onTop ->
                                 OimAnchoredLayerBox(
                                     xPercent = layer.x.toFloat(),
                                     yPercent = layer.y.toFloat(),
@@ -621,13 +623,6 @@ fun OimPlayerView(
                                                     alpha = if (stateShown) 1f else 0f
                                                 }
                                             } ?: Modifier)
-                                            .then(pageStates?.takeIf { stateShown }?.hoverModifier(layer) ?: Modifier)
-                                            .then(
-                                                // A layer with its own tap presses the state from there: the inner one would take it.
-                                                if (pressId != null && !(ownTap && layer.kind != OimLayerKind.LOTTIE)) {
-                                                    Modifier.clickable(interactionSource = null, indication = null, role = Role.Button) { pageStates?.fire("press", pressId) }
-                                                } else Modifier
-                                            )
                                             .then(
                                                 if (layerBlurDp > 0.2.dp && !handlesBlurInternally) {
                                                     Modifier.blur(radius = layerBlurDp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
@@ -649,6 +644,17 @@ fun OimPlayerView(
                                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                                                 }
                                             }
+                                            // Inside the layer's rotation and motion: a tap falls on the drawn figure.
+                                            .then(pageStates?.takeIf { stateShown && onTop }?.hoverModifier(layer) ?: Modifier)
+                                            .then(
+                                                // A layer with its own tap presses the state from there: the inner one would take it.
+                                                if (pressId == null || !onTop || ownTap && layer.kind != OimLayerKind.LOTTIE) Modifier
+                                                // One button for the whole group: its box. Its children only pass on the tap.
+                                                else if (pressId != layer.id) Modifier.pointerInput(pageStates, pressId) { detectTapGestures { pageStates?.fire("press", pressId) } }
+                                                else Modifier
+                                                    .then(if (layer.isGroupBox) Modifier.semantics { contentDescription = groupLabel(doc, layer.id, language) } else Modifier)
+                                                    .clickable(interactionSource = null, indication = null, role = Role.Button) { pageStates?.fire("press", pressId) }
+                                            )
                                             .then(with(OimTextures) {
                                                 Modifier.oimTexture(
                                                     effect = layer.style.texture,
@@ -682,7 +688,7 @@ fun OimPlayerView(
                                                 dispatchSlotInteraction(layer)
                                                 pressId?.let { pageStates?.fire("press", it) }
                                             },
-                                            tappable = ownTap,
+                                            tappable = ownTap && onTop,
                                             tapRole = pressId?.let { Role.Button },
                                             dropShadow = dropShadow,
                                             layerBlurSigmaPx = layerBlurSigmaPx,
@@ -725,14 +731,14 @@ fun OimPlayerView(
                                     for (dropShadow in passes) for (copyIdx in 0..1) {
                                         val mirrorCopy = motionLoop.mirror && copyIdx == 1
                                         val copyOffsetX = baseShift + (if (copyIdx == 1) adjacentOffset else 0f)
-                                        paintLayerInstance(copyOffsetX, mirrorCopy, dropShadow, shown)
+                                        paintLayerInstance(copyOffsetX, mirrorCopy, dropShadow, shown, dropShadow == passes.last())
                                     }
                                 }
                             } else {
                                 // Back to front, like CSS: the last shadow is painted first.
                                 // shortcut: each extra shadow repaints the layer, so a translucent layer darkens; draw shadow-only passes if a file shows it.
-                                for (s in layer.style.extraShadows.asReversed()) paintLayerInstance(0f, false, true, shown.withShadow(s))
-                                paintLayerInstance(0f, false, true, shown)
+                                for (s in layer.style.extraShadows.asReversed()) paintLayerInstance(0f, false, true, shown.withShadow(s), false)
+                                paintLayerInstance(0f, false, true, shown, true)
                             }
                         }
                 }
@@ -3472,6 +3478,13 @@ internal fun computeAndroidExtrusionLayers(
 internal fun OimLayer.isShown(overrides: Map<String, Boolean>): Boolean =
     (overrides[id] ?: name?.let { overrides[it] } ?: style.isVisible) &&
         groups.all { g -> overrides[g.id] ?: g.name?.let { overrides[it] } ?: g.visible }
+
+/** What a pressable group is called: its children's alternative text, or their text. */
+private fun groupLabel(doc: media.oim.sdk.model.OimDocument, id: String, language: String): String =
+    doc.layers.filter { l -> !l.style.decorative && l.groups.any { it.id == id } }.map { l ->
+        fun text(of: Map<String, String>) = OimCanonicalizerAndVerifier.resolveContent(of, language, doc.defaultLanguage).text
+        text(l.style.alt).ifBlank { if (l.kind == OimLayerKind.TEXT || l.kind == OimLayerKind.ARTISTIC_TEXT) text(l.content) else "" }
+    }.filter { it.isNotBlank() }.joinToString(" ")
 
 /** A layer that answers a tap by itself, page states aside. */
 private val OimLayer.takesTaps

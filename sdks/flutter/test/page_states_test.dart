@@ -4,9 +4,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' show SemanticsFlag;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oim_flutter/oim_flutter.dart';
 import 'package:oim_flutter/src/ui/interaction.dart';
@@ -334,6 +335,87 @@ void main() {
     await t.pumpAndSettle();
     expect(seen, ['on']);
     semantics.dispose();
+  });
+
+  group('what the independent review found', () {
+    Map<String, dynamic> grp(String id, num x, num y, num w, num h, List<Object> children) =>
+        {'id': id, 'type': 'group', 'box': {'x': x, 'y': y, 'width': w, 'height': h}, 'children': children};
+    Future<void> tap(WidgetTester t, double x, double y) async {
+      await t.tapAt(Offset(x * 2, y * 2));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('a turned layer takes taps on its figure, not on its box', (t) async {
+      final seen = <String>[];
+      final bar = _shape('k', 100, 140, 200, 20)..['box'] = {'x': 100, 'y': 140, 'width': 200, 'height': 20, 'rotation': 90};
+      await t.pumpWidget(_player(_file([bar], _toggle({'k': {'x': 50}}, event: 'press@k')), onState: seen.add));
+      await tap(t, 120, 150);
+      expect(seen, isEmpty);
+      await tap(t, 200, 230);
+      expect(seen, ['on']);
+      // And where the state moved it.
+      await tap(t, 250, 70);
+      expect(seen, ['on', 'off']);
+    });
+
+    testWidgets('a turned group takes taps on its figure', (t) async {
+      final seen = <String>[];
+      final g = grp('g', 100, 140, 200, 20, [_shape('k', 100, 140, 200, 20)])..['box'] = {'x': 100, 'y': 140, 'width': 200, 'height': 20, 'rotation': 90};
+      await t.pumpWidget(_player(_file([g], _toggle({'g': {'x': 50}}, event: 'press@g')), onState: seen.add));
+      await tap(t, 120, 150);
+      expect(seen, isEmpty);
+      await tap(t, 200, 230);
+      expect(seen, ['on']);
+    });
+
+    testWidgets('a group slides in from outside the canvas, painted and pressable, with the group inside it', (t) async {
+      final seen = <String>[];
+      final key = GlobalKey();
+      final states = OimStatesController();
+      final drawer = grp('g', -200, 50, 150, 100, [
+        _shape('a', -200, 50, 150, 50, fills: [{'kind': 'color', 'value': '#ff0000'}]),
+        grp('h', -200, 100, 150, 50, [_shape('b', -200, 100, 150, 50, fills: [{'kind': 'color', 'value': '#0000ff'}])]),
+      ]);
+      await t.pumpWidget(RepaintBoundary(key: key, child: _player(_file([drawer], _toggle({'g': {'x': 250}}, event: 'press@g')), controller: states, onState: seen.add)));
+      Future<int> pixel(int x, int y) async => (await t.runAsync(() async {
+            final image = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
+            final data = (await image.toByteData())!;
+            return data.getUint32((y * 2 * image.width + x * 2) * 4) >> 8;
+          }))!;
+      expect(await pixel(100, 70), isNot(0xff0000));
+      states.fire('flip');
+      await t.pumpAndSettle();
+      expect(await pixel(100, 70), 0xff0000);
+      expect(await pixel(100, 120), 0x0000ff);
+      await tap(t, 100, 120);
+      expect(seen, ['on', 'off']);
+    });
+
+    testWidgets('hiding a group hides the group inside it', (t) async {
+      final states = OimStatesController();
+      final g = grp('g', 0, 0, 100, 100, [grp('h', 0, 0, 100, 100, [_shape('b', 0, 0, 50, 50)])]);
+      await t.pumpWidget(_player(_file([g], _toggle({'g': {'visible': false}})), controller: states));
+      states.fire('flip');
+      await t.pumpAndSettle();
+      final hidden = find.byWidgetPredicate((w) => w is Opacity && w.opacity == 0);
+      expect(find.descendant(of: hidden, matching: find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration)), findsOneWidget);
+    });
+
+    testWidgets('fill recolours a drawing of several paths, and only what has the layer colour', (t) async {
+      final states = OimStatesController();
+      final icon = _shape('k', 0, 0, 50, 50, more: {
+        'geometry': {
+          'kind': 'paths', 'viewBox': [0, 0, 10, 10], //
+          'paths': [{'d': 'M0 0H5V5Z', 'fill': 'currentColor'}, {'d': 'M5 5H9V9Z', 'fill': '#00ff00'}],
+        },
+      });
+      await t.pumpWidget(_player(_file([icon], _toggle({'k': {'fill': '#ff0000'}})), controller: states));
+      String xml() => (t.widget<SvgPicture>(find.byType(SvgPicture)).bytesLoader as SvgStringLoader).provideSvg(null);
+      expect(xml(), contains('rgba(17,17,17,1.0)'));
+      states.fire('flip');
+      await t.pumpAndSettle();
+      expect(xml(), allOf(contains('rgba(255,0,0,1.0)'), contains('#00ff00'), isNot(contains('17,17,17'))));
+    });
   });
 
   testWidgets("a file's huge numbers do not crash it", (t) async {

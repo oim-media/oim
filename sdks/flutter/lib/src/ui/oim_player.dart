@@ -581,6 +581,14 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       style.remove('fillColorRole');
       if (text) style.remove('colorRole');
     }
+    if (state.touched.contains('fill') && style['drawing'] is Map) {
+      // Only the paths in the layer's colour change, as on the web; the strokes keep theirs.
+      final fill = (style['fillColor'] ?? style['strokeColor'])?.toString();
+      final c = stateFill(look, resolveColor(null, fill, palette) ?? const Color(0xFF000000));
+      int b(double v) => (v * 255).round();
+      style['svgRawXml'] = pathsToSvg(style['drawing'] as Map,
+          fill: 'rgba(${b(c.r)},${b(c.g)},${b(c.b)},${c.a})', stroke: style['strokeColor']?.toString() ?? fill);
+    }
     return {...raw, 'style': style};
   }
 
@@ -597,7 +605,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     if (!slotShownIn(raw, currentLang)) return null;
     final type = raw['type']?.toString();
     final pos = raw['position'] as List<dynamic>?;
-    final style = (raw['style'] as Map<String, dynamic>?) ?? {};
+    var style = (raw['style'] as Map<String, dynamic>?) ?? {};
     final slotId = raw['id']?.toString() ?? '';
 
     if (type == 'group') {
@@ -638,10 +646,14 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
         }
       }
 
-      Widget groupWrapper = Stack(
-        fit: StackFit.expand,
-        children: childrenWidgets,
-      );
+      final isParallaxGrp = style['sceneLoop'] != null || style['isParallaxGroup'] == true || raw['isParallaxGroup'] == true || raw['name']?.toString().toLowerCase().contains('parallax') == true;
+      final parallaxCfg = parseInfiniteParallax(raw, style);
+      // A state can bring in what starts off the canvas: the group's widgets then reach past it on every side.
+      // shortcut: eight canvases, and not for a parallax group, which is cut to the canvas; measure the states if a file goes further.
+      final reach = _states == null || isParallaxGrp || parallaxCfg != null ? 0.0 : 8.0 * math.max(containerWidth, containerHeight);
+      Widget groupWrapper = reach == 0
+          ? Stack(fit: StackFit.expand, children: childrenWidgets)
+          : Padding(padding: EdgeInsets.all(reach), child: OpenStack(children: childrenWidgets));
 
       final pivot = style['rotationPivot'];
       final groupTurn = (style['rotation'] as num?)?.toDouble() ?? 0;
@@ -670,7 +682,6 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       }
 
       // Check if group itself has infinite motion / parallax
-      final parallaxCfg = parseInfiniteParallax(raw, style);
       if (parallaxCfg != null) {
         final plan = computeInfiniteLayerPlan(parallaxCfg, containerWidth, containerWidth, _unit);
         if (plan.duplicate) {
@@ -684,13 +695,21 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
         }
       }
 
-      final isParallaxGrp = style['sceneLoop'] != null || style['isParallaxGroup'] == true || raw['isParallaxGroup'] == true || raw['name']?.toString().toLowerCase().contains('parallax') == true;
-
       if (isParallaxGrp) {
         groupWrapper = ClipRect(child: groupWrapper);
       }
 
-      return Positioned.fill(child: _wrap(raw, style, groupWrapper, containerWidth));
+      if (reach > 0 && pivot is List && pivot.length == 2) {
+        double at(Object? v, double size) => ((v as num) / 100 * size + reach) / (size + 2 * reach) * 100;
+        style = {...style, 'rotationPivot': [at(pivot[0], containerWidth), at(pivot[1], containerHeight)]};
+      }
+      return Positioned(
+        left: -reach,
+        top: -reach,
+        right: -reach,
+        bottom: -reach,
+        child: _wrap(raw, style, groupWrapper, containerWidth),
+      );
     }
 
     if (pos == null || pos.length < 2) return null;
@@ -904,11 +923,13 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     );
     // shortcut: a mask layer is painted over the whole canvas, so its states only hide it and move it; give it a pivot if one scales or turns.
     final state = states?.of(id);
-    if (state == null) return w;
+    final turn = group || !widget.isInteractive ? 0.0 : (style['rotation'] as num?)?.toDouble() ?? 0.0;
+    if (state == null) return turn == 0 ? w : TurnedHits(degrees: turn, child: w);
     final pivot = style['rotationPivot'];
     return StateMoved(
       layer: state,
       unit: _unit,
+      turn: turn,
       // A group fills the canvas: it turns about the centre of its box.
       pivot: pivot is List && pivot.length == 2 ? FractionalOffset((pivot[0] as num) / 100, (pivot[1] as num) / 100) : Alignment.center,
       child: w,

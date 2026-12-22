@@ -382,6 +382,8 @@ bool _appendLayer(
     if (drawing != null) {
       slot['type'] = 'svg';
       style['svgRawXml'] = drawing;
+      // A page state paints it again in its own colour.
+      style['drawing'] = layer['geometry'];
     }
     if (id == 'background-pattern-slot' && style['fillType'] == 'pattern') {
       slot['is_background_pattern'] = true;
@@ -613,7 +615,7 @@ void _applyFills(
 }
 
 /// A 2.0 pattern `tile` ({viewBox, paths}) as the SVG markup `storedPatternTile` paints.
-String? _tileToSvg(dynamic tile) => tile is Map ? _pathsToSvg(tile) : null;
+String? _tileToSvg(dynamic tile) => tile is Map ? pathsToSvg(tile) : null;
 
 /// A drawing of several paths (web `drawingSvg`) as SVG markup; null for one path, a trim or a
 /// fill that is not a flat colour, which the shape route paints.
@@ -623,11 +625,11 @@ String? _drawingSvg(dynamic geo, Map<String, dynamic> style) {
   if (geo['paths'] is! List || (geo['paths'] as List).length < 2 || style['fillType'] != null) return null;
   final fill = style['fillColor']?.toString();
   final stroke = style['strokeColor']?.toString();
-  return _pathsToSvg(geo, fill: fill ?? stroke, stroke: stroke ?? fill);
+  return pathsToSvg(geo, fill: fill ?? stroke, stroke: stroke ?? fill);
 }
 
 /// `{viewBox, paths}` as SVG; a path's `currentColor` takes [fill] or [stroke] when given.
-String? _pathsToSvg(Map geo, {String? fill, String? stroke}) {
+String? pathsToSvg(Map geo, {String? fill, String? stroke}) {
   if (geo['paths'] is! List || geo['viewBox'] is! List) return null;
   String? colour(dynamic v, String? current) => v == 'currentColor' ? (current ?? 'currentColor') : v?.toString();
   final defs = StringBuffer();

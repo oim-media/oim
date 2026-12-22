@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
@@ -323,6 +324,57 @@ class PageStatesTest {
         fire("flip")
         compose.waitForIdle()
         assertEquals(15, left(20))
+    }
+
+    @Test
+    fun aTurnedLayerOrGroupTakesTapsOnItsFigureNotOnItsBox() {
+        val turned = """"box":{"x":100,"y":140,"width":200,"height":20,"rotation":90}"""
+        val bar = shape("k", 100, 140, 200, 20)
+        val box = """"box":{"x":100,"y":140,"width":200,"height":20}"""
+        show(file(bar.replace(box, turned), toggle("""{"k":{"x":50}}""", event = "press@k")))
+        tap(120, 150)
+        assertEquals(emptyList<String>(), seen)
+        tap(200, 230)
+        assertEquals(listOf("on"), seen)
+        tap(250, 70)
+        assertEquals(listOf("on", "off"), seen)
+        compose.runOnUiThread { asset = file(group("g", 100, 140, 200, 20, bar).replaceFirst(box, turned), toggle("""{"g":{"x":50}}""", event = "press@g")) }
+        compose.waitForIdle()
+        seen.clear()
+        tap(120, 150)
+        assertEquals(emptyList<String>(), seen)
+        tap(200, 230)
+        assertEquals(listOf("on"), seen)
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test
+    fun aLayerHiddenUnderTheMouseHoversAgainWhenItComesBack() {
+        val states = """{"initial":"idle","list":{"idle":{"on":{"hover@knob":"gone"}},"gone":{"layers":{"knob":{"visible":false}},"on":{"back":"idle"}}}}"""
+        show(file(knob, states))
+        fun move(x: Float) = compose.onRoot().performMouseInput { moveTo(Offset(x, 20f)) }.also { compose.waitForIdle() }
+        move(300f); move(20f); move(300f)
+        assertEquals(listOf("gone"), seen)
+        fire("back")
+        compose.waitForIdle()
+        move(20f)
+        assertEquals(listOf("gone", "idle", "gone"), seen)
+    }
+
+    @Test
+    fun aPressableGroupOrAShadowedLayerIsOneButton() {
+        val four = (0..3).joinToString(",") { shape("s$it", 100 + it * 20, 100, 15, 20, more = ""","a11y":{"alt":{"es":"n$it"}}""") }
+        show(file(group("g", 100, 100, 80, 20, four), toggle("""{"g":{"x":50}}""", event = "press@g")))
+        fun buttons() = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        buttons().assertCountEquals(1)
+        buttons()[0].assertContentDescriptionEquals("n0 n1 n2 n3")
+        buttons()[0].performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("on"), seen)
+        val shadow = """{"kind":"shadow","color":"#000000","x":2,"y":2,"blur":4}"""
+        compose.runOnUiThread { asset = file(shape("k", 10, 10, 20, 20, more = ""","effects":[$shadow,$shadow,$shadow]"""), toggle("""{"k":{"x":50}}""", event = "press@k")) }
+        compose.waitForIdle()
+        buttons().assertCountEquals(1)
     }
 
     @Test

@@ -6,6 +6,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 ## Unreleased
 
 - Flutter and Android: both players run the experimental `oim:states`, with the web's rules: taps, hovers and named events move between states, a tween holds its end, and an event halfway starts from the values on screen. Flutter: `statesController`, `onState`. Android: `statesController`, `onState` and `disableActions`. A state's `loop` is read and not run.
+- Flutter: a group inside a group is painted inside it, so it follows its parent's opacity, rotation, visibility and actions; it was painted apart.
+- Flutter: a turned layer takes taps on its drawn figure, not on its unturned box.
 - Core: `oim:states` refuses the easings a browser throws on: a `cubic-bezier` with an x outside 0..1, and `steps()` with no jump or more than 1000.
 
 ## 1.50.2

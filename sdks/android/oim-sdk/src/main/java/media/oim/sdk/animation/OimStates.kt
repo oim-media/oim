@@ -51,7 +51,7 @@ internal object OimStatesEngine {
     /** Far off any canvas: keeps a file's huge numbers from reaching infinity or NaN in a Float. */
     private const val FAR = 1e6
     private val NUM_PROPS = setOf("x", "y", "scale", "rotation", "opacity")
-    private val EVENT = Regex("""(?:press|hover|leave)(?:@[\w-]{1,128})?|[a-z0-9-]{1,32}""")
+    private val EVENT = Regex("""(?:press|hover|leave)(?:@[A-Za-z0-9_-]{1,128})?|[a-z0-9-]{1,32}""")
     // [0-9], not \d: Android's \d also takes digits that toDouble refuses.
     private const val N = """\s*-?[0-9]*\.?[0-9]+\s*"""
     private val EASING = Regex(

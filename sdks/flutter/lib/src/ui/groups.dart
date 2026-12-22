@@ -19,8 +19,7 @@ String? slotParent(dynamic slot) {
   return (id != null && id.isNotEmpty) ? id : null;
 }
 
-/// Which slots go inside which group.
-/// Matches `@oim-media/core` `childrenByGroup`.
+/// Which slots go inside which group, groups included.
 Map<String, List<String>> childrenByGroup(List<dynamic>? slots) {
   final groupIds = <String>{};
   for (final s in slots ?? const []) {
@@ -33,13 +32,16 @@ Map<String, List<String>> childrenByGroup(List<dynamic>? slots) {
   }
 
   final byParent = <String, List<String>>{};
+  // Ids come from the file: a group never goes inside itself, however far down.
+  bool holds(String group, String id) => group == id || (byParent[group]?.any((c) => holds(c, id)) ?? false);
   for (final s in slots ?? const []) {
     if (s is! Map) continue;
     final id = s['id']?.toString();
-    if (id == null || id.isEmpty || isGroup(s)) continue;
+    if (id == null || id.isEmpty) continue;
 
     final parent = slotParent(s);
     if (parent == null || !groupIds.contains(parent)) continue;
+    if (isGroup(s) && holds(id, parent)) continue;
 
     byParent.putIfAbsent(parent, () => <String>[]).add(id);
   }

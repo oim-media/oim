@@ -7,6 +7,7 @@
 
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import '../v2/states.dart';
 import 'color_util.dart';
@@ -155,8 +156,10 @@ class StateMoved extends StatelessWidget {
   final StatedLayer layer;
   final double unit;
   final AlignmentGeometry pivot;
+  /// The layer's own rotation, in degrees: see [TurnedHits].
+  final double turn;
   final Widget child;
-  const StateMoved({super.key, required this.layer, required this.unit, required this.pivot, required this.child});
+  const StateMoved({super.key, required this.layer, required this.unit, required this.pivot, this.turn = 0, required this.child});
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -166,7 +169,7 @@ class StateMoved extends StatelessWidget {
           transform: Matrix4.translationValues(m.dx * unit, m.dy * unit, 0)
             ..rotateZ(m.rotation * math.pi / 180)
             ..multiply(Matrix4.diagonal3Values(m.scale, m.scale, 1)),
-          child: child,
+          child: TurnedHits(degrees: turn, child: child!),
         ),
         child: ValueListenableBuilder(
           valueListenable: layer.look,
@@ -175,6 +178,58 @@ class StateMoved extends StatelessWidget {
           child: child,
         ),
       );
+}
+
+/// A layer paints its rotation inside the widgets that take its pointer, whose boxes stay straight:
+/// this turns the pointer instead, so a tap falls on the drawn figure.
+class TurnedHits extends SingleChildRenderObjectWidget {
+  final double degrees;
+  const TurnedHits({super.key, required this.degrees, required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTurnedHits(degrees);
+
+  @override
+  void updateRenderObject(BuildContext context, covariant RenderProxyBox renderObject) => (renderObject as _RenderTurnedHits).degrees = degrees;
+}
+
+class _RenderTurnedHits extends RenderProxyBox {
+  double degrees;
+  _RenderTurnedHits(this.degrees);
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (degrees == 0) return super.hitTest(result, position: position);
+    final c = size.center(Offset.zero);
+    return result.addWithPaintTransform(
+      transform: Matrix4.translationValues(c.dx, c.dy, 0)
+        ..rotateZ(degrees * math.pi / 180)
+        ..multiply(Matrix4.translationValues(-c.dx, -c.dy, 0)),
+      position: position,
+      hitTest: (r, p) => super.hitTest(r, position: p),
+    );
+  }
+}
+
+/// A stack whose children paint and take the pointer outside its own box too: a state can bring
+/// in a group that starts off the canvas.
+class OpenStack extends Stack {
+  const OpenStack({super.key, super.children}) : super(fit: StackFit.expand, clipBehavior: Clip.none);
+
+  @override
+  RenderStack createRenderObject(BuildContext context) =>
+      _RenderOpenStack(textDirection: Directionality.maybeOf(context), fit: fit, clipBehavior: clipBehavior);
+}
+
+class _RenderOpenStack extends RenderStack {
+  _RenderOpenStack({super.textDirection, super.fit, super.clipBehavior});
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!hitTestChildren(result, position: position)) return false;
+    result.add(BoxHitTestEntry(this, position));
+    return true;
+  }
 }
 
 /// The pointer events of one layer. The tap is read beside the gesture arena, not in it, so a

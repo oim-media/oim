@@ -62,6 +62,8 @@ internal class PageStatesRun(
     private var tween by mutableStateOf(aim(states.initial).let { Tween(it, it, "linear") })
     private var t by mutableFloatStateOf(1f)
     private var job: Job? = null
+    /** False once the player shows another file: what still runs late says nothing. */
+    var alive = true
 
     // dx, dy, scale, rotation, ownOpacity, opacity, ownFill, r, g, b, a. Opacity and fill are a share of
     // the layer's own value plus a premultiplied amount, so a tween needs no copy of the own values.
@@ -165,22 +167,33 @@ internal class PageStatesRun(
     fun hoverModifier(layer: OimLayer): Modifier {
         val ids = chain(layer).filter { id -> targets[id].orEmpty().any { it != "press" } }
         if (ids.isEmpty()) return Modifier
+        fun leave() = ids.forEach { id ->
+            hovered[id] = ((hovered[id] ?: 0) - 1).coerceAtLeast(0)
+            if (hovered[id] == 0) fire("leave", id)
+        }
         return Modifier.pointerInput(this, layer.id) {
-            awaitPointerEventScope {
+            var inside = false
+            // A layer hidden under the pointer gets no Exit: it leaves here, once the frame that hid it is done.
+            try { awaitPointerEventScope {
                 while (true) {
                     val e = awaitPointerEvent()
                     if (e.changes.any { it.type == PointerType.Touch }) continue
                     when (e.type) {
-                        PointerEventType.Enter -> ids.forEach { id ->
-                            hovered[id] = (hovered[id] ?: 0) + 1
-                            if (hovered[id] == 1) fire("hover", id)
+                        PointerEventType.Enter -> {
+                            inside = true
+                            ids.forEach { id ->
+                                hovered[id] = (hovered[id] ?: 0) + 1
+                                if (hovered[id] == 1) fire("hover", id)
+                            }
                         }
-                        PointerEventType.Exit -> ids.forEach { id ->
-                            hovered[id] = ((hovered[id] ?: 0) - 1).coerceAtLeast(0)
-                            if (hovered[id] == 0) fire("leave", id)
+                        PointerEventType.Exit -> {
+                            inside = false
+                            leave()
                         }
                     }
                 }
+            } } finally {
+                if (inside) scope.launch { if (alive) leave() }
             }
         }
     }

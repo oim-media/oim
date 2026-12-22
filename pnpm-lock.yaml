@@ -33,7 +33,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/color-field
       '@oim-media/core':
-        specifier: workspace:1.50.1
+        specifier: workspace:1.50.2
         version: link:../../packages/core
       '@oim-media/svg-studio':
         specifier: workspace:0.1.0
@@ -134,7 +134,7 @@ importers:
   packages/cli:
     dependencies:
       '@oim-media/core':
-        specifier: workspace:1.50.1
+        specifier: workspace:1.50.2
         version: link:../core
       commander:
         specifier: ^15.1.0
@@ -147,7 +147,7 @@ importers:
         version: 4.6.7
     devDependencies:
       '@oim-media/spec':
-        specifier: workspace:1.50.1
+        specifier: workspace:1.50.2
         version: link:../spec
       '@types/node':
         specifier: ^25.9.13
@@ -162,7 +162,7 @@ importers:
   packages/color-field:
     dependencies:
       '@oim-media/core':
-        specifier: workspace:1.50.1
+        specifier: workspace:1.50.2
         version: link:../core
     devDependencies:
       '@testing-library/react':
@@ -214,7 +214,7 @@ importers:
   packages/player-oim:
     dependencies:
       '@oim-media/core':
-        specifier: workspace:1.50.1
+        specifier: workspace:1.50.2
         version: link:../core
       lottie-web:
         specifier: ^5.12.2
@@ -284,7 +284,7 @@ importers:
   packages/scene:
     dependencies:
       '@oim-media/core':
-        specifier: workspace:1.50.1
+        specifier: workspace:1.50.2
         version: link:../core
       lottie-web:
         specifier: 5.13.0
@@ -315,7 +315,7 @@ importers:
   packages/svg-studio:
     dependencies:
       '@oim-media/core':
-        specifier: workspace:1.50.1
+        specifier: workspace:1.50.2
         version: link:../core
       opentype.js:
         specifier: 2.0.2

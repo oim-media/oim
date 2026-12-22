@@ -2,7 +2,7 @@
 
 > This document describes **1.x** (legacy, no longer painted by readers). The current format is OIM 2.0: see [CANONICAL_SPEC_2.md](CANONICAL_SPEC_2.md).
 
-**Contract version:** 1.50.1  
+**Contract version:** 1.50.2  
 **Date:** 2026-11-02 (reviewed against `packages/core/src/schema.ts`; the source of truth is the schema, this document summarises it)  
 **Status:** Normative / In force  
 **License:** Apache-2.0  
@@ -203,7 +203,7 @@ Colours are validated against the strict `cssColor` pattern (hexadecimal `#RGB` 
 - `animation.duration`: Duration in seconds (`0.1` to `20`).
 - `animation.delay`: Initial delay in seconds (`0` to `10`).
 - `animation.trigger` (1.22.0): `"load" | "action"` (`"action"` holds the layer at its first keyframe until triggered by a `"play"` state action).
-- `animation.trigger` also takes `"press"` and `"hover"`, and `animation.repeat` (`"once" | "forever"`) says how the timeline plays (1.50.1). They upgrade to the 2.0 `on` and `repeat` as written. Without `repeat`, a load timeline loops for ever, an action runs once, and a press plays and resets, as before.
+- `animation.trigger` also takes `"press"` and `"hover"`, and `animation.repeat` (`"once" | "forever"`) says how the timeline plays (1.50.2). They upgrade to the 2.0 `on` and `repeat` as written. Without `repeat`, a load timeline loops for ever, an action runs once, and a press plays and resets, as before.
 - `animation.keyframes`: Structured array of keyframes (`keyframeSchema`, `max(240)`):
   ```typescript
   interface OimKeyframe {

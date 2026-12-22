@@ -50,6 +50,7 @@ function patternOf(ctx: UpgradeContext, owner: V1Object, prefix: string, cssAnim
   // The canvas wrote the singular, the layer the plural: the same list.
   const counts = numbers(ctx.take(owner, `${prefix}Counts`)) ?? numbers(ctx.take(owner, `${prefix}Count`));
   const dispersions = numbers(ctx.take(owner, `${prefix}Dispersions`)) ?? numbers(ctx.take(owner, `${prefix}Dispersion`));
+  const spread = ctx.take(owner, `${prefix}Spread`);
   const colors: NonNullable<typeof single>[] = Array.isArray(list) ? list.filter(isColor) : [];
   // A raw SVG tile carries no preset: only the colours it is recoloured with, its fit and its motion.
   // Only the canvas background tiles its raw SVG; any other SVG layer is a drawing.
@@ -66,6 +67,7 @@ function patternOf(ctx: UpgradeContext, owner: V1Object, prefix: string, cssAnim
   if (sizes) pattern.sizes = sizes;
   if (counts) pattern.counts = counts;
   if (dispersions) pattern.dispersions = dispersions;
+  if (typeof spread === "number" && spread > 1) pattern.spread = Math.min(4, Math.floor(spread));
   if (Array.isArray(svgs) && svgs.length > 0) pattern.svgs = svgs.filter((s) => typeof s === "string");
   else if (drawn) pattern.svgs = [type];
 

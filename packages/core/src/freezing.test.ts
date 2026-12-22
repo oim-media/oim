@@ -224,6 +224,7 @@ const CONCEPTO: Record<string, string> = {
   fillPatternSizes: "fill-pattern-sizes",
   fillPatternCounts: "fill-pattern-counts",
   fillPatternDispersions: "fill-pattern-dispersions",
+  fillPatternSpread: "fill-pattern-spread",
 
   // -- background and fills
   backgroundType: "background-type",

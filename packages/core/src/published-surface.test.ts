@@ -226,6 +226,8 @@ const SUPERFICIE = [
   "generatePatternSVG",
   "recolorPatternSvg",
   "patternTileUri",
+  "patternSpread",
+  "patternLap",
   "isMultiColorPattern",
   "resolvePatternColors",
   "getFillCss",

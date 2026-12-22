@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://oim.media/spec/1.51.0/oim.schema.json",
+  "$id": "https://oim.media/spec/1.52.0/oim.schema.json",
   "title": "OIM document metadata",
-  "specVersion": "1.51.0",
+  "specVersion": "1.52.0",
   "type": "object",
   "properties": {
     "description": {
@@ -202,23 +202,23 @@
       "type": "object",
       "properties": {
         "enabled": {
-          "$ref": "#/$defs/__schema168"
-        },
-        "intensity": {
           "$ref": "#/$defs/__schema169"
         },
-        "baseFrequency": {
+        "intensity": {
           "$ref": "#/$defs/__schema170"
         },
-        "blendMode": {
+        "baseFrequency": {
           "$ref": "#/$defs/__schema171"
         },
-        "color": {
+        "blendMode": {
           "$ref": "#/$defs/__schema172"
+        },
+        "color": {
+          "$ref": "#/$defs/__schema173"
         }
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema173"
+        "$ref": "#/$defs/__schema174"
       },
       "deprecated": true,
       "description": "Retired in 1.12.0 (contract audit, 10 Oct 2026): the background grain is baked into the base image."
@@ -875,32 +875,35 @@
         "fillPatternDispersions": {
           "$ref": "#/$defs/__schema149"
         },
-        "backgroundType": {
+        "fillPatternSpread": {
           "$ref": "#/$defs/__schema151"
         },
-        "backgroundPatternColor": {
+        "backgroundType": {
           "$ref": "#/$defs/__schema152"
         },
-        "backgroundPatternColorRole": {
+        "backgroundPatternColor": {
           "$ref": "#/$defs/__schema153"
         },
-        "backgroundPatternBgColor": {
+        "backgroundPatternColorRole": {
           "$ref": "#/$defs/__schema154"
         },
-        "backgroundPatternBgColorRole": {
+        "backgroundPatternBgColor": {
           "$ref": "#/$defs/__schema155"
         },
-        "backgroundPatternColors": {
+        "backgroundPatternBgColorRole": {
           "$ref": "#/$defs/__schema156"
         },
-        "fillType": {
+        "backgroundPatternColors": {
           "$ref": "#/$defs/__schema157"
         },
-        "fillImage": {
+        "fillType": {
           "$ref": "#/$defs/__schema158"
         },
-        "fillImageCrop": {
+        "fillImage": {
           "$ref": "#/$defs/__schema159"
+        },
+        "fillImageCrop": {
+          "$ref": "#/$defs/__schema160"
         },
         "fillImageFlipX": {
           "type": "boolean"
@@ -910,7 +913,7 @@
         }
       },
       "additionalProperties": {
-        "$ref": "#/$defs/__schema162"
+        "$ref": "#/$defs/__schema163"
       }
     },
     "__schema6": {
@@ -2789,6 +2792,11 @@
       }
     },
     "__schema151": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "__schema152": {
       "type": "string",
       "enum": [
         "color",
@@ -2799,30 +2807,10 @@
         "image"
       ]
     },
-    "__schema152": {
-      "$ref": "#/$defs/cssColor"
-    },
     "__schema153": {
-      "type": "string",
-      "enum": [
-        "primary",
-        "on-primary",
-        "secondary",
-        "on-secondary",
-        "surface",
-        "on-surface",
-        "outline",
-        "accent",
-        "text-primary",
-        "text-secondary",
-        "text-muted",
-        "text-on-accent"
-      ]
+      "$ref": "#/$defs/cssColor"
     },
     "__schema154": {
-      "$ref": "#/$defs/cssColor"
-    },
-    "__schema155": {
       "type": "string",
       "enum": [
         "primary",
@@ -2839,14 +2827,34 @@
         "text-on-accent"
       ]
     },
+    "__schema155": {
+      "$ref": "#/$defs/cssColor"
+    },
     "__schema156": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "on-primary",
+        "secondary",
+        "on-secondary",
+        "surface",
+        "on-surface",
+        "outline",
+        "accent",
+        "text-primary",
+        "text-secondary",
+        "text-muted",
+        "text-on-accent"
+      ]
+    },
+    "__schema157": {
       "maxItems": 16,
       "type": "array",
       "items": {
         "$ref": "#/$defs/cssColor"
       }
     },
-    "__schema157": {
+    "__schema158": {
       "type": "string",
       "enum": [
         "none",
@@ -2857,12 +2865,12 @@
         "image"
       ]
     },
-    "__schema158": {
+    "__schema159": {
       "type": "string",
       "maxLength": 10000000,
       "pattern": "^data:image\\/"
     },
-    "__schema159": {
+    "__schema160": {
       "type": "object",
       "properties": {
         "x": {
@@ -2887,27 +2895,27 @@
         "zoom"
       ]
     },
-    "__schema162": {},
+    "__schema163": {},
     "position": {
       "type": "array",
       "prefixItems": [
         {
-          "$ref": "#/$defs/__schema163"
+          "$ref": "#/$defs/__schema164"
         },
         {
-          "$ref": "#/$defs/__schema164"
+          "$ref": "#/$defs/__schema165"
         }
       ],
       "items": false,
       "minItems": 2,
       "maxItems": 2
     },
-    "__schema163": {
+    "__schema164": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
     },
-    "__schema164": {
+    "__schema165": {
       "type": "number",
       "minimum": 0,
       "maximum": 100
@@ -3073,23 +3081,23 @@
         "data"
       ]
     },
-    "__schema168": {
+    "__schema169": {
       "default": false,
       "type": "boolean"
     },
-    "__schema169": {
+    "__schema170": {
       "default": 15,
       "type": "number",
       "minimum": 1,
       "maximum": 100
     },
-    "__schema170": {
+    "__schema171": {
       "default": 0.8,
       "type": "number",
       "minimum": 0.1,
       "maximum": 2
     },
-    "__schema171": {
+    "__schema172": {
       "default": "overlay",
       "type": "string",
       "enum": [
@@ -3099,11 +3107,11 @@
         "soft-light"
       ]
     },
-    "__schema172": {
+    "__schema173": {
       "type": "string",
       "maxLength": 64,
       "pattern": "^#[0-9a-fA-F]{3,8}$|^rgba?\\([\\d.,\\s%]+\\)$"
     },
-    "__schema173": {}
+    "__schema174": {}
   }
 }

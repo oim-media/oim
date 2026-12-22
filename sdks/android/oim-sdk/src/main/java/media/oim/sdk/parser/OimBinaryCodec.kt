@@ -1981,7 +1981,7 @@ object OimBinaryCodec {
                 } else null
                 val tilePaths = parseV2SvgPathItems(tileObj?.optJSONArray("paths"))
                 val preset = patObj.optString("preset", "").lowercase().ifBlank {
-                    if (tilePaths.isNotEmpty()) "custom" else continue
+                    if (tilePaths.isNotEmpty()) "custom" else "clouds"
                 }
                 val (bgLive, bgRaw) = resolveV2ColorForPattern(patObj.opt("bg"), varDefaults)
                 val colorsArr = patObj.optJSONArray("colors")
@@ -1996,6 +1996,10 @@ object OimBinaryCodec {
                 }
                 val scale = patObj.optDouble("scale", 1.0).toFloat().coerceIn(0.25f, 4f)
                 val motionObj = patObj.optJSONObject("motion")
+                fun numbers(key: String): List<Double> = patObj.optJSONArray(key)?.let { a ->
+                    List(a.length().coerceAtMost(16)) { idx -> a.optDouble(idx).takeIf { it.isFinite() } ?: return@let emptyList() }
+                }.orEmpty()
+                val svgs = patObj.optJSONArray("svgs")?.let { a -> List(a.length().coerceAtMost(16)) { a.optString(it) } }.orEmpty()
                 return OimPatternFill(
                     preset = preset,
                     bg = bgLive ?: "#00000000",
@@ -2006,7 +2010,12 @@ object OimBinaryCodec {
                     rawBg = bgRaw,
                     rawColors = colorsRaw,
                     tileViewBox = tileViewBox,
-                    tilePaths = tilePaths
+                    tilePaths = tilePaths,
+                    svgs = svgs,
+                    sizes = numbers("sizes"),
+                    counts = numbers("counts"),
+                    dispersions = numbers("dispersions"),
+                    spread = patObj.optInt("spread", 1).coerceIn(1, 4)
                 )
             }
         }

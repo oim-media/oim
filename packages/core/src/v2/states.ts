@@ -44,7 +44,14 @@ const okDuration = (d: unknown) => d === undefined || (typeof d === "number" && 
 // Only easings WAAPI accepts: a rejected one would throw mid-transition.
 const N = String.raw`\s*-?\d*\.?\d+\s*`;
 const EASING = new RegExp(String.raw`^(?:linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|cubic-bezier\((?:${N},){3}${N}\)|steps\(\s*\d+\s*(?:,\s*(?:start|end|jump-start|jump-end|jump-none|jump-both)\s*)?\))$`);
-const okEasing = (e: unknown) => e === undefined || (typeof e === "string" && e.length <= 64 && EASING.test(e));
+/** What the grammar alone lets through: a bezier's x values stay in 0..1, and steps() needs at least one jump. */
+function okArgs(e: string): boolean {
+  const args = e.slice(e.indexOf("(") + 1, -1).split(",").map((a) => a.trim());
+  if (e.startsWith("cubic")) return [args[0], args[2]].every((x) => Number(x) >= 0 && Number(x) <= 1);
+  if (e.startsWith("steps")) return Number(args[0]) >= (args[1] === "jump-none" ? 2 : 1) && Number(args[0]) <= 1000;
+  return true;
+}
+const okEasing = (e: unknown) => e === undefined || (typeof e === "string" && e.length <= 64 && EASING.test(e) && okArgs(e));
 
 function okProps(p: unknown): boolean {
   if (!isObj(p)) return false;

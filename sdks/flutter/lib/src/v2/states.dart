@@ -39,7 +39,23 @@ final _easing = RegExp('^(?:linear|ease|ease-in|ease-out|ease-in-out|step-start|
     r'steps\(\s*\d+\s*(?:,\s*(?:start|end|jump-start|jump-end|jump-none|jump-both)\s*)?\))$');
 
 bool _okDuration(Object? d) => d == null || (d is num && d >= 0 && d <= _maxDuration);
-bool _okEasing(Object? e) => e == null || (e is String && e.length <= 64 && _easing.hasMatch(e));
+bool _okEasing(Object? e) => e == null || (e is String && e.length <= 64 && _easing.hasMatch(e) && _okArgs(e));
+
+List<String> _args(String easing) => easing.substring(easing.indexOf('(') + 1, easing.length - 1).split(',').map((s) => s.trim()).toList();
+
+/// What the grammar alone lets through: a bezier's x values stay in 0..1, and steps() needs at least one jump.
+bool _okArgs(String e) {
+  if (e.startsWith('cubic')) {
+    final a = _args(e).map(double.parse).toList();
+    return a[0] >= 0 && a[0] <= 1 && a[2] >= 0 && a[2] <= 1;
+  }
+  if (e.startsWith('steps')) {
+    final a = _args(e);
+    final n = int.tryParse(a[0]) ?? 0;
+    return n >= (a.length > 1 && a[1] == 'jump-none' ? 2 : 1) && n <= 1000;
+  }
+  return true;
+}
 
 /// The document's states, or null when absent or invalid: a bad block never stops the work painting.
 OimStates? readStates(Map<String, dynamic> metadata) {
@@ -124,11 +140,13 @@ Map<String, Set<String>> pointerTargets(OimStates states) {
 
 /// A CSS easing that passed [readStates] as a curve.
 Curve stateCurve(String easing) {
-  final args = RegExp(r'\((.*)\)').firstMatch(easing)?.group(1)?.split(',').map((s) => s.trim()).toList();
-  if (easing.startsWith('cubic-bezier') && args != null) return curveOf(args.map(double.parse).toList(), Curves.easeOut);
+  if (easing.startsWith('cubic')) return curveOf(_args(easing).map(double.parse).toList(), Curves.easeOut);
   if (easing == 'step-start') return const _Steps(1, 'start');
   if (easing == 'step-end') return const _Steps(1, 'end');
-  if (easing.startsWith('steps') && args != null) return _Steps(int.parse(args[0]), args.length > 1 ? args[1] : 'end');
+  if (easing.startsWith('steps')) {
+    final a = _args(easing);
+    return _Steps(int.parse(a[0]), a.length > 1 ? a[1] : 'end');
+  }
   return curveOf(easing, Curves.easeOut);
 }
 
@@ -142,7 +160,7 @@ class _Steps extends Curve {
   double transform(double t) {
     final first = jump == 'start' || jump == 'jump-start' || jump == 'jump-both';
     final jumps = jump == 'jump-none' ? count - 1 : jump == 'jump-both' ? count + 1 : count;
-    if (jumps < 1 || t >= 1) return 1;
+    if (t >= 1) return 1;
     return ((t * count).floor() + (first ? 1 : 0)) / jumps;
   }
 }

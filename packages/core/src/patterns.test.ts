@@ -194,3 +194,13 @@ describe("spread: the pattern goes over several tiles before it repeats", () => 
     expect(patternLap(10, "pulse", 3)).toBe(10);
   });
 });
+
+describe("bubbles", () => {
+  it("the ring takes the figure's colour, in the tile and in a wider one", () => {
+    for (const spread of [1, 3]) {
+      const svg = decodeURIComponent(generatePatternSVG({ type: "bubbles", bgColor: "transparent", fgColor: "#ff0000", spread }));
+      expect(svg).toContain('r="8" fill="none" stroke="#ff0000" stroke-width="2"');
+      expect(svg).not.toContain("currentColor");
+    }
+  });
+});

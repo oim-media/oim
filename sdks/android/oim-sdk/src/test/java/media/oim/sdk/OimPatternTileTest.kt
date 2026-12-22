@@ -101,6 +101,7 @@ class OimPatternTileTest {
         assertEquals(listOf(2f, 2f), shapes.map { it.strokeWidth })
         val bounds = RectF().also { shapes[1].path.computeBounds(it, true) }
         assertEquals(RectF(6f, 6f, 18f, 18f), bounds)
+        assertEquals("the ring of a bubble", listOf("currentColor", "none"), figureShapes("bubbles", "bubbles")?.map { it.stroke })
         assertNull("text is not markup", figureShapes("🌟", "clouds"))
         assertEquals("broken markup draws nothing", 0, figureShapes("<svg><path d='M0 0", "clouds")?.size)
     }

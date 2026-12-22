@@ -635,6 +635,7 @@ export const styleSchema = z.object({
   fillPatternSizes: z.array(z.number()).max(16).optional(),
   fillPatternCounts: z.array(z.number()).max(16).optional(),
   fillPatternDispersions: z.array(z.number()).max(16).optional(),
+  fillPatternSpread: z.number().int().min(1).max(4).optional(),
 
   // Backgrounds and fill patterns
   backgroundType: z.enum(["color", "gradient", "pattern", "generative", "transparent", "image"]).optional(),

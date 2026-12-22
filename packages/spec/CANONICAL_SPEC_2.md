@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 # OIM 2.0 Canonical Specification
 
 **Document version emitted by the reference writer:** `2.0.0` (`DOCUMENT_VERSION` in `@oim-media/core/v2`)  
-**Contract release this text was checked against:** 1.51.0  
+**Contract release this text was checked against:** 1.52.0  
 **Status:** Normative  
 **License:** Apache-2.0  
 **Authority:** Xue Studios LLC
@@ -245,7 +245,7 @@ A **paint** is one of the following objects. `opacity` is a number 0..1 on every
 | `color` | `value`: a colour (3.5). |
 | `gradient` | `gradient` or `preset` (exactly one). `gradient`: `type` (`linear` \| `radial` \| `conic`), `angle` (number), `stops` (2..32 of `{ color, at }`, `at` 0..1). `preset`: a name ≤64, one of `sunset-gold`, `metallic-chrome` or `neon-glow` (their stops are in `gradient-presets.json`); a reader paints an unknown preset as nothing. |
 | `image` | `src` (string; a `data:image/` URI), `fit` (`contain` \| `cover` \| `fill` \| `none` \| `scale-down`), `crop` (`{ x: 0..100, y: 0..100, zoom: 1..10 }`), `flipX`, `flipY`, `filters` (3.8). |
-| `pattern` | `pattern`: `preset` (name ≤64), `colors` (≤16 colours), `bg` (colour), `scale`, `sizes`/`counts`/`dispersions` (numbers, ≤16), `svgs` (strings, ≤16), `fit` (≤32), `motion` (`direction`: `right` \| `left` \| `up` \| `down` \| `zoom-in` \| `zoom-out` \| `pulse`; `period` >0; `speed`), `tile`: `{ viewBox: number[4], paths: pathEntry[1..64] }` (a stored drawing; with it `preset` and `svgs` are ignored). |
+| `pattern` | `pattern`: `preset` (name ≤64), `colors` (≤16 colours), `bg` (colour), `scale`, `sizes`/`counts`/`dispersions` (numbers, ≤16), `svgs` (strings, ≤16), `spread` (1..4, since 1.52.0: how many 160-unit tiles a side the figures spread over before they repeat; `counts` stay per 160-unit tile, and a pattern of more than 600 figures in all spreads less), `fit` (≤32), `motion` (`direction`: `right` \| `left` \| `up` \| `down` \| `zoom-in` \| `zoom-out` \| `pulse`; `period` >0; `speed`), `tile`: `{ viewBox: number[4], paths: pathEntry[1..64] }` (a stored drawing; with it `preset` and `svgs` are ignored). |
 | `generative` | `generative`: `generatorId` (`^[a-z0-9-]+$`, ≤64), `seed` (number), `params` (map of ≤64-char keys to number, string ≤256 or boolean), `colors` (`mode`: `monochrome` \| `palette`; `stops`: ≤16 colours; `direction`: `forward` \| `reverse` \| `radial`; `background`: colour; `backgroundVisible`: boolean). |
 | `texture` | `texture`: `type` (1..32), `color`, `angle`, `crossed` (boolean), `thickness` ≥0, `size` ≥0. A drawn texture of lines or dots. |
 | *(reference)* | `{ "ref": id }` only: the paint named `id` in `document.resources` (3.15). |
@@ -803,7 +803,7 @@ A writer is checked by validating its documents against `schema/oim2.schema.json
 
 ## 11. Appendix D: what the schema allows and the reference painter does not draw
 
-Checked against the working tree that follows release 1.51.0. A reader that does not draw one of these is still
+Checked against the working tree that follows release 1.52.0. A reader that does not draw one of these is still
 conforming to the schema; a writer SHOULD NOT rely on them being painted.
 
 - A `{ ref }` chain through several resources beyond four steps: not drawn.

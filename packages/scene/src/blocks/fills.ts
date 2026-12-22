@@ -77,9 +77,11 @@ export function applyFills(el: HTMLElement, layer: Pick<Layer, "fills">, ctx: Pa
     const motion = "kind" in paint && paint.kind === "pattern" ? paint.pattern.motion : undefined;
     if (motion?.period && motion.period > 0 && PATTERN_MOVES.includes(motion.direction ?? "right")) {
       ensurePatternKeyframes(el.ownerDocument);
-      const side = 160 * ((paint as Extract<Paint, { kind: "pattern" }>).pattern.scale || 1);
+      // The tile's own side: a pattern that spreads over several tiles draws them as one.
+      const side = parseFloat(css.backgroundSize ?? "") || 160 * ((paint as Extract<Paint, { kind: "pattern" }>).pattern.scale || 1);
       el.style.setProperty("--oim-bg-tile", ctx.len ? ctx.len(side) : `${side}px`);
-      el.style.animation = `background-animation-${motion.direction ?? "right"} ${motion.period}s linear infinite`;
+      // paintCss already times the lap to the spread; a stored tile (tileCss) has no spread.
+      el.style.animation = css.animation ?? `background-animation-${motion.direction ?? "right"} ${motion.period}s linear infinite`;
     }
     if (css.color) el.style.color = css.color;
     if (css.backgroundClip) Object.assign(el.style, { backgroundClip: "text", WebkitBackgroundClip: "text" });

@@ -5,6 +5,6 @@
  */
 
 // Entry of the separate pattern script the CDN player loads on demand.
-import { generatePatternSVG, patternTileUri, isMultiColorPattern, resolvePatternColors } from '../../../core/src/patterns.js';
+import { generatePatternSVG, patternTileUri, isMultiColorPattern, resolvePatternColors, patternSpread, patternLap } from '../../../core/src/patterns.js';
 
-(globalThis as any).__oimPatterns = { generatePatternSVG, patternTileUri, isMultiColorPattern, resolvePatternColors };
+(globalThis as any).__oimPatterns = { generatePatternSVG, patternTileUri, isMultiColorPattern, resolvePatternColors, patternSpread, patternLap };

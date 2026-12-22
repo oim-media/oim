@@ -86,6 +86,13 @@ describe("applyFills", () => {
     expect(el.style.backgroundSize).toBe("30% 40%");
   });
 
+  it("a pattern that spreads is one wider tile, and its lap takes as much longer", () => {
+    const el = document.createElement("div");
+    applyFills(el, { fills: [{ kind: "pattern", pattern: { preset: "stars", counts: [4], spread: 3, colors: ["#fff"], motion: { direction: "down", period: 2 } } }] }, { ...ctx, len: (px) => `${px / 10}cqw`, size: (px) => `${px}u` });
+    expect(el.style.getPropertyValue("--oim-bg-tile")).toBe("48cqw");
+    expect(el.style.animation).toContain("background-animation-down 6s");
+  });
+
   it("a moving pattern runs one tile per lap, with its keyframes in the document", () => {
     const el = document.createElement("div");
     applyFills(el, { fills: [{ kind: "pattern", pattern: { preset: "waves", scale: 1.2, colors: ["#f4a261"], motion: { direction: "right", period: 2 } } }] }, { ...ctx, len: (px) => `${px / 10}cqw` });

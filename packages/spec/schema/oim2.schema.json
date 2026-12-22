@@ -249,6 +249,11 @@
                     "$ref": "#/$defs/__schema26"
                   }
                 },
+                "spread": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
                 "svgs": {
                   "maxItems": 16,
                   "type": "array",

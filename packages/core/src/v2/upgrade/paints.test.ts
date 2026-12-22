@@ -233,6 +233,13 @@ describe("the background of the canvas", () => {
     expect(result.unhandled).toEqual([]);
   });
 
+  it("a pattern's spread travels, and 1 is not written", () => {
+    const of = (spread: number) => canvas({ backgroundType: "pattern", backgroundPatternType: "stars", backgroundPatternSpread: spread });
+    expect(of(3).document.canvas.fills).toEqual([{ kind: "pattern", pattern: { preset: "stars", spread: 3 } }]);
+    expect(of(1).document.canvas.fills).toEqual([{ kind: "pattern", pattern: { preset: "stars" } }]);
+    expect(of(3).unhandled).toEqual([]);
+  });
+
   it("the texture, whose keys were in Spanish, is a second paint", () => {
     const backgroundTexture = { tipo: "lineas", color: "#1F1714", angulo: 0, cruzada: true, grosor: 1.5, opacidad: 0.12, tamano: 50 };
     expect(canvas({ backgroundType: "color", backgroundColor: "#fff", backgroundTexture }).document.canvas.fills).toEqual([

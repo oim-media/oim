@@ -95,6 +95,8 @@ export const patternSchema = z
     sizes: z.array(z.number()).max(16).optional(),
     counts: z.array(z.number()).max(16).optional(),
     dispersions: z.array(z.number()).max(16).optional(),
+    /** How many 160-unit tiles a side the figures spread over before they repeat. */
+    spread: z.number().int().min(1).max(4).optional(),
     svgs: z.array(z.string()).max(16).optional(),
     fit: z.string().max(32).optional(),
     motion: patternMotion.optional(),

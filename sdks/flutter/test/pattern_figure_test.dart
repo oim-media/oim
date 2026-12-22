@@ -29,6 +29,33 @@ void main() {
     expect(await alphas(t, icon), (0, 255));
   });
 
+  test('a 2.0 pattern keeps its figures, amounts, spread and motion', () {
+    final out = normalizeV2Metadata({
+      'oim': '2.0.0-draft.1',
+      'canvas': {'width': 800, 'height': 600},
+      'languages': ['es'],
+      'layers': [
+        {
+          'id': 'effect', 'type': 'shape', 'box': {'x': 0, 'y': 0, 'width': 800, 'height': 600},
+          'fills': [
+            {'kind': 'pattern', 'pattern': {'svgs': ['stars', 'heart'], 'counts': [8, 4], 'sizes': [1, 2], 'dispersions': [1, 0.5], 'spread': 3, 'motion': {'direction': 'down', 'period': 10}}},
+          ],
+        },
+      ],
+    });
+    final style = ((out['slots'] as List).first as Map<String, dynamic>)['style'] as Map<String, dynamic>;
+    expect(hasPattern(style), isTrue);
+    expect(style, containsPair('fillPatternSvgs', ['stars', 'heart']));
+    expect(style, containsPair('fillPatternCounts', [8, 4]));
+    expect(style, containsPair('fillPatternSizes', [1, 2]));
+    expect(style, containsPair('fillPatternDispersions', [1, 0.5]));
+    expect(style, containsPair('fillPatternDirection', 'down'));
+    expect(style, containsPair('fillPatternSpeed', 10));
+    expect(patternSpread(style), 3);
+    expect(patternSpread({...style, 'fillPatternCounts': [60, 60], 'fillPatternSpread': 4}), 2);
+    expect(patternSpread({'fillPatternType': 'stars'}), 1);
+  });
+
   test('a 2.0 loop moves its layer, not only clips it', () {
     final out = normalizeV2Metadata({
       'oim': '2.0.0-draft.1',

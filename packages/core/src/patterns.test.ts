@@ -6,7 +6,8 @@
 
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { generatePatternSVG, PATTERN_PRESET_SVGS, recolorPatternSvg } from "./patterns";
+import { generatePatternSVG, PATTERN_PRESET_SVGS, patternLap, patternSpread, recolorPatternSvg } from "./patterns";
+import { patternLayerCss } from "./fill";
 
 const svgDe = (uri: string) => decodeURIComponent(uri.replace(/^data:image\/svg\+xml;utf8,/, ""));
 const base = { type: "stars", bgColor: "#0F172A", fgColor: "#38BDF8", scale: 1 };
@@ -142,5 +143,64 @@ describe("recolorPatternSvg: keeps the geometry and reassigns colors", () => {
 
   it("returns an empty string if the input SVG is empty", () => {
     expect(recolorPatternSvg("", "#000", "#111", "#222", "#333")).toBe("");
+  });
+});
+
+describe("spread: the pattern goes over several tiles before it repeats", () => {
+  const snow = { fillPatternType: "stars", fillPatternSvgs: ["stars", "heart"], fillPatternCounts: [8, 4], fillPatternDispersions: [1, 1], fillPatternColors: ["#fff", "#f00"] };
+  const centres = (uri: string, side: number) =>
+    [...svgDe(uri).matchAll(/<use href="#f\d+" transform="translate\(([-\d.]+), ([-\d.]+)\)/g)].map((m) => [+m[1], +m[2]]).filter(([x, y]) => x >= 0 && x < side && y >= 0 && y < side);
+  const tile = (spread: number, over = {}) => generatePatternSVG({ ...base, svgs: ["stars", "heart"], counts: [8, 4], dispersions: [1, 1], colors: ["#fff", "#f00"], spread, ...over });
+
+  it("keeps the figures per 160-unit tile, and none sits on another", () => {
+    const placed = centres(tile(3), 480);
+    expect(placed).toHaveLength(12 * 9);
+    const gaps = placed.map(([x, y], i) => Math.min(...placed.filter((_, j) => j !== i).map(([a, b]) => {
+      const dx = Math.abs(a - x), dy = Math.abs(b - y);
+      return Math.hypot(Math.min(dx, 480 - dx), Math.min(dy, 480 - dy));
+    })));
+    expect(Math.min(...gaps)).toBeGreaterThan(18);
+  });
+
+  it("without dispersion the rows and columns stay straight", () => {
+    const placed = centres(tile(2, { svgs: ["dots"], counts: [4], dispersions: [0] }), 320);
+    expect(placed.map(([x]) => x)).toEqual([40, 120, 200, 280, 40, 120, 200, 280, 40, 120, 200, 280, 40, 120, 200, 280]);
+  });
+
+  it("a figure that crosses an edge is drawn on the other side too", () => {
+    const all = [...svgDe(tile(3)).matchAll(/<use /g)].length;
+    expect(all).toBeGreaterThan(12 * 9);
+  });
+
+  it("a heavy figure is written once, not once per copy", () => {
+    const icon = `<svg viewBox="0 0 24 24"><path d="M0 0${"L1 1".repeat(500)}Z"/></svg>`;
+    expect(svgDe(tile(4, { svgs: [icon], counts: [10] })).split("L1 1L1 1L1 1").length).toBeLessThan(200);
+  });
+
+  it("is 1 when unset, at most 4, and less for a crowd", () => {
+    expect(patternSpread(snow)).toBe(1);
+    expect(patternSpread({ ...snow, fillPatternSpread: 3 })).toBe(3);
+    expect(patternSpread({ ...snow, fillPatternSpread: 99 })).toBe(4);
+    expect(patternSpread({ ...snow, fillPatternSpread: Number.NaN })).toBe(1);
+    expect(patternSpread({ ...snow, fillPatternSpread: 4, fillPatternCounts: [60, 60] })).toBe(2);
+    expect(patternSpread({ ...snow, fillPatternSpread: 4, fillPatternCounts: [1e9] })).toBe(1);
+  });
+
+  it("the layer sizes the tile and times the lap so the figures keep their pace", () => {
+    const css = patternLayerCss({ ...snow, fillPatternSpread: 3, fillPatternScale: 2, fillPatternSpeed: 10, fillPatternDirection: "down" } as never) as Record<string, string>;
+    expect(css.backgroundSize).toBe("960px 960px");
+    expect(css["--oim-bg-tile"]).toBe("960px");
+    expect(css.animation).toContain("down 30s");
+    expect(patternLap(10, "pulse", 3)).toBe(10);
+  });
+});
+
+describe("bubbles", () => {
+  it("the ring takes the figure's colour, in the tile and in a wider one", () => {
+    for (const spread of [1, 3]) {
+      const svg = decodeURIComponent(generatePatternSVG({ type: "bubbles", bgColor: "transparent", fgColor: "#ff0000", spread }));
+      expect(svg).toContain('r="8" fill="none" stroke="#ff0000" stroke-width="2"');
+      expect(svg).not.toContain("currentColor");
+    }
   });
 });

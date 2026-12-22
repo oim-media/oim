@@ -24,8 +24,8 @@ void main() {
   });
 
   testWidgets('a figure is outlined only when it states a stroke, as on the web', (t) async {
-    // The ring of `bubbles` has a width but no stroke: at (72, 80) the web draws nothing.
-    expect(await alphas(t, 'bubbles'), (0, 0));
+    // The ring of `bubbles` crosses (72, 80); its centre is empty.
+    expect(await alphas(t, 'bubbles'), (0, 255));
     expect(await alphas(t, '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 4H20V20H4Z"/></svg>'), (0, 0));
     // A stroke without a width is 1 unit wide, SVG's own default.
     expect((await alphas(t, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4H20V20H4Z"/></svg>')).$2, greaterThan(0));

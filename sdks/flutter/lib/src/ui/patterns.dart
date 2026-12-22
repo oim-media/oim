@@ -44,7 +44,32 @@ double seededRandom(double seed) {
   return x - x.floorToDouble();
 }
 
-/// One placed figure in the 160-unit tile.
+const _defaultCount = 15;
+
+/// Web `figuresPerTile`: how many figures of each kind a 160-unit tile holds.
+List<int> _figuresPerTile(int kinds, List<num>? counts, num? count) {
+  final total = (count != null && count > 0) ? count : _defaultCount;
+  return [
+    for (var i = 0; i < kinds; i++)
+      math.max(0, (counts != null && i < counts.length ? counts[i] : math.max(1, (total / kinds).round())).floor()),
+  ];
+}
+
+/// Web `patternSpread`: tiles a side before the pattern repeats, 1 to 4, at most 600 figures in all.
+int patternSpread(Map style) {
+  final svgs = _field(style, 'Svgs');
+  final counts = (_field(style, 'Counts') as List?)?.whereType<num>().toList();
+  final kinds = svgs is List && svgs.isNotEmpty ? svgs.length : 1;
+  final perTile = _figuresPerTile(kinds, counts, style['backgroundPatternCount'] as num?).fold(0, (a, b) => a + b);
+  final asked = _field(style, 'Spread');
+  var spread = asked is num && asked.isFinite ? asked.floor().clamp(1, 4) : 1;
+  while (spread > 1 && perTile * spread * spread > 600) {
+    spread--;
+  }
+  return spread;
+}
+
+/// One placed figure in the tile.
 class PatternFigure {
   final String item;
   final double x, y, scale, rotation;
@@ -69,8 +94,9 @@ List<PatternFigure> patternLayout({
   List<num>? dispersions,
   num? count,
   num? dispersion,
+  int spread = 1,
 }) {
-  const base = kPatternTile;
+  final base = kPatternTile * spread;
   final colorsList = (colors != null && colors.isNotEmpty) ? colors : [fgColor.isEmpty ? '#D1D1C7' : fgColor];
   final active = (svgs != null && svgs.isNotEmpty) ? svgs : [type.isEmpty ? 'clouds' : type];
   final globalCount = (count != null && count > 0) ? count.toDouble() : 15.0;
@@ -82,6 +108,56 @@ List<PatternFigure> patternLayout({
       final x = posX + o[0] * base, y = posY + o[1] * base;
       if (x > -30 && x < base + 30 && y > -30 && y < base + 30) out.add(PatternFigure(item, x, y, s, rot, color));
     }
+  }
+
+  // Web `spreadLayout`: one shared grid, dealt in random order, each figure inside its own cell.
+  if (spread > 1) {
+    double sizeOf(int f) => (sizes != null && f < sizes.length ? sizes[f].toDouble() : 1.0) * scale;
+    double dispOf(int f) => (dispersions != null && f < dispersions.length ? dispersions[f].toDouble() : globalDisp).clamp(0.0, 1.0);
+    final ownColors = (counts?.isNotEmpty ?? false) || (dispersions?.isNotEmpty ?? false) || active.length > 1;
+    final perTile = _figuresPerTile(active.length, counts, count);
+    final figures = [for (var f = 0; f < perTile.length; f++) for (var i = 0; i < perTile[f] * spread * spread; i++) f];
+    for (var i = figures.length - 1; i > 0; i--) {
+      final j = (seededRandom(i * 17.137 + 3.71) * (i + 1)).floor();
+      final held = figures[i];
+      figures[i] = figures[j];
+      figures[j] = held;
+    }
+    final total = figures.length;
+    final rows = math.max(1, math.sqrt(total).round());
+    final placed = <Offset>[];
+    for (var r = 0; r < rows; r++) {
+      final first = r * total ~/ rows;
+      final inRow = (r + 1) * total ~/ rows - first;
+      for (var c = 0; c < inRow; c++) {
+        final index = first + c, f = figures[first + c], disp = dispOf(figures[first + c]);
+        final seed = index * 23.456 + 1.23;
+        var x = 0.0, y = 0.0, best = -1.0;
+        for (var t = 0; t < 8; t++) {
+          final px = ((c + 0.5 + (seededRandom(seed + t * 3.17) - 0.5) * disp) * base) / inRow;
+          final py = ((r + 0.5 + (seededRandom(seed + 7.4 + t * 5.71) - 0.5) * disp) * base) / rows;
+          var gap = double.infinity;
+          for (final o in placed) {
+            final dx = (o.dx - px).abs(), dy = (o.dy - py).abs();
+            final gx = math.min(dx, base - dx), gy = math.min(dy, base - dy);
+            gap = math.min(gap, gx * gx + gy * gy);
+          }
+          if (gap > best) (x, y, best) = (px, py, gap);
+        }
+        placed.add(Offset(x, y));
+        final s = (0.8 + (seededRandom(seed + 13.9) - 0.5) * 0.7 * disp) * sizeOf(f);
+        final colorIndex = ownColors ? f : index % colorsList.length;
+        final color = colorIndex < colorsList.length ? colorsList[colorIndex] : colorsList.first;
+        final reach = 17 * s + 2;
+        for (final dx in [-base, 0.0, base]) {
+          for (final dy in [-base, 0.0, base]) {
+            if (x + dx < -reach || x + dx > base + reach || y + dy < -reach || y + dy > base + reach) continue;
+            out.add(PatternFigure(active[f], x + dx, y + dy, s, seededRandom(seed + 19.3) * 360 * disp, color));
+          }
+        }
+      }
+    }
+    return out;
   }
 
   double clampPos(double v) => math.max(5, math.min(base - 5, v));
@@ -214,13 +290,14 @@ void _paintFigure(Canvas canvas, String item, Color color) {
   }
 }
 
-/// The 160-unit tile as an image of [pixels] square.
-ui.Image paintPatternTile(List<PatternFigure> figures, Color background, int pixels) {
+/// The tile, [spread] times 160 units a side, as an image of [pixels] square.
+ui.Image paintPatternTile(List<PatternFigure> figures, Color background, int pixels, [int spread = 1]) {
+  final side = kPatternTile * spread;
   final rec = ui.PictureRecorder();
   final canvas = Canvas(rec);
-  final k = pixels / kPatternTile;
+  final k = pixels / side;
   canvas.scale(k);
-  canvas.clipRect(const Rect.fromLTWH(0, 0, kPatternTile, kPatternTile));
+  canvas.clipRect(Rect.fromLTWH(0, 0, side, side));
   if (background.a > 0) canvas.drawColor(background, BlendMode.src);
   for (final f in figures) {
     canvas.save();
@@ -240,7 +317,7 @@ Object? _field(Map style, String name) => style['backgroundPattern$name'] ?? sty
 bool hasPattern(Map style) => _field(style, 'Type') != null || _field(style, 'Svgs') != null;
 
 /// The tile of [style], its colours resolved against [palette] (web `resolvePatternColors`).
-ui.Image buildPatternTile(Map style, OimPalette? palette, int pixels) {
+ui.Image buildPatternTile(Map style, OimPalette? palette, int pixels, [int spread = 1]) {
   final fg = resolveColor(_field(style, 'ColorRole'), _field(style, 'Color'), palette) ?? const Color(0xFF000000);
   final bg = resolveColor(_field(style, 'BgColorRole'), _field(style, 'BgColor'), palette) ?? const Color(0x00000000);
   final rawColors = (_field(style, 'Colors') as List?)?.map((e) => e.toString()).toList();
@@ -258,8 +335,9 @@ ui.Image buildPatternTile(Map style, OimPalette? palette, int pixels) {
     dispersions: nums('Dispersions'),
     count: style['backgroundPatternCount'] as num?,
     dispersion: style['backgroundPatternDispersion'] as num?,
+    spread: spread,
   );
-  return paintPatternTile(figures, bg, pixels);
+  return paintPatternTile(figures, bg, pixels, spread);
 }
 
 /// Web `recolorPatternSvg`: swaps the tile's stored colours for the resolved ones in one pass,
@@ -327,7 +405,9 @@ class _OimPatternFillState extends State<OimPatternFill> with TickerProviderStat
   int _generation = 0;
 
   double get _scale => double.tryParse('${_field(widget.style, 'Scale')}') ?? 1;
-  double get _tileSize => kPatternTile * _scale * widget.unit;
+  // A tile the file carries is already drawn: it has no spread.
+  int get _spread => widget.style['svgRawXml']?.toString().contains('<svg') == true ? 1 : patternSpread(widget.style);
+  double get _tileSize => kPatternTile * _scale * widget.unit * _spread;
 
   @override
   void initState() {
@@ -348,8 +428,8 @@ class _OimPatternFillState extends State<OimPatternFill> with TickerProviderStat
   }
 
   void _setup() {
-    final px = (_tileSize * ui.PlatformDispatcher.instance.implicitView!.devicePixelRatio).round().clamp(16, 1024);
-    _tile = buildPatternTile(widget.style, widget.palette, px);
+    final px = (_tileSize * ui.PlatformDispatcher.instance.implicitView!.devicePixelRatio).round().clamp(16, _spread > 1 ? 2048 : 1024);
+    _tile = buildPatternTile(widget.style, widget.palette, px, _spread);
     final generation = ++_generation;
     storedPatternTile(widget.style, widget.palette, px).then((stored) {
       if (stored == null) return;
@@ -371,7 +451,9 @@ class _OimPatternFillState extends State<OimPatternFill> with TickerProviderStat
       _direction = s['fillPatternDirection']?.toString() ?? 'right';
     }
     if (widget.disableAnimations || speed == null || speed <= 0 || _direction == 'none') return;
-    _c = AnimationController(vsync: this, duration: Duration(microseconds: (speed * 1e6).round()))..repeat();
+    // A lap crosses the whole tile: a wider one takes longer, so the figures keep their pace (web `patternLap`).
+    final laps = const {'right', 'left', 'up', 'down'}.contains(_direction) ? _spread : 1;
+    _c = AnimationController(vsync: this, duration: Duration(microseconds: (speed * laps * 1e6).round()))..repeat();
   }
 
   @override

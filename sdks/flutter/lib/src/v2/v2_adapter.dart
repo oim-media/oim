@@ -398,8 +398,9 @@ bool _appendLayer(
       if (style['fillPatternBgColorRole'] != null) style['backgroundPatternBgColorRole'] = style['fillPatternBgColorRole'];
       if (style['fillPatternColors'] != null) style['backgroundPatternColors'] = style['fillPatternColors'];
       if (style['fillPatternScale'] != null) style['backgroundPatternScale'] = style['fillPatternScale'];
-      if (style['fillPatternCount'] != null) style['backgroundPatternCount'] = style['fillPatternCount'];
-      if (style['fillPatternDispersion'] != null) style['backgroundPatternDispersion'] = style['fillPatternDispersion'];
+      for (final name in const ['Sizes', 'Counts', 'Dispersions', 'Svgs', 'Spread', 'Direction', 'Speed']) {
+        if (style['fillPattern$name'] != null) style['backgroundPattern$name'] = style['fillPattern$name'];
+      }
     } else if (style['fillType'] == 'pattern' && layer['geometry'] == null) {
       slot['type'] = 'pattern';
     }
@@ -587,7 +588,8 @@ void _applyFills(
     } else if (kind == 'pattern' && fill['pattern'] is Map) {
       final pat = (fill['pattern'] as Map).cast<String, dynamic>();
       style['fillType'] = 'pattern';
-      if (pat['preset'] != null) style['fillPatternType'] = pat['preset'];
+      // As on the web: a pattern of own figures needs no preset.
+      style['fillPatternType'] = pat['preset'] ?? 'clouds';
       if (pat['bg'] != null) {
         final bgRole = _resolveColorRole(pat['bg']);
         final bgVal = _resolveColorValue(pat['bg'], varDefaults) ?? (pat['bg'] is String ? pat['bg'] as String : null);
@@ -608,8 +610,14 @@ void _applyFills(
         }
       }
       if (pat['scale'] != null) style['fillPatternScale'] = pat['scale'];
-      if (pat['count'] != null) style['fillPatternCount'] = pat['count'];
-      if (pat['dispersion'] != null) style['fillPatternDispersion'] = pat['dispersion'];
+      for (final MapEntry(:key, :value) in const {'sizes': 'Sizes', 'counts': 'Counts', 'dispersions': 'Dispersions', 'svgs': 'Svgs', 'spread': 'Spread'}.entries) {
+        if (pat[key] != null) style['fillPattern$value'] = pat[key];
+      }
+      final motion = pat['motion'];
+      if (motion is Map) {
+        style['fillPatternDirection'] = motion['direction'];
+        if (motion['period'] is num) style['fillPatternSpeed'] = motion['period'];
+      }
       // The tile the file carries is what the web paints; without it the preset is regenerated with another layout.
       final tileSvg = _tileToSvg(pat['tile']);
       if (tileSvg != null) style['svgRawXml'] = tileSvg;

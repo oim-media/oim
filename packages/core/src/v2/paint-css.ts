@@ -56,6 +56,7 @@ export function patternStyle(p: PatternPaint, colors: PaintColors): Record<strin
     fillPatternSizes: p.sizes,
     fillPatternCounts: p.counts,
     fillPatternDispersions: p.dispersions,
+    fillPatternSpread: p.spread,
     fillPatternSvgs: p.svgs,
     fillPatternDirection: p.motion?.direction,
     fillPatternSpeed: p.motion?.period,

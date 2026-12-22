@@ -3,6 +3,12 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.52.0
+
+- Patterns: `spread` (1 to 4) lets the figures cover up to 640 units before they repeat, on one shared grid where none sits on another; the 160-unit tile repeated in sight and piled its figures up at a high dispersion. Without it every pattern is drawn as before. 1.x: `fillPatternSpread`. An older player draws the 160-unit tile, and an older validator refuses the file.
+- Flutter: a 2.x pattern keeps its `sizes`, `counts`, `dispersions`, own `svgs` and `motion`; the player dropped them, so it drew 15 still figures of the preset.
+- Android does not draw `spread` yet, nor a pattern's `sizes`, `counts`, `dispersions` or `svgs`: it keeps its own 160-unit tile.
+
 ## 1.51.0
 
 - Patterns: a figure drawn from an SVG takes its colour. `currentColor` came out black, an outline icon lost the `fill="none" stroke` of its root, and a drawing on a viewBox other than 24 came out at its own size. A published file whose pattern showed any of these looks different with this player.

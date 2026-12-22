@@ -15,7 +15,7 @@
  */
 export type CSSProperties = Record<string, string>;
 import { renderGenerativeSVG } from "./generative/index.js";
-import { generatePatternSVG } from "./patterns.js";
+import { generatePatternSVG, patternLap, patternSpread } from "./patterns.js";
 import { GEO_SHAPES } from "./geoShapes.js";
 import { isSafeCssGradient } from "./css-gradient.js";
 import { frameSilhouette } from "./frame-silhouette.js";
@@ -51,6 +51,8 @@ export interface Shape {
   fillPatternSizes?: number[];
   fillPatternCounts?: number[];
   fillPatternDispersions?: number[];
+  /** Tiles a side before the pattern repeats, 1 to 4 (see `patternSpread`). */
+  fillPatternSpread?: number;
   [key: string]: any;
 }
 
@@ -65,7 +67,8 @@ const DIRECCIONES = new Set([
  */
 function patternTileCss(shape: Shape): CSSProperties {
   const scale = shape.fillPatternScale || 1;
-  const tile = 160 * scale;
+  const spread = patternSpread(shape as any);
+  const tile = 160 * scale * spread;
   const uri = generatePatternSVG({
     type: shape.fillPatternType || "clouds",
     bgColor: shape.fillPatternBgColor || "transparent",
@@ -76,6 +79,7 @@ function patternTileCss(shape: Shape): CSSProperties {
     sizes: shape.fillPatternSizes,
     counts: shape.fillPatternCounts,
     dispersions: shape.fillPatternDispersions,
+    spread,
   });
   const css: CSSProperties = {
     backgroundImage: `url("${uri}")`,
@@ -86,7 +90,7 @@ function patternTileCss(shape: Shape): CSSProperties {
   const direccion = shape.fillPatternDirection || "right";
   const speed = shape.fillPatternSpeed;
   if (speed && speed > 0 && DIRECCIONES.has(direccion)) {
-    css.animation = `background-animation-${direccion} ${speed}s linear infinite`;
+    css.animation = `background-animation-${direccion} ${patternLap(speed, direccion, spread)}s linear infinite`;
   }
   return css;
 }

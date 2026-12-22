@@ -34,14 +34,17 @@ void main() {
           dispersions: list<num>('dispersions'),
           count: o['count'] as num?,
           dispersion: o['dispersion'] as num?,
+          spread: (o['spread'] as num?)?.toInt() ?? 1,
         );
+        // The web writes a spread tile with rounded numbers.
+        final near = o['spread'] == null ? 1e-9 : 0.006;
         final want = (c['figures'] as List).cast<Map<String, dynamic>>();
         expect(got.length, want.length);
         for (var i = 0; i < want.length; i++) {
-          expect(got[i].x, closeTo(want[i]['x'], 1e-9), reason: 'figure $i x');
-          expect(got[i].y, closeTo(want[i]['y'], 1e-9), reason: 'figure $i y');
-          expect(got[i].scale, closeTo(want[i]['scale'], 1e-9), reason: 'figure $i scale');
-          expect(got[i].rotation, closeTo(want[i]['rotation'], 1e-9), reason: 'figure $i rotation');
+          expect(got[i].x, closeTo(want[i]['x'], near), reason: 'figure $i x');
+          expect(got[i].y, closeTo(want[i]['y'], near), reason: 'figure $i y');
+          expect(got[i].scale, closeTo(want[i]['scale'], near), reason: 'figure $i scale');
+          expect(got[i].rotation, closeTo(want[i]['rotation'], near), reason: 'figure $i rotation');
           expect(got[i].color, want[i]['color']);
         }
       });

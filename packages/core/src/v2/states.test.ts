@@ -4,8 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readStates, resolveEvent, stateProps } from "./states.js";
+import { readStates, resolveEvent, stateProps, type OimStates, type Resolved } from "./states.js";
 
 const button = {
   initial: "idle",
@@ -56,5 +57,27 @@ describe("resolveEvent", () => {
   });
   it("stateProps gives the layers of a state", () => {
     expect(stateProps(s, "pressed")).toEqual({ knob: { x: 300, opacity: 1 } });
+  });
+});
+
+// The Flutter and Android engines read the same file.
+interface Cases {
+  read: Array<{ name: string; valid: boolean; states: unknown }>;
+  walk: Array<{ name: string; states: OimStates; steps: Array<{ event: string; layer?: string; expected: Resolved | null }>; final: string }>;
+}
+const cases = JSON.parse(readFileSync(new URL("../../../spec/states-cases.json", import.meta.url), "utf8")) as Cases;
+
+describe("shared cases", () => {
+  it.each(cases.read)("reads: $name", ({ states, valid }) => {
+    expect(readStates(doc(states)) !== null).toBe(valid);
+  });
+  it.each(cases.walk)("walks: $name", ({ states, steps, final }) => {
+    let current = states.initial;
+    for (const { event, layer, expected } of steps) {
+      const r = resolveEvent(states, current, event, layer);
+      expect(r).toEqual(expected);
+      current = r?.to ?? current;
+    }
+    expect(current).toBe(final);
   });
 });

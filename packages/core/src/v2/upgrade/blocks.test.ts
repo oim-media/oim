@@ -523,6 +523,11 @@ describe("animations, motion and interactions", () => {
     expect(result.interactions?.[0].actions[0]).toEqual({ type: "setText", target: "t", value });
   });
 
+  it("a fire action (experimental states) is carried with its event name", () => {
+    const result = layer({ isInteractive: true, states: { active: { actions: [{ target: "btn", type: "fire", value: "open" }] } } });
+    expect(result.interactions?.[0].actions[0]).toEqual({ type: "fire", target: "btn", value: "open" });
+  });
+
   it("a state that acts on other layers is an interaction, not an animation", () => {
     const result = layer({ isInteractive: true, states: { hover: { actions: [{ target: "g1", type: "toggle" }], transitionDuration: 0 } } });
     expect(result.interactions).toEqual([{ on: "hover", actions: [{ type: "toggle", target: "g1" }] }]);

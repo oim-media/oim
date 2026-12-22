@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- 1.x state actions take `fire` (value: the event name), carried to the 2.x `fire` action of the experimental `oim:states`, so an editor can send named events.
+
 ## 1.49.0
 
 - Experimental `oim:states` (2.x `extensions`): named states, events (`press`, `hover`, `leave`, named) and a tween between states that holds its end. The web player loads it only when actions are allowed; `player.fire(name)`, the `fire` interaction action and the `oim:state` event.

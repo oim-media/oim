@@ -89,7 +89,7 @@ function hoverLook(ctx: UpgradeContext, state: V1Object, layer: DraftLayer): Ani
   return { on: "hover", tracks, duration: Math.max(0, finite(state.transitionDuration) ?? 0) };
 }
 
-const ACTIONS = new Set(["show", "hide", "toggle", "setText", "play"]);
+const ACTIONS = new Set(["show", "hide", "toggle", "setText", "play", "fire"]);
 
 const isTextMap = (v: unknown): v is Record<string, string> =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((t) => typeof t === "string");

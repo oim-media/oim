@@ -3,7 +3,7 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.51.0
 
 - Patterns: a figure drawn from an SVG takes its colour. `currentColor` came out black, an outline icon lost the `fill="none" stroke` of its root, and a drawing on a viewBox other than 24 came out at its own size. A published file whose pattern showed any of these looks different with this player.
 - Contract: a loop's `direction` also takes `top_to_bottom` and `bottom_to_top` (1.x `parallax.infinite` and 2.x `motion.loop`). An older player loops them sideways, and an older validator refuses the file.

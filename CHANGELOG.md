@@ -5,6 +5,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- Android: a file with no signature, or signed with an unknown or expired key, shows only its PNG, as the specification says; its layers were painted. A host that shows its own files signs them with a key registered through `registerTrustedPublicKey`.
 - Android: a group with its own `languages` hides its children in the others, as on the web.
 - Android: a layer or a group whose box is huge, or holds something that is not a number, no longer crashes the player.
 

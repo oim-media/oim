@@ -94,7 +94,7 @@ Other sources: `loadFromUri(context, uri)` for a file picked by the user, `loadF
 | `allowStaleCacheOnNetworkError` | `true` | Serve the cached copy as `DegradedFromCache` when the network fails. |
 | `frequencyPromotionThreshold` | `3` | Opens before a file is promoted in the cache. |
 
-Signatures: the SDK embeds the current public keys (`v1` and standby `v2`) and verifies signatures 100% offline out of the box without any outbound network call. Optionally, a host app can explicitly call `sdk.syncPublicKeys()` (which fetches `https://api.oim.media/v1/media/keys`) if it chooses to refresh keys. A file that fails verification loads with `asset.verification.isRefused = true`; `OimPlayerView` then shows a refusal notice instead of the work.
+Signatures: the SDK embeds the current public keys (`v1` and standby `v2`) and verifies signatures 100% offline out of the box without any outbound network call. Optionally, a host app can explicitly call `sdk.syncPublicKeys()` (which fetches `https://api.oim.media/v1/media/keys`) if it chooses to refresh keys. A file that fails verification loads with `asset.verification.isRefused = true`; `OimPlayerView` then shows a refusal notice instead of the work. A file with no signature, or signed with an unknown or expired key, is not refused, but `OimPlayerView` shows only its PNG and paints no layer (`asset.verification.status.paintsLayers` is `false`), as the web player does.
 
 The SDK only shows `.oim` files: it has no gallery or catalog. The viewer app's `library.oim.media` browser lives in the app (`apps/viewer-android`).
 

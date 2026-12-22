@@ -59,6 +59,12 @@ jobs:
             sdks/android/**/*.gradle*
             sdks/android/gradle/libs.versions.toml
             apps/viewer-android/**/*.gradle*
+      # Robolectric downloads its Android runtime (145 MB) outside Gradle, so the cache above misses it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('sdks/android/gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
       - name: Test Android SDK & Conformance
         run: cd sdks/android && ./gradlew --no-daemon :oim-sdk:testDebugUnitTest
       # The published AAR stays small: a dependency or asset that grows it past 1 MB fails here (751 KB at 1.36.10).

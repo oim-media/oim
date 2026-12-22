@@ -3,6 +3,11 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Android: a group with its own `languages` hides its children in the others, as on the web.
+- Android: a layer or a group whose box is huge, or holds something that is not a number, no longer crashes the player.
+
 ## 1.51.0
 
 - Patterns: a figure drawn from an SVG takes its colour. `currentColor` came out black, an outline icon lost the `fill="none" stroke` of its root, and a drawing on a viewBox other than 24 came out at its own size. A published file whose pattern showed any of these looks different with this player.

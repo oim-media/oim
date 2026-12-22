@@ -895,6 +895,12 @@ object OimBinaryCodec {
         }
     }
 
+    /** The box without the numbers that are none ("abc", "NaN"): the player rounds them, which throws. A copy: the file is signed. */
+    private fun finiteBox(box: JSONObject): JSONObject {
+        val numbers = setOf("x", "y", "width", "height", "rotation")
+        return JSONObject(box, box.keys().asSequence().filter { it !in numbers || box.isNull(it) || box.optDouble(it).isFinite() }.toList().toTypedArray())
+    }
+
     private fun parseV2LayerJson(
         lObj: JSONObject,
         canvasWidth: Int,
@@ -911,7 +917,7 @@ object OimBinaryCodec {
         val rawType = lObj.optString("type", "text").lowercase().trim()
         val id = lObj.optString("id", "v2_${outLayers.size}")
         val name = lObj.optString("name", "").ifBlank { null }
-        val box = lObj.optJSONObject("box")
+        val box = lObj.optJSONObject("box")?.let(::finiteBox)
         // OIM v2 `box.x` and `box.y` on children are root-canvas coordinates, not group-relative offsets.
         val absX = box?.optDouble("x", 0.0) ?: 0.0
         val absY = box?.optDouble("y", 0.0) ?: 0.0
@@ -926,6 +932,17 @@ object OimBinaryCodec {
         val combinedAnimations = inheritedAnimations + ownAnimations
         val effectiveOpacity = (inheritedOpacity * lObj.optDouble("opacity", 1.0)).coerceIn(0.0, 1.0)
 
+        val slotLangs = buildList {
+            val arr = lObj.optJSONArray("languages")
+            if (arr != null) {
+                for (j in 0 until arr.length()) {
+                    val code = arr.optString(j)
+                    if (code.isNotBlank()) add(code)
+                }
+            }
+            if (isEmpty()) add("*")
+        }
+
         if (rawType == "group") {
             val firstChild = outLayers.size
             val visible = lObj.optBoolean("visible", true)
@@ -936,7 +953,7 @@ object OimBinaryCodec {
                     OimLayer(
                         id = id, name = name, kind = OimLayerKind.OTHER, rawType = "group", zIndex = outLayers.size, groups = groups,
                         x = absX / canvasWidth.coerceAtLeast(1) * 100.0, y = absY / canvasHeight.coerceAtLeast(1) * 100.0,
-                        widthDim = OimDimension.Px(w), heightDim = OimDimension.Px(h),
+                        widthDim = OimDimension.Px(w), heightDim = OimDimension.Px(h), slotLanguages = slotLangs,
                         style = OimLayerStyle(isVisible = visible)
                     )
                 )
@@ -957,7 +974,8 @@ object OimBinaryCodec {
                         groups = groups + media.oim.sdk.model.OimGroupRef(
                             id, name, visible,
                             rotationDeg = box?.optDouble("rotation", 0.0) ?: 0.0,
-                            opacity = lObj.optDouble("opacity", 1.0)
+                            opacity = lObj.optDouble("opacity", 1.0),
+                            languages = slotLangs
                         ),
                         stated = stated
                     )
@@ -999,17 +1017,6 @@ object OimBinaryCodec {
             "image" -> OimLayerKind.IMAGE
             "lottie" -> OimLayerKind.LOTTIE
             else -> OimLayerKind.OTHER
-        }
-
-        val slotLangs = buildList {
-            val arr = lObj.optJSONArray("languages")
-            if (arr != null) {
-                for (j in 0 until arr.length()) {
-                    val code = arr.optString(j)
-                    if (code.isNotBlank()) add(code)
-                }
-            }
-            if (isEmpty()) add("*")
         }
 
         val fillsArr = lObj.optJSONArray("fills")

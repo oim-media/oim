@@ -3,8 +3,9 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ControlsPanel } from './components/ControlsPanel';
+import { GlyphEditorView } from './components/GlyphEditorView';
 import { GlyphGrid } from './components/GlyphGrid';
 import { ProofPanel } from './components/ProofPanel';
 import { TopBar } from './components/TopBar';
@@ -20,9 +21,28 @@ export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
   const strings = useMemo(() => getStrings(locale), [locale]);
   const [proofSize, setProofSize] = useState(132);
   const [highlightedGlyph, setHighlightedGlyph] = useState<string | null>(null);
+  const [editingGlyph, setEditingGlyph] = useState<string | null>(null);
+  const [mobileNotice, setMobileNotice] = useState<string | null>(null);
   const warningsRef = useRef<HTMLDivElement | null>(null);
 
   const studio = useStudioState(stateOptions);
+
+  // Close glyph editor if user switches to a document that doesn't contain that glyph
+  useEffect(() => {
+    if (editingGlyph && studio.activeProject && !studio.activeProject.glyphs[editingGlyph]) {
+      setEditingGlyph(null);
+    }
+  }, [editingGlyph, studio.activeProject]);
+
+  const handleOpenGlyph = (glyphName: string) => {
+    setHighlightedGlyph(glyphName);
+    if (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 768) {
+      setMobileNotice(strings.editor.desktopOnlyNotice);
+      return;
+    }
+    setMobileNotice(null);
+    setEditingGlyph(glyphName);
+  };
 
   if (!studio.doc || !studio.activeProject) {
     return (
@@ -65,52 +85,96 @@ export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
         onSelectWeight={studio.onSelectWeight}
         onUndo={studio.onUndo}
         onRedo={studio.onRedo}
-        onSelectDocument={(id) => void studio.onSelectDocument(id)}
-        onCreateDocument={studio.onCreateDocument}
+        onSelectDocument={(id) => {
+          setEditingGlyph(null);
+          void studio.onSelectDocument(id);
+        }}
+        onCreateDocument={() => {
+          setEditingGlyph(null);
+          studio.onCreateDocument();
+        }}
         onRenameFamily={studio.onRenameFamily}
-        onDeleteDocument={(id) => void studio.onDeleteDocument(id)}
-        onJumpToWarnings={() => warningsRef.current?.scrollIntoView({ behavior: 'smooth' })}
+        onDeleteDocument={(id) => {
+          setEditingGlyph(null);
+          void studio.onDeleteDocument(id);
+        }}
+        onJumpToWarnings={() => {
+          setEditingGlyph(null);
+          warningsRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }}
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <ProofPanel
-            project={studio.activeProject}
-            proofText={studio.proofText}
-            proofSize={proofSize}
-            strings={strings}
-            onProofTextChange={studio.onProofTextChange}
-            onProofSizeChange={setProofSize}
-          />
-          <GlyphGrid
-            project={studio.activeProject}
-            issues={studio.allIssues}
-            highlightedGlyph={highlightedGlyph}
-            strings={strings}
-            onSelectGlyph={(name) => setHighlightedGlyph(name)}
-          />
-        </main>
-
-        <ControlsPanel
+      {editingGlyph ? (
+        <GlyphEditorView
           project={studio.activeProject}
-          displayParams={studio.displayParams}
-          activeWeight={studio.activeWeight}
-          issues={studio.allIssues}
+          glyphName={editingGlyph}
           engineError={studio.engineError}
-          handEditedCount={studio.handEditedCount}
-          locale={locale}
           strings={strings}
-          warningsRef={warningsRef}
-          onSelectWeight={studio.onSelectWeight}
-          onParamDragStart={studio.onParamDragStart}
-          onParamInput={studio.onParamInput}
-          onParamDragEnd={studio.onParamDragEnd}
-          onParamCommitSingle={studio.onParamCommitSingle}
-          onResetParams={studio.onResetParams}
-          onViewGlyph={(name) => setHighlightedGlyph(name)}
-          onRetryWorker={studio.onRetryWorker}
+          onClose={() => setEditingGlyph(null)}
+          onSelectGlyph={(name) => setEditingGlyph(name)}
+          onSaveGlyphContours={studio.onSaveGlyphContours}
+          onSetSidebearings={studio.onSetSidebearings}
+          onAutoSpaceGlyph={studio.onAutoSpaceGlyph}
+          onResetGlyph={studio.onResetGlyph}
+          onDetachGlyph={studio.onDetachGlyph}
         />
-      </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <ProofPanel
+              project={studio.activeProject}
+              proofText={studio.proofText}
+              proofSize={proofSize}
+              strings={strings}
+              onProofTextChange={studio.onProofTextChange}
+              onProofSizeChange={setProofSize}
+              onSetKerningPair={studio.onSetKerningPair}
+            />
+            {mobileNotice && (
+              <div
+                role="status"
+                className="flex items-center justify-between border-b border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] px-4 py-2 text-[12px] text-[var(--ui-fg-secondary)] md:hidden"
+              >
+                <span>{mobileNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setMobileNotice(null)}
+                  className="ml-2 font-medium text-[var(--ui-fg)]"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+            <GlyphGrid
+              project={studio.activeProject}
+              issues={studio.allIssues}
+              highlightedGlyph={highlightedGlyph}
+              strings={strings}
+              onSelectGlyph={handleOpenGlyph}
+            />
+          </main>
+
+          <ControlsPanel
+            project={studio.activeProject}
+            displayParams={studio.displayParams}
+            activeWeight={studio.activeWeight}
+            issues={studio.allIssues}
+            engineError={studio.engineError}
+            handEditedCount={studio.handEditedCount}
+            locale={locale}
+            strings={strings}
+            warningsRef={warningsRef}
+            onSelectWeight={studio.onSelectWeight}
+            onParamDragStart={studio.onParamDragStart}
+            onParamInput={studio.onParamInput}
+            onParamDragEnd={studio.onParamDragEnd}
+            onParamCommitSingle={studio.onParamCommitSingle}
+            onResetParams={studio.onResetParams}
+            onViewGlyph={(name) => handleOpenGlyph(name)}
+            onRetryWorker={studio.onRetryWorker}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import type { DocumentStorage } from './storage';
 import { useDocumentActions, type HistorySnapshot } from './useDocumentActions';
 import { useDocumentPersistence } from './useDocumentPersistence';
 import { useEngineSession, type DragCommitResult } from './useEngineSession';
+import { useGlyphActions } from './useGlyphActions';
 import { useParamControls } from './useParamControls';
 
 export interface StudioStateOptions {
@@ -298,6 +299,17 @@ export function useStudioState({
     [persistence]
   );
 
+  const glyphActions = useGlyphActions({
+    historyRef,
+    weightRef,
+    activeDocIdRef,
+    proofTextRef,
+    getWeightProject,
+    withWeightProject,
+    runOnce: engine.runOnce,
+    commitDocumentState,
+  });
+
   const activeValidation = livePreview
     ? livePreview.validation
     : history?.present.validations[activeWeight] ?? EMPTY_VALIDATION;
@@ -336,6 +348,7 @@ export function useStudioState({
     onUndo,
     onRedo,
     onProofTextChange,
+    ...glyphActions,
     onRetryWorker: engine.retryWorker,
     ...docActions,
   };

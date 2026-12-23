@@ -1,0 +1,320 @@
+/**
+ * @license
+ * Copyright (c) 2026 Xue Studios LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { useEffect, useState } from 'react';
+import {
+  parseSvgPathToContours,
+  type Contour,
+  type FontProject,
+} from '@oim-media/font-studio';
+import { glyphDisplayChar } from '../document';
+import type { EngineFailure } from '../engine-client';
+import type { StudioStrings } from '../i18n';
+
+export interface GlyphEditorInspectorProps {
+  project: FontProject;
+  glyphName: string;
+  baseComponentName: string | null;
+  selectedPoint: { x: number; y: number } | null;
+  engineError: EngineFailure | null;
+  strings: StudioStrings;
+  onSetSidebearings: (left: number, right: number) => void;
+  onMoveSelectedPoint: (x: number, y: number) => void;
+  onAutoSpaceGlyph: () => void;
+  onPasteSvgContours: (contours: Contour[]) => void;
+  onResetGlyph: () => void;
+  onEditBaseGlyph: (baseName: string) => void;
+  onDetachFromBase: () => void;
+}
+
+export function GlyphEditorInspector({
+  project,
+  glyphName,
+  baseComponentName,
+  selectedPoint,
+  engineError,
+  strings,
+  onSetSidebearings,
+  onMoveSelectedPoint,
+  onAutoSpaceGlyph,
+  onPasteSvgContours,
+  onResetGlyph,
+  onEditBaseGlyph,
+  onDetachFromBase,
+}: GlyphEditorInspectorProps) {
+  const glyph = project.glyphs[glyphName];
+  const charLabel = glyphDisplayChar(project, glyphName);
+  const baseChar = baseComponentName ? glyphDisplayChar(project, baseComponentName) : null;
+
+  const [lsbText, setLsbText] = useState(String(Math.round(glyph?.leftSideBearing ?? 0)));
+  const [rsbText, setRsbText] = useState(String(Math.round(glyph?.rightSideBearing ?? 0)));
+  const [ptXText, setPtXText] = useState(selectedPoint ? String(Math.round(selectedPoint.x)) : '');
+  const [ptYText, setPtYText] = useState(selectedPoint ? String(Math.round(selectedPoint.y)) : '');
+
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [svgInput, setSvgInput] = useState('');
+  const [pasteError, setPasteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLsbText(String(Math.round(glyph?.leftSideBearing ?? 0)));
+    setRsbText(String(Math.round(glyph?.rightSideBearing ?? 0)));
+  }, [glyph?.leftSideBearing, glyph?.rightSideBearing, glyphName]);
+
+  useEffect(() => {
+    setPtXText(selectedPoint ? String(Math.round(selectedPoint.x)) : '');
+    setPtYText(selectedPoint ? String(Math.round(selectedPoint.y)) : '');
+  }, [selectedPoint]);
+
+  useEffect(() => {
+    setPasteOpen(false);
+    setSvgInput('');
+    setPasteError(null);
+  }, [glyphName]);
+
+  const commitBearings = () => {
+    const l = Number(lsbText);
+    const r = Number(rsbText);
+    if (!Number.isFinite(l) || !Number.isFinite(r)) {
+      setLsbText(String(Math.round(glyph?.leftSideBearing ?? 0)));
+      setRsbText(String(Math.round(glyph?.rightSideBearing ?? 0)));
+      return;
+    }
+    if (Math.round(l) !== Math.round(glyph?.leftSideBearing ?? 0) || Math.round(r) !== Math.round(glyph?.rightSideBearing ?? 0)) {
+      onSetSidebearings(Math.round(l), Math.round(r));
+    }
+  };
+
+  const commitPointCoords = () => {
+    if (!selectedPoint) return;
+    const nx = Number(ptXText);
+    const ny = Number(ptYText);
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) {
+      setPtXText(String(Math.round(selectedPoint.x)));
+      setPtYText(String(Math.round(selectedPoint.y)));
+      return;
+    }
+    if (Math.round(nx) !== Math.round(selectedPoint.x) || Math.round(ny) !== Math.round(selectedPoint.y)) {
+      onMoveSelectedPoint(Math.round(nx), Math.round(ny));
+    }
+  };
+
+  const handleApplySvg = () => {
+    try {
+      const contours = parseSvgPathToContours(svgInput);
+      if (contours.length === 0) {
+        setPasteError('El trazado SVG no contiene contornos.');
+        return;
+      }
+      const hasOpen = contours.some(
+        (c) => c.commands.length === 0 || c.commands[c.commands.length - 1].type !== 'Z'
+      );
+      if (hasOpen) {
+        setPasteError('Todos los contornos deben estar cerrados con Z.');
+        return;
+      }
+      setPasteError(null);
+      setPasteOpen(false);
+      setSvgInput('');
+      onPasteSvgContours(contours);
+    } catch (err) {
+      setPasteError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  return (
+    <aside
+      aria-label={strings.editor.letterTitle(charLabel)}
+      className="w-[304px] shrink-0 overflow-y-auto border-l border-[var(--ui-border)] bg-[var(--ui-surface)] px-5 py-4"
+    >
+      <h2 className="mb-4 text-[14px] font-semibold text-[var(--ui-fg)]">
+        {strings.editor.letterTitle(charLabel)}
+      </h2>
+
+      {/* Component / accented letter prompt (e.g. ñ follows n) */}
+      {baseComponentName && baseChar && (
+        <div className="mb-4 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] p-3 text-[12.5px]">
+          <p className="mb-2.5 text-[var(--ui-fg-secondary)]">
+            {strings.editor.followsBase(baseChar)}
+          </p>
+          <div className="flex flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={() => onEditBaseGlyph(baseComponentName)}
+              className="w-full rounded-md bg-[var(--ui-accent)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ui-accent-fg)] hover:opacity-90"
+            >
+              {strings.editor.editBase(baseChar)}
+            </button>
+            <button
+              type="button"
+              onClick={onDetachFromBase}
+              className="w-full rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
+            >
+              {strings.editor.detachFromBase(baseChar)}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sidebearings */}
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <label className="space-y-1">
+          <span className="block text-[12px] text-[var(--ui-fg-secondary)]">
+            {strings.editor.leftBearing}
+          </span>
+          <input
+            type="number"
+            aria-label={strings.editor.leftBearing}
+            value={lsbText}
+            onChange={(e) => setLsbText(e.target.value)}
+            onBlur={commitBearings}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commitBearings();
+            }}
+            className="h-8 w-full rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2.5 text-[13px] text-[var(--ui-fg)] tabular-nums outline-none focus:border-[var(--ui-fg)]"
+          />
+        </label>
+        <label className="space-y-1">
+          <span className="block text-[12px] text-[var(--ui-fg-secondary)]">
+            {strings.editor.rightBearing}
+          </span>
+          <input
+            type="number"
+            aria-label={strings.editor.rightBearing}
+            value={rsbText}
+            onChange={(e) => setRsbText(e.target.value)}
+            onBlur={commitBearings}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commitBearings();
+            }}
+            className="h-8 w-full rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2.5 text-[13px] text-[var(--ui-fg)] tabular-nums outline-none focus:border-[var(--ui-fg)]"
+          />
+        </label>
+      </div>
+
+      {/* Selected anchor coordinates */}
+      <div className="mb-5">
+        <h3 className="mb-2 text-[13px] font-semibold text-[var(--ui-fg)]">
+          {strings.editor.pointTitle}
+        </h3>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="space-y-1">
+            <span className="block text-[12px] text-[var(--ui-fg-secondary)]">X</span>
+            <input
+              type="number"
+              aria-label={`${strings.editor.pointTitle} X`}
+              disabled={!selectedPoint || Boolean(baseComponentName)}
+              value={ptXText}
+              onChange={(e) => setPtXText(e.target.value)}
+              onBlur={commitPointCoords}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitPointCoords();
+              }}
+              className="h-8 w-full rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2.5 text-[13px] text-[var(--ui-fg)] tabular-nums outline-none focus:border-[var(--ui-fg)] disabled:opacity-50"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[12px] text-[var(--ui-fg-secondary)]">Y</span>
+            <input
+              type="number"
+              aria-label={`${strings.editor.pointTitle} Y`}
+              disabled={!selectedPoint || Boolean(baseComponentName)}
+              value={ptYText}
+              onChange={(e) => setPtYText(e.target.value)}
+              onBlur={commitPointCoords}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitPointCoords();
+              }}
+              className="h-8 w-full rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2.5 text-[13px] text-[var(--ui-fg)] tabular-nums outline-none focus:border-[var(--ui-fg)] disabled:opacity-50"
+            />
+          </label>
+        </div>
+      </div>
+
+      {/* Action buttons matching letter.png */}
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={onAutoSpaceGlyph}
+          className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
+        >
+          {strings.editor.autoSpace}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPasteOpen((o) => !o);
+            setPasteError(null);
+          }}
+          className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
+        >
+          {strings.editor.pasteSvg}
+        </button>
+
+        {pasteOpen && (
+          <div className="space-y-2 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] p-2.5">
+            <textarea
+              rows={3}
+              aria-label={strings.editor.pasteSvg}
+              placeholder={strings.editor.pasteSvgPlaceholder}
+              value={svgInput}
+              onChange={(e) => setSvgInput(e.target.value)}
+              className="w-full rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] p-2 text-[12px] text-[var(--ui-fg)] outline-none focus:border-[var(--ui-fg)]"
+            />
+            {pasteError && (
+              <p
+                role="alert"
+                className="rounded-md border border-[var(--ui-error-border)] bg-[var(--ui-error-bg)] p-2 text-[12px] text-[var(--ui-error-fg)]"
+              >
+                {pasteError}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleApplySvg}
+                className="flex-1 rounded-md bg-[var(--ui-accent)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ui-accent-fg)]"
+              >
+                {strings.editor.applySvg}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPasteOpen(false);
+                  setPasteError(null);
+                }}
+                className="rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2.5 py-1.5 text-[12px] text-[var(--ui-fg)]"
+              >
+                {strings.editor.cancel}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onResetGlyph}
+          className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
+        >
+          {strings.editor.resetLetter}
+        </button>
+      </div>
+
+      {glyph?.handEdited && (
+        <p className="mt-4 text-[12.5px] leading-snug text-[var(--ui-fg-muted)]">
+          {strings.editor.handDrawnNote}
+        </p>
+      )}
+
+      {engineError && (
+        <div
+          role="alert"
+          className="mt-3 rounded-lg border border-[var(--ui-error-border)] bg-[var(--ui-error-bg)] p-3 text-[12px] text-[var(--ui-error-fg)]"
+        >
+          <p className="font-semibold">{engineError.message}</p>
+        </div>
+      )}
+    </aside>
+  );
+}

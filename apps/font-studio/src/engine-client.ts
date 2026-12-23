@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-import type { DesignParams, FontProject, ValidationReport } from '@oim-media/font-studio';
+import type { Contour, DesignParams, FontProject, ValidationReport } from '@oim-media/font-studio';
 import type { CreateStudioDocumentOptions, StudioDocument, WeightKey } from './document';
 import {
   executeEngineRequest,
@@ -28,6 +28,45 @@ export type EngineWorkerPayload =
   | {
       type: 'create-document';
       options?: CreateStudioDocumentOptions;
+    }
+  | {
+      type: 'save-glyph';
+      project: FontProject;
+      glyphName: string;
+      contours: Contour[];
+      advanceWidth?: number;
+      leftSideBearing?: number;
+      rightSideBearing?: number;
+      preserveOrder?: boolean;
+    }
+  | {
+      type: 'set-sidebearings';
+      project: FontProject;
+      glyphName: string;
+      leftSideBearing?: number;
+      rightSideBearing?: number;
+    }
+  | {
+      type: 'auto-space-glyph';
+      project: FontProject;
+      glyphName: string;
+    }
+  | {
+      type: 'reset-glyph';
+      project: FontProject;
+      glyphName: string;
+    }
+  | {
+      type: 'detach-glyph';
+      project: FontProject;
+      glyphName: string;
+    }
+  | {
+      type: 'set-kerning-pair';
+      project: FontProject;
+      left: string;
+      right: string;
+      value: number | null;
     };
 
 export type EngineExecutor = (req: EngineWorkerRequest) => Promise<EngineWorkerResponse>;

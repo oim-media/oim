@@ -4,8 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import {
+  autoKernProject,
+  autoSpaceProject,
+  computeContoursBBox,
+  resetGlyph,
+  resolveGlyphContours,
+  setCustomGlyph,
+  setGlyphSidebearings,
+  setKerningPair,
   updateDesignParams,
   validateFont,
+  type Contour,
   type DesignParams,
   type FontProject,
   type ValidationReport,
@@ -39,6 +48,51 @@ export type EngineWorkerRequest =
       id: number;
       type: 'create-document';
       options?: CreateStudioDocumentOptions;
+    }
+  | {
+      id: number;
+      type: 'save-glyph';
+      project: FontProject;
+      glyphName: string;
+      contours: Contour[];
+      advanceWidth?: number;
+      leftSideBearing?: number;
+      rightSideBearing?: number;
+      preserveOrder?: boolean;
+    }
+  | {
+      id: number;
+      type: 'set-sidebearings';
+      project: FontProject;
+      glyphName: string;
+      leftSideBearing?: number;
+      rightSideBearing?: number;
+    }
+  | {
+      id: number;
+      type: 'auto-space-glyph';
+      project: FontProject;
+      glyphName: string;
+    }
+  | {
+      id: number;
+      type: 'reset-glyph';
+      project: FontProject;
+      glyphName: string;
+    }
+  | {
+      id: number;
+      type: 'detach-glyph';
+      project: FontProject;
+      glyphName: string;
+    }
+  | {
+      id: number;
+      type: 'set-kerning-pair';
+      project: FontProject;
+      left: string;
+      right: string;
+      value: number | null;
     };
 
 export type EngineWorkerResponse =
@@ -73,6 +127,92 @@ export function executeEngineRequest(req: EngineWorkerRequest): EngineWorkerResp
       const project = createBoldProjectFromRegular(req.regular);
       const validation = validateFont(project);
       return { id: req.id, ok: true, project, validation };
+    }
+    if (req.type === 'save-glyph') {
+      const next = structuredClone(req.project);
+      if (req.preserveOrder) {
+        const existing = next.glyphs[req.glyphName];
+        const box = computeContoursBBox(req.contours);
+        const lsb = req.leftSideBearing ?? (box ? Math.round(box.minX) : 0);
+        const adv =
+          req.advanceWidth ??
+          (box ? Math.round(box.maxX + Math.max(20, lsb)) : existing?.advanceWidth ?? 500);
+        const rsb = req.rightSideBearing ?? (box ? Math.round(adv - box.maxX) : 0);
+        next.glyphs[req.glyphName] = {
+          name: req.glyphName,
+          codepoints: existing?.codepoints ?? [],
+          contours: req.contours,
+          ...(existing?.anchors ? { anchors: existing.anchors } : {}),
+          advanceWidth: adv,
+          leftSideBearing: lsb,
+          rightSideBearing: rsb,
+          handEdited: true,
+        };
+        next.history.push({ op: 'edit-glyph', target: req.glyphName });
+      } else {
+        setCustomGlyph(next, req.glyphName, req.contours, {
+          ...(req.advanceWidth !== undefined ? { advanceWidth: req.advanceWidth } : {}),
+          ...(req.leftSideBearing !== undefined ? { leftSideBearing: req.leftSideBearing } : {}),
+          ...(req.rightSideBearing !== undefined ? { rightSideBearing: req.rightSideBearing } : {}),
+        });
+      }
+      autoSpaceProject(next, { respectHandEdited: true });
+      autoKernProject(next);
+      const validation = validateFont(next);
+      return { id: req.id, ok: true, project: next, validation };
+    }
+    if (req.type === 'set-sidebearings') {
+      const next = structuredClone(req.project);
+      setGlyphSidebearings(next, req.glyphName, {
+        ...(req.leftSideBearing !== undefined ? { leftSideBearing: req.leftSideBearing } : {}),
+        ...(req.rightSideBearing !== undefined ? { rightSideBearing: req.rightSideBearing } : {}),
+      });
+      autoKernProject(next);
+      const validation = validateFont(next);
+      return { id: req.id, ok: true, project: next, validation };
+    }
+    if (req.type === 'auto-space-glyph') {
+      const next = structuredClone(req.project);
+      const g = next.glyphs[req.glyphName];
+      if (!g) throw new Error(`Glyph "${req.glyphName}" not found`);
+      const wasHandEdited = g.handEdited;
+      g.handEdited = false;
+      autoSpaceProject(next, { respectHandEdited: true });
+      g.handEdited = wasHandEdited;
+      autoKernProject(next);
+      const validation = validateFont(next);
+      return { id: req.id, ok: true, project: next, validation };
+    }
+    if (req.type === 'reset-glyph') {
+      const next = resetGlyph(req.project, req.glyphName);
+      const validation = validateFont(next);
+      return { id: req.id, ok: true, project: next, validation };
+    }
+    if (req.type === 'detach-glyph') {
+      const next = structuredClone(req.project);
+      const existing = next.glyphs[req.glyphName];
+      if (!existing) throw new Error(`Glyph "${req.glyphName}" not found`);
+      const resolved = resolveGlyphContours(next, req.glyphName);
+      const box = computeContoursBBox(resolved);
+      next.glyphs[req.glyphName] = {
+        name: existing.name,
+        codepoints: [...existing.codepoints],
+        contours: resolved,
+        ...(existing.anchors ? { anchors: existing.anchors } : {}),
+        advanceWidth: existing.advanceWidth,
+        leftSideBearing: box ? Math.round(box.minX) : existing.leftSideBearing,
+        rightSideBearing: box ? Math.round(existing.advanceWidth - box.maxX) : existing.rightSideBearing,
+        handEdited: true,
+      };
+      next.history.push({ op: 'detach-glyph', target: req.glyphName });
+      const validation = validateFont(next);
+      return { id: req.id, ok: true, project: next, validation };
+    }
+    if (req.type === 'set-kerning-pair') {
+      const next = structuredClone(req.project);
+      setKerningPair(next, req.left, req.right, req.value);
+      const validation = validateFont(next);
+      return { id: req.id, ok: true, project: next, validation };
     }
     const validation = validateFont(req.project);
     return { id: req.id, ok: true, project: req.project, validation };

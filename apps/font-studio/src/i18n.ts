@@ -33,6 +33,39 @@ export interface StudioStrings {
   retryButton: string;
   loadingFont: string;
   paramValueLabel: (label: string) => string;
+  editor: {
+    allLetters: string;
+    toolMove: string;
+    toolAdd: string;
+    toolToggle: string;
+    toolDelete: string;
+    letterTitle: (ch: string) => string;
+    leftBearing: string;
+    rightBearing: string;
+    pointTitle: string;
+    autoSpace: string;
+    pasteSvg: string;
+    pasteSvgPlaceholder: string;
+    applySvg: string;
+    cancel: string;
+    resetLetter: string;
+    handDrawnNote: string;
+    followsBase: (baseCh: string) => string;
+    editBase: (baseCh: string) => string;
+    detachFromBase: (baseCh: string) => string;
+    metricCap: string;
+    metricXHeight: string;
+    metricBaseline: string;
+    metricDescender: string;
+    desktopOnlyNotice: string;
+    zoomLabel: string;
+  };
+  kerning: {
+    pairLabel: (left: string, right: string) => string;
+    valueLabel: string;
+    autoButton: string;
+    manualBadge: string;
+  };
   sections: {
     uppercase: string;
     lowercase: string;
@@ -81,6 +114,39 @@ const ES: StudioStrings = {
   retryButton: 'Reintentar',
   loadingFont: 'Preparando fuente…',
   paramValueLabel: (label) => `Valor de ${label}`,
+  editor: {
+    allLetters: 'Todas las letras',
+    toolMove: 'Mover',
+    toolAdd: 'Añadir punto',
+    toolToggle: 'Curva o esquina',
+    toolDelete: 'Borrar punto',
+    letterTitle: (ch) => `Letra ${ch}`,
+    leftBearing: 'Espacio izquierdo',
+    rightBearing: 'Espacio derecho',
+    pointTitle: 'Punto',
+    autoSpace: 'Calcular el espacio',
+    pasteSvg: 'Pegar un trazado SVG',
+    pasteSvgPlaceholder: 'Pega un atributo d de SVG (ej. M40 0 L40 700 L200 700 Z)',
+    applySvg: 'Aplicar trazado',
+    cancel: 'Cancelar',
+    resetLetter: 'Volver a la letra automática',
+    handDrawnNote: 'Dibujada a mano. Los ajustes generales ya no la cambian.',
+    followsBase: (baseCh) => `Sigue a la letra «${baseCh}».`,
+    editBase: (baseCh) => `Editar «${baseCh}»`,
+    detachFromBase: (baseCh) => `Separar de «${baseCh}»`,
+    metricCap: 'Mayúscula',
+    metricXHeight: 'Minúscula',
+    metricBaseline: 'Base',
+    metricDescender: 'Descendente',
+    desktopOnlyNotice: 'El editor de puntos requiere una pantalla de al menos 768 px.',
+    zoomLabel: 'Ampliación',
+  },
+  kerning: {
+    pairLabel: (left, right) => `Espacio entre ${left} y ${right}`,
+    valueLabel: 'Ajuste del par',
+    autoButton: 'Automático',
+    manualBadge: 'Manual',
+  },
   sections: {
     uppercase: 'Mayúsculas',
     lowercase: 'Minúsculas',
@@ -145,6 +211,39 @@ const EN: StudioStrings = {
   retryButton: 'Retry',
   loadingFont: 'Preparing font…',
   paramValueLabel: (label) => `${label} value`,
+  editor: {
+    allLetters: 'All letters',
+    toolMove: 'Move',
+    toolAdd: 'Add point',
+    toolToggle: 'Curve or corner',
+    toolDelete: 'Delete point',
+    letterTitle: (ch) => `Letter ${ch}`,
+    leftBearing: 'Left sidebearing',
+    rightBearing: 'Right sidebearing',
+    pointTitle: 'Point',
+    autoSpace: 'Calculate spacing',
+    pasteSvg: 'Paste an SVG path',
+    pasteSvgPlaceholder: 'Paste an SVG d path (e.g. M40 0 L40 700 L200 700 Z)',
+    applySvg: 'Apply path',
+    cancel: 'Cancel',
+    resetLetter: 'Reset to automatic letter',
+    handDrawnNote: 'Hand-drawn. Global settings no longer change it.',
+    followsBase: (baseCh) => `Follows letter "${baseCh}".`,
+    editBase: (baseCh) => `Edit "${baseCh}"`,
+    detachFromBase: (baseCh) => `Detach from "${baseCh}"`,
+    metricCap: 'Cap height',
+    metricXHeight: 'x-height',
+    metricBaseline: 'Baseline',
+    metricDescender: 'Descender',
+    desktopOnlyNotice: 'The point editor requires a screen at least 768 px wide.',
+    zoomLabel: 'Zoom',
+  },
+  kerning: {
+    pairLabel: (left, right) => `Kerning between ${left} and ${right}`,
+    valueLabel: 'Pair adjustment',
+    autoButton: 'Auto',
+    manualBadge: 'Manual',
+  },
   sections: {
     uppercase: 'Uppercase',
     lowercase: 'Lowercase',

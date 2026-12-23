@@ -731,6 +731,15 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     if (type == 'text') {
       slotWidget =
           _textFill(_buildTextSlot(raw, style, currentLang, activePalette, containerWidth, containerHeight), style, activePalette, Size(slotWidth ?? containerWidth, slotHeight ?? containerHeight));
+      if (slotWidth == null) {
+        // Web: a text with no width fits its content, up to its maxWidth (80 % of the canvas by default) and the canvas edge.
+        // shortcut: past the edge it breaks inside words, the web between them; matters only for a text that starts off the canvas.
+        final most = resolveCssUnit(style['maxWidth'], containerWidth, containerHeight) ?? containerWidth * 0.8;
+        slotWidget = ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: math.max(0, math.min(most, containerWidth - left))),
+          child: IntrinsicWidth(child: slotWidget),
+        );
+      }
     } else if (type == 'artistic-text') {
       final family = style['fontFamily']?.toString() ?? 'Bangers';
       final bold = style['fontWeight'] == 'bold' || (num.tryParse('${style['fontWeight']}') ?? 0) >= 700;

@@ -2,10 +2,25 @@
 
 DOM-free, network-free, filesystem-free TypeScript engine for designing, validating, previewing, checking, and exporting original OpenType display fonts (`.otf`, `.woff`, `.woff2`).
 
+![Aldaba Display: the alphabet, figures and a line of text](https://raw.githubusercontent.com/oim-media/oim/main/packages/font-studio/samples/aldaba-display-sample.png)
+
+*Aldaba Display, drawn from six parameters.*
+
+![Gotera Display: heavy letters, some with drips](https://raw.githubusercontent.com/oim-media/oim/main/packages/font-studio/samples/gotera-display-sample.png)
+
+*Gotera Display: the same engine with eight letters drawn by hand as SVG paths. Both fonts are in [`samples`](https://github.com/oim-media/oim/tree/main/packages/font-studio/samples) under the OFL.*
+
+```bash
+pnpm add @oim-media/font-studio
+```
+
+The package ships TypeScript source: use it with a bundler, `tsx` or Vite. It has no user interface.
+
 ## What it does
 
 - **Schema & charsets (`src/schema/`)**: Versioned `FontProject` (`schemaVersion: 1`, 1000 UPM, Y-up) with `basic`, `spanish`, and `latin` (197 glyphs) character sets plus `.notdef`.
 - **Parametric & custom geometry (`src/geometry/`)**: Generates an editable continuous-contour base alphabet directly from design parameters (`verticalStem`, `horizontalStem`, `contrast`, `serif`, `cornerRadius`, `slant`, `overshoot`), supports hand-drawn SVG `d` paths (`M L H V C S Q T A Z`) with a strict grammar validator, reusable anchored components (`n` -> `h`/`m`/`u`, diacritics), booleans (`path-bool`) with post-rounding validation, and stroke expansion.
+- **Sample image (`renderSamplePng`)**: the alphabet and a line of text as a grayscale PNG, drawn without a DOM or a browser.
 - **Spacing & kerning (`src/spacing/`)**: Automatic silhouette-based sidebearings, optical pair/class kerning, and an exact 2D polygon anti-collision pass preventing touching glyph pairs.
 - **Deterministic export (`src/export/`)**:
   - OpenType CFF (`.otf`) via `opentype.js` with a custom binary `GPOS` writer (`DFLT` + `latn`, `kern`, PairPos Format 1 & 2, Extension Positioning LookupType 9 past 16-bit offsets), `OS/2` (`fsType = 0`), fixed `head` timestamps, and full `name` records (no `meta` table).
@@ -30,6 +45,7 @@ import {
   checkFontSimilarity,
 } from '@oim-media/font-studio';
 import { encodeWoff2 } from '@oim-media/font-studio/woff2'; // Browser & Node only
+import references from '@oim-media/font-studio/reference-catalog.json' with { type: 'json' };
 
 const project = createFontProject({
   familyName: 'Aldaba Display',
@@ -43,8 +59,9 @@ const report = validateFont(project);
 if (!report.ok) throw new Error(report.errors.map((e) => e.message).join('\n'));
 
 const svg = renderSpecimenSheet(project);
-const catalog = new JsonReferenceCatalog([]);
-const { provenance: similarity } = checkFontSimilarity(project, catalog);
+const catalog = JsonReferenceCatalog.fromJSON(references);
+const { report: match, provenance: similarity } = checkFontSimilarity(project, catalog);
+if (match.status === 'near-identical') throw new Error(`Too close to ${match.topMatch?.fontName}`);
 
 const bundle = await exportFontBundle(project, {
   similarity,
@@ -56,8 +73,16 @@ const bundle = await exportFontBundle(project, {
 
 - **Cloudflare Workers**: The core entrypoint (`@oim-media/font-studio` — OTF, WOFF, validator, preview, guardrails, similarity) uses zero DOM, network, or filesystem APIs and runs in browsers, Node, and Cloudflare Workers.
 - **`/woff2` entrypoint**: `@oim-media/font-studio/woff2` is **browser and Node.js only** (runs offline without network). `woff2-encoder@2.0.0` instantiates WASM from runtime bytes, which Cloudflare Workers disallows; web apps with strict CSP require `'wasm-unsafe-eval'` in `script-src`.
-- **Upstream `@oim-media/svg-studio` parser note**: `parsePathToCommands` from `@oim-media/svg-studio@0.1.1` is permissive (silently accepts partial/malformed paths, drops compact arc flags like `A50 50 0 01100 0`, allows `Infinity` via `1e999`, and attaches global-counter `id`s). `src/geometry/svg-path.ts` validates with a strict grammar first, expands compact arc flags, and strips all `id` fields before entering project data.
+- **Upstream `@oim-media/svg-studio` parser note**: `parsePathToCommands` from `@oim-media/svg-studio` is permissive (silently accepts partial/malformed paths, allows `Infinity` via `1e999`, and attaches global-counter `id`s). `src/geometry/svg-path.ts` validates with a strict grammar first, expands compact arc flags, and strips all `id` fields before entering project data.
 - **Max binary size**: Exported OTF, WOFF, and WOFF2 files are capped at 2 MB (OIM upload limit).
+
+## Reference catalog
+
+`@oim-media/font-studio/reference-catalog.json` (3.9 MB) holds the shape signatures of 98 popular OFL families, no font files. Load it with `JsonReferenceCatalog.fromJSON`; one check against it takes about 700 ms.
+
+- Among its own 4,753 pairs, 10 are reported as near-identical. Most are relatives or derivatives: Noto Sans / Open Sans, Public Sans / Libre Franklin, Assistant / Source Sans 3, Cairo / Titillium Web, Fira Code / Fira Sans, Nunito Sans / Nunito, Roboto Condensed / Roboto. The other three (Nunito Sans / Mulish, Inter / Geist, Inter / Onest) are very close in shape. Another 243 ask for a review.
+- Of 48 fonts built from very different parameters, none was refused and 2 asked for a review.
+- It does not contain commercial fonts, and passing the check is not legal clearance.
 
 ## Similarity Thresholds & Calibration Data
 
@@ -103,4 +128,5 @@ Thresholds are intentionally **not** lowered to catch these evasions: doing so w
 - `pnpm --filter @oim-media/font-studio test` — fast unit test suite (no browser, no network).
 - `pnpm --filter @oim-media/font-studio test:browser` — Chromium `@font-face` verification (writes to gitignored `.out/browser/`).
 - `pnpm --filter @oim-media/font-studio calibrate` — full 24-font OFL similarity calibration and held-out evaluation.
+- `pnpm --filter @oim-media/font-studio catalog <folder>` — rebuild `data/reference-catalog.json` from a folder of OFL `.ttf` files (`<slug>.ttf` + `<slug>.json` with the name). Only shape signatures are stored.
 - `pnpm --filter @oim-media/font-studio typecheck` — strict TypeScript check.

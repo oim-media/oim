@@ -17,7 +17,7 @@ export interface PreviewOptions {
   kerning?: boolean;
 }
 
-function buildCodepointMap(project: FontProject): Map<number, string> {
+export function buildCodepointMap(project: FontProject): Map<number, string> {
   const map = new Map<number, string>();
   for (const glyph of Object.values(project.glyphs)) {
     for (const cp of glyph.codepoints) {
@@ -58,18 +58,23 @@ function contoursToSvgPathAt(
   return parts.join(' ');
 }
 
-function layoutLineSvg(
+export interface PlacedGlyph {
+  contours: readonly Contour[];
+  x: number;
+}
+
+/** Places a line of text: every glyph's outlines with its pen position in pixels, kerning included. */
+export function layoutLine(
   project: FontProject,
   cpMap: ReadonlyMap<number, string>,
   contourCache: Map<string, Contour[]>,
   line: string,
   startX: number,
-  baselineY: number,
   size: number,
   useKerning: boolean
-): { paths: string[]; endX: number } {
+): { glyphs: PlacedGlyph[]; endX: number } {
   const scale = size / project.metrics.unitsPerEm;
-  const paths: string[] = [];
+  const glyphs: PlacedGlyph[] = [];
   let cursorX = startX;
   let prevName: string | null = null;
 
@@ -90,16 +95,13 @@ function layoutLineSvg(
       contourCache.set(glyphName, contours);
     }
 
-    if (contours.length > 0) {
-      const d = contoursToSvgPathAt(contours, cursorX, baselineY, scale);
-      if (d) paths.push(d);
-    }
+    if (contours.length > 0) glyphs.push({ contours, x: cursorX });
 
     cursorX += glyph.advanceWidth * scale;
     prevName = glyphName;
   }
 
-  return { paths, endX: cursorX };
+  return { glyphs, endX: cursorX };
 }
 
 const COLOR = /^(?:#[0-9a-f]{3,8}|[a-z]{1,32}|(?:rgb|hsl)a?\([\d\s.,%/]{1,64}\))$/i;
@@ -140,17 +142,16 @@ export function renderPreview(
 
   for (let i = 0; i < lines.length; i++) {
     const baselineY = pad + ascentPx + i * lineHeight;
-    const { paths, endX } = layoutLineSvg(
+    const { glyphs, endX } = layoutLine(
       project,
       cpMap,
       contourCache,
       lines[i],
       pad,
-      baselineY,
       size,
       useKerning
     );
-    allPaths.push(...paths);
+    for (const g of glyphs) allPaths.push(contoursToSvgPathAt(g.contours, g.x, baselineY, scale));
     if (endX + pad > maxWidth) maxWidth = endX + pad;
 
     if (options.showMetrics) {
@@ -240,16 +241,8 @@ export function renderSpecimenSheet(project: FontProject): string {
       }
     }
 
-    const { paths } = layoutLineSvg(
-      project,
-      cpMap,
-      contourCache,
-      row.text,
-      padX,
-      cursorY,
-      row.size,
-      row.kerning ?? true
-    );
+    const { glyphs } = layoutLine(project, cpMap, contourCache, row.text, padX, row.size, row.kerning ?? true);
+    const paths = glyphs.map((g) => contoursToSvgPathAt(g.contours, g.x, cursorY, scale));
     if (paths.length > 0) {
       elements.push(`<path fill="#141413" fill-rule="nonzero" d="${paths.join(' ')}"/>`);
     }

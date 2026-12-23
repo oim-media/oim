@@ -181,12 +181,14 @@ export class JsonReferenceCatalog implements ReferenceCatalog {
     };
   }
 
-  static fromJSON(json: ReferenceCatalogJson): JsonReferenceCatalog {
-    if (json.schemaVersion !== 2 || !Array.isArray(json.signatures)) {
+  /** Takes `unknown` because the shape is checked here: an imported JSON file has no literal types. */
+  static fromJSON(json: unknown): JsonReferenceCatalog {
+    const { schemaVersion, signatures } = (json ?? {}) as ReferenceCatalogJson;
+    if (schemaVersion !== 2 || !Array.isArray(signatures)) {
       throw new Error('Invalid ReferenceCatalog JSON');
     }
-    for (const sig of json.signatures) assertValidSignature(sig);
-    return new JsonReferenceCatalog(json.signatures);
+    for (const sig of signatures) assertValidSignature(sig);
+    return new JsonReferenceCatalog(signatures);
   }
 
   /**
@@ -195,7 +197,7 @@ export class JsonReferenceCatalog implements ReferenceCatalog {
   static parseJSON(raw: string | Uint8Array): JsonReferenceCatalog {
     assertNotFontPayload(raw, 'reference catalog JSON');
     const text = typeof raw === 'string' ? raw : new TextDecoder('utf-8', { fatal: true }).decode(raw);
-    return JsonReferenceCatalog.fromJSON(JSON.parse(text) as ReferenceCatalogJson);
+    return JsonReferenceCatalog.fromJSON(JSON.parse(text));
   }
 }
 

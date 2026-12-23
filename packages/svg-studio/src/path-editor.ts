@@ -156,12 +156,36 @@ const ARITY: Record<string, number> = {
 };
 
 /**
+ * Splits path data into command letters and numbers. An arc's two flags are single
+ * digits that need no separator, so "a40 40 0 0180 0" gives 0, 1 and 80.
+ */
+export function tokenizePathData(d: string): string[] {
+  const out: string[] = [];
+  let arg = 0;
+  let isArc = false;
+  for (let token of d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?/g) ?? []) {
+    if (/[MmLlHhVvCcSsQqTtAaZz]/.test(token)) {
+      isArc = token === 'A' || token === 'a';
+      arg = 0;
+      out.push(token);
+      continue;
+    }
+    while (token) {
+      const isFlag = isArc && (arg % 7 === 3 || arg % 7 === 4) && /^[01]/.test(token);
+      out.push(isFlag ? token[0] : token);
+      token = isFlag ? token.slice(1) : '';
+      arg++;
+    }
+  }
+  return out;
+}
+
+/**
  * Parse any valid SVG path `d` string into absolute editable commands (M, L, Q, C, Z).
  */
 export function parsePathToCommands(d: string): EditablePathCommand[] {
   if (!d || !d.trim()) return [];
-  const tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?/g);
-  if (!tokens) return [];
+  const tokens = tokenizePathData(d);
 
   const result: EditablePathCommand[] = [];
   let i = 0;

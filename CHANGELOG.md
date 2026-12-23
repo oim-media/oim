@@ -12,6 +12,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 - Flutter: a text with no `width` fits its content, up to its `maxWidth` (80 % of the canvas without one) and the canvas edge, as on the web; it failed to lay out.
 - Android: an endless loop shows its copies only inside its layer, and rests when the host turns animations off (`disableAnimations`); a layer smaller than the canvas showed a second copy beside it, and the loop kept moving.
 - Android: a group's `hover` holds while the mouse goes from one of its layers to another; it left the group and hovered it again, which flickered.
+- SVG Studio: an SVG whose arcs are written compactly (`a40 40 0 0180 0`, common in minified icons) keeps its shape when opened and exported; the arc was lost or bent. Rounding no longer joins two numbers written without a space (`1.04.5`).
 
 ## 1.52.0
 

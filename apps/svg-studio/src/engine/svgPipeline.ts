@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import DOMPurify from 'dompurify';
+import { tokenizePathData } from '@oim-media/svg-studio';
 import type {
   AuditIssue,
   AuditReport,
@@ -875,11 +876,10 @@ export function roundNumberToken(numStr: string, precision: number): string {
  * - Removes redundant spaces after command letters, before command letters, and before negative signs
  */
 export function roundSvgPathData(d: string, precision: number): string {
-  const rounded = d
-    .replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi, (token) => roundNumberToken(token, precision))
-    .replace(/,/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  // roundNumberToken leaves a command letter as it is.
+  const rounded = tokenizePathData(d)
+    .map((token) => roundNumberToken(token, precision))
+    .join(' ');
 
   // Compact whitespace around path commands & negative signs cleanly
   return rounded
@@ -922,8 +922,8 @@ export function translateSvgPathData(
 ): string {
   if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return d;
 
-  const tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?/g);
-  if (!tokens) return d;
+  const tokens = tokenizePathData(d);
+  if (tokens.length === 0) return d;
 
   const fmt = (n: number) => roundNumberToken(String(n), precision);
   const out: string[] = [];
@@ -1106,8 +1106,7 @@ export function countSvgPathNodes(xml: string): {
     if (!d || seenDs.has(d)) continue;
     seenDs.add(d);
 
-    const tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?/g);
-    if (!tokens) continue;
+    const tokens = tokenizePathData(d);
 
     let i = 0;
     let cmd = '';

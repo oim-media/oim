@@ -30,8 +30,8 @@ export function createWorkerExecutor(workerFactory?: () => WorkerLike): WorkerHa
   if (!canSpawn) {
     return {
       run: async (req) => {
-        const { executeEngineRequest } = await import('./engine.worker');
-        return executeEngineRequest(req);
+        const { executeEngineRequestAsync } = await import('./engine.worker');
+        return executeEngineRequestAsync(req);
       },
       retry: () => {},
       dispose: () => {},

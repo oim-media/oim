@@ -86,6 +86,15 @@ export function sanitizeFamilyName(raw: string): string {
   return cleaned.length > 0 ? cleaned : 'Orilla Uno';
 }
 
+export function slugifyFontName(family: string): string {
+  const stem = family
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return stem || 'font';
+}
+
 function makeDocId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();

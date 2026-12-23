@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { ChevronDown, Download, FolderOpen, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
 import type { WeightKey } from '../document';
 import type { StudioStrings } from '../i18n';
 import type { DocumentSummary } from '../storage';
@@ -28,7 +28,10 @@ export interface TopBarProps {
   onCreateDocument: () => void;
   onRenameFamily: (name: string) => void;
   onDeleteDocument: (id: string) => void;
+  onSaveCopy: () => void;
+  onOpenProjectFile: (file: File) => void;
   onJumpToWarnings: () => void;
+  onOpenExport: () => void;
 }
 
 export function TopBar({
@@ -49,11 +52,15 @@ export function TopBar({
   onCreateDocument,
   onRenameFamily,
   onDeleteDocument,
+  onSaveCopy,
+  onOpenProjectFile,
   onJumpToWarnings,
+  onOpenExport,
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [draftName, setDraftName] = useState(family);
   const menuRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setDraftName(family);
@@ -220,8 +227,47 @@ export function TopBar({
                   );
                 })}
               </ul>
+
+              <div className="mt-2 flex flex-col gap-0.5 border-t border-[var(--ui-border)] pt-2">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onSaveCopy();
+                    setMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-fg)]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{strings.saveCopy}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    fileInputRef.current?.click();
+                    setMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-fg)]"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  <span>{strings.openProject}</span>
+                </button>
+              </div>
             </div>
           )}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,.fontstudio.json,application/json"
+            aria-label={strings.openProject}
+            className="hidden"
+            onChange={(ev) => {
+              const file = ev.target.files?.[0];
+              ev.currentTarget.value = '';
+              if (file) onOpenProjectFile(file);
+            }}
+          />
         </div>
 
         {/* Normal / Negrita segmented toggle */}
@@ -324,12 +370,11 @@ export function TopBar({
           {warningCount > 0 ? strings.warningsCount(warningCount) : strings.noWarnings}
         </button>
 
-        {/* Export button (implemented in milestone 3) */}
+        {/* Export button (Screen 4) */}
         <button
           type="button"
-          disabled
-          title={strings.exportSoonTooltip}
-          className="inline-flex h-9 items-center rounded-lg bg-[var(--ui-accent)] px-4 text-[13px] font-semibold text-[var(--ui-accent-fg)] opacity-95"
+          onClick={onOpenExport}
+          className="inline-flex h-9 items-center rounded-lg bg-[var(--ui-accent)] px-4 text-[13px] font-semibold text-[var(--ui-accent-fg)] hover:opacity-90"
         >
           {strings.exportButton}
         </button>

@@ -5,29 +5,56 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ControlsPanel } from './components/ControlsPanel';
+import { ExportDialog } from './components/ExportDialog';
 import { GlyphEditorView } from './components/GlyphEditorView';
 import { GlyphGrid } from './components/GlyphGrid';
 import { ProofPanel } from './components/ProofPanel';
 import { TopBar } from './components/TopBar';
+import { slugifyFontName } from './document';
 import { detectLocale, getStrings, type Locale } from './i18n';
+import {
+  MAX_PROJECT_FILE_BYTES,
+  ProjectFileError,
+  serializeStudioDocument,
+} from './project-file';
 import { useStudioState, type StudioStateOptions } from './useStudioState';
 
 export interface AppProps extends StudioStateOptions {
   locale?: Locale;
+  /** Optional download interceptor for tests; defaults to browser Blob download. */
+  onDownloadFile?: (data: Uint8Array | string, fileName: string, mimeType: string) => void;
 }
 
-export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
+function triggerBrowserDownload(data: Uint8Array | string, fileName: string, mimeType: string) {
+  const parts: BlobPart[] =
+    typeof data === 'string'
+      ? [data]
+      : [data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer];
+  const blob = new Blob(parts, { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export default function App({ locale: localeProp, onDownloadFile, ...stateOptions }: AppProps) {
   const locale = localeProp ?? detectLocale();
   const strings = useMemo(() => getStrings(locale), [locale]);
   const [proofSize, setProofSize] = useState(132);
   const [highlightedGlyph, setHighlightedGlyph] = useState<string | null>(null);
   const [editingGlyph, setEditingGlyph] = useState<string | null>(null);
   const [mobileNotice, setMobileNotice] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const warningsRef = useRef<HTMLDivElement | null>(null);
 
   const studio = useStudioState(stateOptions);
+  const downloadFile = onDownloadFile ?? triggerBrowserDownload;
 
-  // Close glyph editor if user switches to a document that doesn't contain that glyph
   useEffect(() => {
     if (editingGlyph && studio.activeProject && !studio.activeProject.glyphs[editingGlyph]) {
       setEditingGlyph(null);
@@ -42,6 +69,33 @@ export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
     }
     setMobileNotice(null);
     setEditingGlyph(glyphName);
+  };
+
+  const handleSaveCopy = () => {
+    if (!studio.doc) return;
+    setFileError(null);
+    const json = serializeStudioDocument({ ...studio.doc, proofText: studio.proofText });
+    const fileName = `${slugifyFontName(studio.doc.family)}.fontstudio.json`;
+    downloadFile(json, fileName, 'application/json');
+  };
+
+  const handleOpenProjectFile = async (file: File) => {
+    setFileError(null);
+    if (file.size > MAX_PROJECT_FILE_BYTES) {
+      setFileError(strings.projectFileErrors['too-large']);
+      return;
+    }
+    try {
+      const buf = await file.arrayBuffer();
+      await studio.onImportProjectBytes(new Uint8Array(buf));
+      setEditingGlyph(null);
+    } catch (err) {
+      if (err instanceof ProjectFileError) {
+        setFileError(strings.projectFileErrors[err.code]);
+      } else {
+        setFileError(strings.projectFileErrors.malformed);
+      }
+    }
   };
 
   if (!studio.doc || !studio.activeProject) {
@@ -87,10 +141,12 @@ export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
         onRedo={studio.onRedo}
         onSelectDocument={(id) => {
           setEditingGlyph(null);
+          setFileError(null);
           void studio.onSelectDocument(id);
         }}
         onCreateDocument={() => {
           setEditingGlyph(null);
+          setFileError(null);
           studio.onCreateDocument();
         }}
         onRenameFamily={studio.onRenameFamily}
@@ -98,11 +154,31 @@ export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
           setEditingGlyph(null);
           void studio.onDeleteDocument(id);
         }}
+        onSaveCopy={handleSaveCopy}
+        onOpenProjectFile={(file) => void handleOpenProjectFile(file)}
         onJumpToWarnings={() => {
           setEditingGlyph(null);
           warningsRef.current?.scrollIntoView({ behavior: 'smooth' });
         }}
+        onOpenExport={() => setExportOpen(true)}
       />
+
+      {fileError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between border-b border-[var(--ui-error-border)] bg-[var(--ui-error-bg)] px-4 py-2 text-[12.5px] text-[var(--ui-error-fg)]"
+        >
+          <span>{fileError}</span>
+          <button
+            type="button"
+            aria-label={strings.close}
+            onClick={() => setFileError(null)}
+            className="ml-3 font-semibold hover:opacity-75"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {editingGlyph ? (
         <GlyphEditorView
@@ -175,6 +251,17 @@ export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
             onRetryWorker={studio.onRetryWorker}
           />
         </div>
+      )}
+
+      {exportOpen && (
+        <ExportDialog
+          doc={studio.doc}
+          strings={strings}
+          onClose={() => setExportOpen(false)}
+          onUpdateMeta={studio.onUpdateExportMeta}
+          onRunExport={studio.onExportFamily}
+          onDownloadZip={(bytes, fileName) => downloadFile(bytes, fileName, 'application/zip')}
+        />
       )}
     </div>
   );

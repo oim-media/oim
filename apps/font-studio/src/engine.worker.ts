@@ -26,6 +26,11 @@ import {
   type CreateStudioDocumentOptions,
   type StudioDocument,
 } from './document';
+import {
+  exportFamily,
+  type ExportFamilyInput,
+  type ExportFamilyResult,
+} from './export-pipeline';
 
 export type EngineWorkerRequest =
   | {
@@ -93,6 +98,11 @@ export type EngineWorkerRequest =
       left: string;
       right: string;
       value: number | null;
+    }
+  | {
+      id: number;
+      type: 'export-family';
+      input: ExportFamilyInput;
     };
 
 export type EngineWorkerResponse =
@@ -102,6 +112,7 @@ export type EngineWorkerResponse =
       project: FontProject;
       validation: ValidationReport;
       document?: StudioDocument;
+      exportResult?: ExportFamilyResult;
     }
   | {
       id: number;
@@ -214,6 +225,9 @@ export function executeEngineRequest(req: EngineWorkerRequest): EngineWorkerResp
       const validation = validateFont(next);
       return { id: req.id, ok: true, project: next, validation };
     }
+    if (req.type === 'export-family') {
+      throw new Error('export-family must be executed via executeEngineRequestAsync');
+    }
     const validation = validateFont(req.project);
     return { id: req.id, ok: true, project: req.project, validation };
   } catch (err) {
@@ -226,6 +240,22 @@ export function executeEngineRequest(req: EngineWorkerRequest): EngineWorkerResp
   }
 }
 
+export async function executeEngineRequestAsync(
+  req: EngineWorkerRequest
+): Promise<EngineWorkerResponse> {
+  if (req.type === 'export-family') {
+    const exportResult = await exportFamily(req.input);
+    return {
+      id: req.id,
+      ok: true,
+      project: req.input.regular,
+      validation: { ok: true, errors: [], warnings: [] },
+      exportResult,
+    };
+  }
+  return executeEngineRequest(req);
+}
+
 const workerScope = self as unknown as {
   onmessage: ((ev: MessageEvent<EngineWorkerRequest>) => void) | null;
   postMessage: (msg: EngineWorkerResponse) => void;
@@ -233,6 +263,6 @@ const workerScope = self as unknown as {
 
 if (typeof workerScope.postMessage === 'function' && typeof window === 'undefined') {
   workerScope.onmessage = (ev: MessageEvent<EngineWorkerRequest>) => {
-    workerScope.postMessage(executeEngineRequest(ev.data));
+    void executeEngineRequestAsync(ev.data).then((res) => workerScope.postMessage(res));
   };
 }

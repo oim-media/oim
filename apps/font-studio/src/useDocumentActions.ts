@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useCallback, useEffect, useRef } from 'react';
-import type { FontProject, ValidationReport } from '@oim-media/font-studio';
+import type { FontProject, LicenseChoice, ValidationReport } from '@oim-media/font-studio';
 import {
   sanitizeFamilyName,
   type StudioDocument,
@@ -12,6 +12,7 @@ import {
 } from './document';
 import type { EngineOutcome, EngineWorkerPayload } from './engine-client';
 import { createHistory, pushHistory, type HistoryState } from './history';
+import { parseStudioDocumentFile } from './project-file';
 import type { PersistenceController } from './useDocumentPersistence';
 
 export interface HistorySnapshot {
@@ -215,6 +216,67 @@ export function useDocumentActions({
     [commitDocumentState, proofTextRef]
   );
 
+  const onUpdateExportMeta = useCallback(
+    (patch: { family?: string; author?: string; license?: LicenseChoice | null }) => {
+      commitDocumentState((prev) => {
+        const cur = prev.present.doc;
+        const nextFamily =
+          patch.family !== undefined ? sanitizeFamilyName(patch.family) : cur.family;
+        const nextAuthor = patch.author !== undefined ? patch.author : cur.author;
+        const nextLicense = patch.license !== undefined ? patch.license : cur.license;
+        const effectiveAuthor = nextAuthor.trim() || cur.weights[400].author;
+        const licInfo = nextLicense ? { type: nextLicense } : undefined;
+        const applyWeightMeta = (proj: FontProject): FontProject => ({
+          ...proj,
+          familyName: nextFamily,
+          author: effectiveAuthor,
+          ...(licInfo ? { license: licInfo } : {}),
+        });
+        const nextWeights: StudioDocument['weights'] = {
+          400: applyWeightMeta(cur.weights[400]),
+          ...(cur.weights[700] ? { 700: applyWeightMeta(cur.weights[700]) } : {}),
+        };
+        return pushHistory(prev, {
+          ...prev.present,
+          doc: {
+            ...cur,
+            family: nextFamily,
+            author: nextAuthor,
+            license: nextLicense,
+            weights: nextWeights,
+            proofText: proofTextRef.current,
+            updatedAt: Date.now(),
+          },
+        });
+      });
+    },
+    [commitDocumentState, proofTextRef]
+  );
+
+  const onImportProjectBytes = useCallback(
+    async (raw: Uint8Array | string): Promise<void> => {
+      // Strictly validate untrusted file BEFORE touching the currently open document
+      const parsed = parseStudioDocumentFile(raw);
+      const stamped: StudioDocument = { ...parsed, updatedAt: Date.now() };
+      flushAndDetachCurrentDoc();
+      activeDocIdRef.current = stamped.id;
+      historyVersionRef.current = 0;
+      installDocument(stamped, {});
+      clearError();
+      await persistence.saveNow(stamped);
+      validateInWorker(stamped.id, 400, stamped.weights[400]);
+    },
+    [
+      flushAndDetachCurrentDoc,
+      activeDocIdRef,
+      historyVersionRef,
+      installDocument,
+      clearError,
+      persistence,
+      validateInWorker,
+    ]
+  );
+
   const onDeleteDocument = useCallback(
     async (id: string) => {
       const deletingActive = id === activeDocIdRef.current;
@@ -256,6 +318,8 @@ export function useDocumentActions({
     onSelectDocument,
     onCreateDocument,
     onRenameFamily,
+    onUpdateExportMeta,
+    onImportProjectBytes,
     onDeleteDocument,
   };
 }

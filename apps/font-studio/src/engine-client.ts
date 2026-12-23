@@ -6,6 +6,7 @@
 import type { Contour, DesignParams, FontProject, ValidationReport } from '@oim-media/font-studio';
 import type { CreateStudioDocumentOptions, StudioDocument, WeightKey } from './document';
 import type { EngineWorkerRequest } from './engine.worker';
+import type { ExportFamilyInput, ExportFamilyResult } from './export-pipeline';
 import {
   createWorkerExecutor,
   type EngineExecutor,
@@ -71,6 +72,10 @@ export type EngineWorkerPayload =
       left: string;
       right: string;
       value: number | null;
+    }
+  | {
+      type: 'export-family';
+      input: ExportFamilyInput;
     };
 
 export interface EngineFailure {
@@ -84,6 +89,7 @@ export interface EngineSuccess {
   project: FontProject;
   validation: ValidationReport;
   document?: StudioDocument;
+  exportResult?: ExportFamilyResult;
 }
 
 export interface EngineErrorResult {
@@ -188,6 +194,7 @@ export class ParamUpdateQueue {
         project: res.project,
         validation: res.validation,
         document: res.document,
+        exportResult: res.exportResult,
       };
     }
     return {

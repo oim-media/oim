@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DesignParams, FontProject, ValidationReport } from '@oim-media/font-studio';
 import { INITIAL_PARAMS, type StudioDocument, type WeightKey } from './document';
 import type { EngineExecutor } from './engine-client';
+import type { ExportFamilyInput, ExportFamilyResult } from './export-pipeline';
 import {
   canRedo,
   canUndo,
@@ -310,6 +311,21 @@ export function useStudioState({
     commitDocumentState,
   });
 
+  const onExportFamily = useCallback(
+    async (input: ExportFamilyInput): Promise<ExportFamilyResult> => {
+      const outcome = await engine.runOnce({ type: 'export-family', input });
+      if (outcome.ok && outcome.exportResult) {
+        return outcome.exportResult;
+      }
+      return {
+        ok: false,
+        code: 'export-failed',
+        message: outcome.ok ? 'Missing export result' : outcome.failure.message,
+      };
+    },
+    [engine]
+  );
+
   const activeValidation = livePreview
     ? livePreview.validation
     : history?.present.validations[activeWeight] ?? EMPTY_VALIDATION;
@@ -348,6 +364,7 @@ export function useStudioState({
     onUndo,
     onRedo,
     onProofTextChange,
+    onExportFamily,
     ...glyphActions,
     onRetryWorker: engine.retryWorker,
     ...docActions,

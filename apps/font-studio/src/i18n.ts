@@ -4,10 +4,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type { AdjustableParamKey } from './document';
+import {
+  EN_EXPORT_STRINGS,
+  ES_EXPORT_STRINGS,
+  translateExportFailure,
+  type ExportAndFileStrings,
+} from './i18n-export';
+
+export { translateExportFailure };
 
 export type Locale = 'es' | 'en';
 
-export interface StudioStrings {
+export interface StudioStrings extends ExportAndFileStrings {
   appName: string;
   weightGroupLabel: string;
   regular: string;
@@ -95,6 +103,7 @@ export interface StudioStrings {
 }
 
 const ES: StudioStrings = {
+  ...ES_EXPORT_STRINGS,
   appName: 'Font Studio',
   weightGroupLabel: 'Peso',
   regular: 'Normal',
@@ -204,6 +213,7 @@ const ES: StudioStrings = {
 };
 
 const EN: StudioStrings = {
+  ...EN_EXPORT_STRINGS,
   appName: 'Font Studio',
   weightGroupLabel: 'Weight',
   regular: 'Regular',

@@ -235,10 +235,15 @@ export function groupProjectGlyphs(project: FontProject): GlyphGroup[] {
   return groups.filter((g) => g.glyphNames.length > 0);
 }
 
+const INTERNAL_GLYPH_CHARS: Record<string, string> = {
+  dotlessi: 'ı',
+  dotlessj: 'ȷ',
+};
+
 export function glyphDisplayChar(project: FontProject, glyphName: string): string {
   const g = project.glyphs[glyphName];
   if (g && g.codepoints.length > 0) {
     return String.fromCodePoint(g.codepoints[0]);
   }
-  return glyphName;
+  return INTERNAL_GLYPH_CHARS[glyphName] ?? glyphName;
 }

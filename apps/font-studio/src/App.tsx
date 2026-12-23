@@ -129,6 +129,7 @@ export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
               onProofTextChange={studio.onProofTextChange}
               onProofSizeChange={setProofSize}
               onSetKerningPair={studio.onSetKerningPair}
+              onAdjustKerningPair={studio.onAdjustKerningPair}
             />
             {mobileNotice && (
               <div

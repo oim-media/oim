@@ -13,6 +13,7 @@ import {
   type EngineFailure,
   type EngineOutcome,
   type EngineWorkerPayload,
+  type QueuedMutationJob,
   type QueuedParamJob,
   type WorkerHandle,
 } from './engine-client';
@@ -191,6 +192,23 @@ export function useEngineSession({
     setPreview((cur) => (cur?.docId === docId ? null : cur));
   }, []);
 
+  const enqueueMutation = useCallback(
+    (job: Omit<QueuedMutationJob, 'kind' | 'onError'> & { onError?: (failure: EngineFailure) => void }) => {
+      queueRef.current!.enqueueMutation({
+        ...job,
+        onSuccess: (project, validation) => {
+          setEngineError(null);
+          job.onSuccess(project, validation);
+        },
+        onError: (failure) => {
+          setEngineError(failure);
+          job.onError?.(failure);
+        },
+      });
+    },
+    []
+  );
+
   const runOnce = useCallback(async (payload: EngineWorkerPayload): Promise<EngineOutcome> => {
     const outcome = await queueRef.current!.runOnce(payload);
     if (!outcome.ok) {
@@ -216,6 +234,7 @@ export function useEngineSession({
     enqueueSingleCommit,
     releaseDragSession,
     cancelDocumentSessions,
+    enqueueMutation,
     runOnce,
     retryWorker,
     clearError,

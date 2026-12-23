@@ -24,6 +24,7 @@ import {
   type GlyphTool,
 } from '../glyph-editor-model';
 import type { StudioStrings } from '../i18n';
+import type { GlyphMutationResult, SaveGlyphOptions } from '../useGlyphActions';
 import { GlyphEditorCanvas } from './GlyphEditorCanvas';
 import { GlyphEditorInspector } from './GlyphEditorInspector';
 import { GlyphStrip } from './GlyphStrip';
@@ -38,16 +39,15 @@ export interface GlyphEditorViewProps {
   onSaveGlyphContours: (
     glyphName: string,
     contours: Contour[],
-    advanceWidth?: number,
-    preserveOrder?: boolean
-  ) => void;
+    options?: SaveGlyphOptions
+  ) => Promise<GlyphMutationResult>;
   onSetSidebearings: (glyphName: string, left: number, right: number) => void;
   onAutoSpaceGlyph: (glyphName: string) => void;
   onResetGlyph: (glyphName: string) => void;
   onDetachGlyph: (glyphName: string) => void;
 }
 
-const ZOOM_OPTIONS = [50, 75, 100, 150, 200];
+const BASE_ZOOM_OPTIONS = [50, 75, 100, 150, 200, 300];
 
 export function GlyphEditorView({
   project,
@@ -84,14 +84,32 @@ export function GlyphEditorView({
 
   const commandsRef = useRef(commands);
   commandsRef.current = commands;
+  const resolvedContoursRef = useRef(resolvedContours);
+  resolvedContoursRef.current = resolvedContours;
 
-  // Resync editable commands whenever project/glyph changes (undo, redo, reset, detach, switch glyph)
+  // Monotonic sequence counters prevent stale worker responses from overwriting newer local edits
+  const outlineSeqRef = useRef(0);
+  const settledOutlineSeqRef = useRef(0);
+  const syncedGlyphRef = useRef(glyphName);
+
+  // Resync editable commands when glyph changes or external actions finish (undo/redo/reset/paste/detach)
   useEffect(() => {
+    const switchedGlyph = syncedGlyphRef.current !== glyphName;
+    if (switchedGlyph) {
+      syncedGlyphRef.current = glyphName;
+      outlineSeqRef.current = 0;
+      settledOutlineSeqRef.current = 0;
+    } else if (settledOutlineSeqRef.current < outlineSeqRef.current) {
+      // Newer local outline edits are still in flight; keep local commands untouched
+      return;
+    }
     const next = contoursToEditable(resolvedContours);
     commandsRef.current = next;
     setCommands(next);
     setSelectedIndex((prev) =>
-      prev !== null && prev < next.length && next[prev].type !== 'Z' ? prev : firstAnchorIndex(next)
+      !switchedGlyph && prev !== null && prev < next.length && next[prev].type !== 'Z'
+        ? prev
+        : firstAnchorIndex(next)
     );
   }, [resolvedContours, glyphName]);
 
@@ -99,7 +117,23 @@ export function GlyphEditorView({
     (nextCmds: EditablePathCommand[]) => {
       try {
         const contours = editableToContours(nextCmds);
-        onSaveGlyphContours(glyphName, contours, glyph?.advanceWidth, true);
+        const seq = ++outlineSeqRef.current;
+        const targetGlyph = glyphName;
+        void onSaveGlyphContours(targetGlyph, contours, {
+          advanceWidth: glyph?.advanceWidth,
+          preserveOrder: true,
+          coalesceKey: `outline:${targetGlyph}`,
+          onSettled: (ok) => {
+            if (syncedGlyphRef.current !== targetGlyph) return;
+            settledOutlineSeqRef.current = Math.max(settledOutlineSeqRef.current, seq);
+            if (!ok && settledOutlineSeqRef.current >= outlineSeqRef.current) {
+              // Latest outline save failed: revert canvas to last valid project contours
+              const reverted = contoursToEditable(resolvedContoursRef.current);
+              commandsRef.current = reverted;
+              setCommands(reverted);
+            }
+          },
+        });
       } catch {
         // Keep local commands stable if serialization hits an invalid intermediate state
       }
@@ -224,6 +258,11 @@ export function GlyphEditorView({
     return { x: c.x, y: c.y };
   }, [commands, selectedIndex]);
 
+  const zoomOptions = useMemo(() => {
+    if (BASE_ZOOM_OPTIONS.includes(zoomPercent)) return BASE_ZOOM_OPTIONS;
+    return [...BASE_ZOOM_OPTIONS, zoomPercent].sort((a, b) => a - b);
+  }, [zoomPercent]);
+
   const toolButtons: Array<{ id: GlyphTool; label: string }> = [
     { id: 'move', label: strings.editor.toolMove },
     { id: 'add', label: strings.editor.toolAdd },
@@ -244,7 +283,11 @@ export function GlyphEditorView({
             ← {strings.editor.allLetters}
           </button>
 
-          <div role="toolbar" aria-label="Herramientas de punto" className="flex flex-wrap items-center gap-1.5">
+          <div
+            role="toolbar"
+            aria-label={strings.editor.toolsLabel}
+            className="flex flex-wrap items-center gap-1.5"
+          >
             {toolButtons.map((tb) => {
               const active = tool === tb.id;
               return (
@@ -252,17 +295,7 @@ export function GlyphEditorView({
                   key={tb.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => {
-                    if (tb.id === 'toggle' && selectedIndex !== null && !baseComponentName) {
-                      handleToggleNode(selectedIndex);
-                      return;
-                    }
-                    if (tb.id === 'delete' && selectedIndex !== null && !baseComponentName) {
-                      handleDeleteNode(selectedIndex);
-                      return;
-                    }
-                    setTool(tb.id);
-                  }}
+                  onClick={() => setTool(tb.id)}
                   className={`whitespace-nowrap rounded-lg border px-3 py-1 text-[13px] font-medium transition-colors ${
                     active
                       ? 'border-[var(--ui-border-strong)] bg-[var(--ui-hover)] text-[var(--ui-fg)]'
@@ -281,7 +314,7 @@ export function GlyphEditorView({
             onChange={(e) => setZoomPercent(Number(e.target.value))}
             className="h-8 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 text-[12.5px] font-medium text-[var(--ui-fg)] outline-none"
           >
-            {ZOOM_OPTIONS.map((z) => (
+            {zoomOptions.map((z) => (
               <option key={z} value={z}>
                 {z} %
               </option>
@@ -299,6 +332,7 @@ export function GlyphEditorView({
           zoomPercent={zoomPercent}
           readOnlyComposite={Boolean(baseComponentName)}
           strings={strings}
+          onZoomChange={setZoomPercent}
           onSelectNode={setSelectedIndex}
           onMoveAnchorLive={handleMoveAnchorLive}
           onMoveHandleLive={handleMoveHandleLive}
@@ -342,10 +376,23 @@ export function GlyphEditorView({
           commitCommands(next);
         }}
         onAutoSpaceGlyph={() => onAutoSpaceGlyph(glyphName)}
-        onPasteSvgContours={(contours) => onSaveGlyphContours(glyphName, contours)}
-        onResetGlyph={() => onResetGlyph(glyphName)}
+        onPasteSvgContours={(contours, lsb, rsb) => {
+          settledOutlineSeqRef.current = outlineSeqRef.current;
+          return onSaveGlyphContours(glyphName, contours, {
+            leftSideBearing: lsb,
+            rightSideBearing: rsb,
+            preserveOrder: false,
+          });
+        }}
+        onResetGlyph={() => {
+          settledOutlineSeqRef.current = outlineSeqRef.current;
+          onResetGlyph(glyphName);
+        }}
         onEditBaseGlyph={onSelectGlyph}
-        onDetachFromBase={() => onDetachGlyph(glyphName)}
+        onDetachFromBase={() => {
+          settledOutlineSeqRef.current = outlineSeqRef.current;
+          onDetachGlyph(glyphName);
+        }}
       />
     </div>
   );

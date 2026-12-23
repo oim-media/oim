@@ -5,13 +5,17 @@
  */
 import { useEffect, useState } from 'react';
 import {
+  computeContoursBBox,
   parseSvgPathToContours,
+  resolveGlyphContours,
   type Contour,
   type FontProject,
 } from '@oim-media/font-studio';
 import { glyphDisplayChar } from '../document';
 import type { EngineFailure } from '../engine-client';
-import type { StudioStrings } from '../i18n';
+import { normalizePastedSvgContours } from '../glyph-editor-model';
+import { translateSvgPathError, type StudioStrings } from '../i18n';
+import type { GlyphMutationResult } from '../useGlyphActions';
 
 export interface GlyphEditorInspectorProps {
   project: FontProject;
@@ -23,7 +27,11 @@ export interface GlyphEditorInspectorProps {
   onSetSidebearings: (left: number, right: number) => void;
   onMoveSelectedPoint: (x: number, y: number) => void;
   onAutoSpaceGlyph: () => void;
-  onPasteSvgContours: (contours: Contour[]) => void;
+  onPasteSvgContours: (
+    contours: Contour[],
+    leftSideBearing?: number,
+    rightSideBearing?: number
+  ) => Promise<GlyphMutationResult>;
   onResetGlyph: () => void;
   onEditBaseGlyph: (baseName: string) => void;
   onDetachFromBase: () => void;
@@ -81,7 +89,10 @@ export function GlyphEditorInspector({
       setRsbText(String(Math.round(glyph?.rightSideBearing ?? 0)));
       return;
     }
-    if (Math.round(l) !== Math.round(glyph?.leftSideBearing ?? 0) || Math.round(r) !== Math.round(glyph?.rightSideBearing ?? 0)) {
+    if (
+      Math.round(l) !== Math.round(glyph?.leftSideBearing ?? 0) ||
+      Math.round(r) !== Math.round(glyph?.rightSideBearing ?? 0)
+    ) {
       onSetSidebearings(Math.round(l), Math.round(r));
     }
   };
@@ -95,31 +106,50 @@ export function GlyphEditorInspector({
       setPtYText(String(Math.round(selectedPoint.y)));
       return;
     }
-    if (Math.round(nx) !== Math.round(selectedPoint.x) || Math.round(ny) !== Math.round(selectedPoint.y)) {
+    if (
+      Math.round(nx) !== Math.round(selectedPoint.x) ||
+      Math.round(ny) !== Math.round(selectedPoint.y)
+    ) {
       onMoveSelectedPoint(Math.round(nx), Math.round(ny));
     }
   };
 
-  const handleApplySvg = () => {
+  const handleApplySvg = async () => {
+    let rawContours: Contour[];
     try {
-      const contours = parseSvgPathToContours(svgInput);
-      if (contours.length === 0) {
-        setPasteError('El trazado SVG no contiene contornos.');
-        return;
-      }
-      const hasOpen = contours.some(
-        (c) => c.commands.length === 0 || c.commands[c.commands.length - 1].type !== 'Z'
-      );
-      if (hasOpen) {
-        setPasteError('Todos los contornos deben estar cerrados con Z.');
-        return;
-      }
-      setPasteError(null);
+      rawContours = parseSvgPathToContours(svgInput);
+    } catch (err) {
+      setPasteError(translateSvgPathError(err, strings));
+      return;
+    }
+    if (rawContours.length === 0) {
+      setPasteError(strings.editor.svgErrors.noContours);
+      return;
+    }
+    const hasOpen = rawContours.some(
+      (c) => c.commands.length === 0 || c.commands[c.commands.length - 1].type !== 'Z'
+    );
+    if (hasOpen) {
+      setPasteError(strings.editor.svgErrors.openContour);
+      return;
+    }
+
+    const existingBox = computeContoursBBox(resolveGlyphContours(project, glyphName));
+    const targetBox = existingBox
+      ? { minY: existingBox.minY, maxY: existingBox.maxY }
+      : { minY: 0, maxY: project.metrics.capHeight };
+    const targetLsb = Math.round(glyph?.leftSideBearing ?? 50);
+    const targetRsb = Math.round(glyph?.rightSideBearing ?? 50);
+    const normalized = normalizePastedSvgContours(rawContours, targetBox, targetLsb);
+
+    setPasteError(null);
+    const outcome = await onPasteSvgContours(normalized, targetLsb, targetRsb);
+    if (outcome.ok) {
       setPasteOpen(false);
       setSvgInput('');
-      onPasteSvgContours(contours);
-    } catch (err) {
-      setPasteError(err instanceof Error ? err.message : String(err));
+      setPasteError(null);
+    } else {
+      setPasteError(translateSvgPathError(outcome.error ?? '', strings));
     }
   };
 
@@ -132,7 +162,7 @@ export function GlyphEditorInspector({
         {strings.editor.letterTitle(charLabel)}
       </h2>
 
-      {/* Component / accented letter prompt (e.g. ñ follows n) */}
+      {/* Component / accented letter prompt (e.g. ñ follows n, i follows ı) */}
       {baseComponentName && baseChar && (
         <div className="mb-4 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] p-3 text-[12.5px]">
           <p className="mb-2.5 text-[var(--ui-fg-secondary)]">
@@ -273,7 +303,7 @@ export function GlyphEditorInspector({
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={handleApplySvg}
+                onClick={() => void handleApplySvg()}
                 className="flex-1 rounded-md bg-[var(--ui-accent)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ui-accent-fg)]"
               >
                 {strings.editor.applySvg}

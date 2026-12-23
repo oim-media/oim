@@ -35,6 +35,7 @@ export interface StudioStrings {
   paramValueLabel: (label: string) => string;
   editor: {
     allLetters: string;
+    toolsLabel: string;
     toolMove: string;
     toolAdd: string;
     toolToggle: string;
@@ -59,6 +60,17 @@ export interface StudioStrings {
     metricDescender: string;
     desktopOnlyNotice: string;
     zoomLabel: string;
+    svgErrors: {
+      empty: string;
+      noContours: string;
+      openContour: string;
+      mustStartWithM: string;
+      unexpectedChar: string;
+      incomplete: string;
+      limits: string;
+      fontPayload: string;
+      invalid: string;
+    };
   };
   kerning: {
     pairLabel: (left: string, right: string) => string;
@@ -116,6 +128,7 @@ const ES: StudioStrings = {
   paramValueLabel: (label) => `Valor de ${label}`,
   editor: {
     allLetters: 'Todas las letras',
+    toolsLabel: 'Herramientas de punto',
     toolMove: 'Mover',
     toolAdd: 'Añadir punto',
     toolToggle: 'Curva o esquina',
@@ -140,6 +153,17 @@ const ES: StudioStrings = {
     metricDescender: 'Descendente',
     desktopOnlyNotice: 'El editor de puntos requiere una pantalla de al menos 768 px.',
     zoomLabel: 'Ampliación',
+    svgErrors: {
+      empty: 'El trazado SVG está vacío.',
+      noContours: 'El trazado SVG no contiene contornos.',
+      openContour: 'Todos los contornos deben estar cerrados con Z.',
+      mustStartWithM: 'El trazado SVG debe empezar por M o m.',
+      unexpectedChar: 'El trazado SVG contiene un carácter no válido.',
+      incomplete: 'El trazado SVG tiene un comando incompleto o faltan coordenadas.',
+      limits: 'El trazado SVG supera los límites admitidos.',
+      fontPayload: 'No se permite pegar archivos de fuentes.',
+      invalid: 'No se pudo leer el trazado SVG.',
+    },
   },
   kerning: {
     pairLabel: (left, right) => `Espacio entre ${left} y ${right}`,
@@ -213,6 +237,7 @@ const EN: StudioStrings = {
   paramValueLabel: (label) => `${label} value`,
   editor: {
     allLetters: 'All letters',
+    toolsLabel: 'Point tools',
     toolMove: 'Move',
     toolAdd: 'Add point',
     toolToggle: 'Curve or corner',
@@ -237,6 +262,17 @@ const EN: StudioStrings = {
     metricDescender: 'Descender',
     desktopOnlyNotice: 'The point editor requires a screen at least 768 px wide.',
     zoomLabel: 'Zoom',
+    svgErrors: {
+      empty: 'The SVG path is empty.',
+      noContours: 'The SVG path contains no contours.',
+      openContour: 'Every contour must be closed with Z.',
+      mustStartWithM: 'The SVG path must start with M or m.',
+      unexpectedChar: 'The SVG path contains an invalid character.',
+      incomplete: 'The SVG path has an incomplete command or missing numbers.',
+      limits: 'The SVG path exceeds the supported limits.',
+      fontPayload: 'Pasting font files is not allowed.',
+      invalid: 'Could not read the SVG path.',
+    },
   },
   kerning: {
     pairLabel: (left, right) => `Kerning between ${left} and ${right}`,
@@ -300,4 +336,22 @@ export function formatParamValue(value: number, decimals: number, locale: Locale
 export function parseLocalizedNumber(raw: string): number {
   const cleaned = raw.replace(/[°\s]/g, '').replace(',', '.');
   return Number(cleaned);
+}
+
+/**
+ * Translate raw engine SVG path parse / font-sniff errors by error category.
+ */
+export function translateSvgPathError(err: unknown, strings: StudioStrings): string {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  const e = strings.editor.svgErrors;
+  if (/font-face|font file|imported font|binary font|font payload/i.test(msg)) return e.fontPayload;
+  if (/Path data is empty/i.test(msg)) return e.empty;
+  if (/must start with 'M'/i.test(msg)) return e.mustStartWithM;
+  if (/Unexpected (?:character|token)/i.test(msg)) return e.unexpectedChar;
+  if (/missing parameters|Expected number|Trailing comma|Expected arc flag/i.test(msg)) {
+    return e.incomplete;
+  }
+  if (/Non-finite|exceeds limit|Point count exceeds|Path length/i.test(msg)) return e.limits;
+  if (/closed with Z|not closed/i.test(msg)) return e.openContour;
+  return e.invalid;
 }

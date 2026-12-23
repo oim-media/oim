@@ -23,6 +23,7 @@ export interface ProofPanelProps {
   onProofTextChange: (next: string) => void;
   onProofSizeChange: (next: number) => void;
   onSetKerningPair: (left: string, right: string, value: number | null) => void;
+  onAdjustKerningPair: (left: string, right: string, delta: number) => void;
 }
 
 interface PairSlot {
@@ -118,10 +119,12 @@ export function ProofPanel({
   onProofTextChange,
   onProofSizeChange,
   onSetKerningPair,
+  onAdjustKerningPair,
 }: ProofPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [activePair, setActivePair] = useState<{ left: string; right: string } | null>(null);
   const [kernInput, setKernInput] = useState('0');
+  const [kernDirty, setKernDirty] = useState(false);
 
   const { primary, secondary } = useMemo(() => {
     const cpMap = buildCodepointMap(project);
@@ -162,20 +165,26 @@ export function ProofPanel({
 
   useEffect(() => {
     setKernInput(String(currentKern));
+    setKernDirty(false);
   }, [currentKern, activePair]);
 
   const applyKernValue = (nextVal: number | null) => {
     if (!activePair) return;
+    setKernDirty(false);
     onSetKerningPair(activePair.left, activePair.right, nextVal);
   };
 
   const commitKernInput = () => {
+    if (!kernDirty) return;
     const n = Number(kernInput);
     if (!Number.isFinite(n)) {
       setKernInput(String(currentKern));
+      setKernDirty(false);
       return;
     }
-    applyKernValue(Math.round(n));
+    const rounded = Math.round(n);
+    setKernDirty(false);
+    applyKernValue(rounded);
   };
 
   return (
@@ -301,7 +310,7 @@ export function ProofPanel({
               <button
                 key={delta}
                 type="button"
-                onClick={() => applyKernValue(currentKern + delta)}
+                onClick={() => onAdjustKerningPair(activePair.left, activePair.right, delta)}
                 className="h-7 rounded-md border border-[var(--ui-border)] px-2 text-[12px] font-medium tabular-nums hover:bg-[var(--ui-hover)]"
               >
                 {delta}
@@ -311,7 +320,10 @@ export function ProofPanel({
               type="number"
               aria-label={strings.kerning.valueLabel}
               value={kernInput}
-              onChange={(e) => setKernInput(e.target.value)}
+              onChange={(e) => {
+                setKernInput(e.target.value);
+                setKernDirty(true);
+              }}
               onBlur={commitKernInput}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') commitKernInput();
@@ -322,7 +334,7 @@ export function ProofPanel({
               <button
                 key={delta}
                 type="button"
-                onClick={() => applyKernValue(currentKern + delta)}
+                onClick={() => onAdjustKerningPair(activePair.left, activePair.right, delta)}
                 className="h-7 rounded-md border border-[var(--ui-border)] px-2 text-[12px] font-medium tabular-nums hover:bg-[var(--ui-hover)]"
               >
                 +{delta}

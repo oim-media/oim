@@ -4,14 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import {
+  computeContoursBBox,
   contoursToSvgPath,
   parseSvgPathToContours,
   type Contour,
+  type ContourCommand,
   type FontProject,
 } from '@oim-media/font-studio';
 import {
   deletePathNode,
   findNearestSegment,
+  getSegmentStartPoint,
   insertNodeOnSegment,
   moveCommandAnchor,
   moveControlHandle,
@@ -44,17 +47,51 @@ export function editableToContours(cmds: readonly EditablePathCommand[]): Contou
   return parseSvgPathToContours(d);
 }
 
-function findSubpathBounds(cmds: readonly EditablePathCommand[], index: number): {
+interface SubpathInfo {
   start: number;
   end: number;
   closed: boolean;
-} {
+  lastDrawable: number;
+  welded: boolean;
+}
+
+function getSubpathInfo(cmds: readonly EditablePathCommand[], index: number): SubpathInfo {
   let start = index;
   while (start > 0 && cmds[start].type !== 'M') start--;
   let end = index;
   while (end + 1 < cmds.length && cmds[end + 1].type !== 'M') end++;
   const closed = cmds[end]?.type === 'Z';
-  return { start, end, closed };
+  const lastDrawable = closed ? end - 1 : end;
+  const startCmd = cmds[start];
+  const lastCmd = cmds[lastDrawable];
+  const welded =
+    closed &&
+    lastDrawable > start &&
+    startCmd?.type === 'M' &&
+    Boolean(lastCmd) &&
+    lastCmd.type !== 'Z' &&
+    Math.hypot((lastCmd.x ?? 0) - (startCmd.x ?? 0), (lastCmd.y ?? 0) - (startCmd.y ?? 0)) < 0.05;
+  return { start, end, closed, lastDrawable, welded };
+}
+
+/**
+ * Return true when `index` is the duplicate closing vertex of a welded closed subpath
+ * (same coordinates as its `M` anchor), so the canvas renders only one anchor square.
+ */
+export function isWeldedClosingIndex(cmds: readonly EditablePathCommand[], index: number): boolean {
+  const cmd = cmds[index];
+  if (!cmd || cmd.type === 'M' || cmd.type === 'Z') return false;
+  const info = getSubpathInfo(cmds, index);
+  return info.welded && index === info.lastDrawable;
+}
+
+/**
+ * Resolve a welded closing vertex index back to its visible `M` anchor index.
+ */
+export function canonicalAnchorIndex(cmds: readonly EditablePathCommand[], index: number): number {
+  const info = getSubpathInfo(cmds, index);
+  if (info.welded && index === info.lastDrawable) return info.start;
+  return index;
 }
 
 /**
@@ -71,22 +108,13 @@ export function moveGlyphAnchor(
   const target = cmds[index];
   if (!target || target.type === 'Z') return cmds;
 
-  const { start, end, closed } = findSubpathBounds(cmds, index);
-  const lastDrawable = closed ? end - 1 : end;
+  const { start, lastDrawable, welded } = getSubpathInfo(cmds, index);
   const startCmd = cmds[start];
   const lastCmd = cmds[lastDrawable];
 
-  const isWeldedEnd =
-    closed &&
-    lastDrawable > start &&
-    startCmd?.type === 'M' &&
-    lastCmd &&
-    lastCmd.type !== 'Z' &&
-    Math.hypot((lastCmd.x ?? 0) - (startCmd.x ?? 0), (lastCmd.y ?? 0) - (startCmd.y ?? 0)) < 0.05;
-
   let next = moveCommandAnchor(cmds, index, newX, newY);
 
-  if (isWeldedEnd) {
+  if (welded) {
     if (index === start) {
       const dx = newX - (startCmd.x ?? 0);
       const dy = newY - (startCmd.y ?? 0);
@@ -140,20 +168,142 @@ export function toggleGlyphNodeMode(
   cmds: EditablePathCommand[],
   index: number
 ): EditablePathCommand[] {
+  const info = getSubpathInfo(cmds, index);
+  if (info.welded && (index === info.start || index === info.lastDrawable)) {
+    // Toggle on the incoming closing segment (`lastDrawable`) and sync handleMode with `M`
+    const toggled = toggleNodeHandleMode(cmds, info.lastDrawable);
+    const mode = toggled[info.lastDrawable]?.handleMode ?? 'corner';
+    const next = toggled.map((c, idx) => (idx === info.start ? { ...c, handleMode: mode } : c));
+    // When smooth, align closing segment's cp2 with first outgoing segment's cp1 around M
+    const inc = next[info.lastDrawable];
+    const out = next[info.start + 1];
+    if (mode === 'smooth' && inc?.type === 'C' && out?.type === 'C') {
+      const ax = next[info.start].x ?? 0;
+      const ay = next[info.start].y ?? 0;
+      const inDx = ax - (inc.cp2x ?? ax);
+      const inDy = ay - (inc.cp2y ?? ay);
+      const outDx = (out.cp1x ?? ax) - ax;
+      const outDy = (out.cp1y ?? ay) - ay;
+      const avgDx = (inDx + outDx) / 2;
+      const avgDy = (inDy + outDy) / 2;
+      if (Math.hypot(avgDx, avgDy) > 1e-3) {
+        next[info.lastDrawable] = { ...inc, cp2x: ax - avgDx, cp2y: ay - avgDy };
+        next[info.start + 1] = { ...out, cp1x: ax + avgDx, cp1y: ay + avgDy };
+      }
+    }
+    return next;
+  }
   return toggleNodeHandleMode(cmds, index);
 }
 
+/**
+ * Delete a node from a contour while preserving all remaining vertices and smooth curves.
+ * On welded closed subpaths, deleting either `M` or its closing duplicate removes both
+ * copies and reconnects the previous vertex smoothly to the next vertex.
+ */
 export function deleteGlyphNode(
   cmds: EditablePathCommand[],
   index: number
 ): EditablePathCommand[] {
-  const { start, end } = findSubpathBounds(cmds, index);
-  const subpathAnchors = cmds
-    .slice(start, end + 1)
-    .filter((c) => c.type !== 'Z').length;
-  // Never collapse a closed contour below 3 anchors
-  if (subpathAnchors <= 3) return cmds;
+  const target = cmds[index];
+  if (!target || target.type === 'Z') return cmds;
+
+  const { start, end, lastDrawable, welded } = getSubpathInfo(cmds, index);
+  const distinctAnchors = welded ? lastDrawable - start : lastDrawable - start + 1;
+  // Never collapse a closed contour below 3 distinct anchors
+  if (distinctAnchors <= 3) return cmds;
+
+  if (welded && (index === start || index === lastDrawable)) {
+    const seg1 = cmds[start + 1];
+    const segLast = cmds[lastDrawable];
+    const p1x = seg1.x ?? 0;
+    const p1y = seg1.y ?? 0;
+    const prevStart = getSegmentStartPoint(cmds, lastDrawable);
+
+    const newMove: EditablePathCommand = {
+      id: cmds[start].id,
+      type: 'M',
+      x: p1x,
+      y: p1y,
+      handleMode: seg1.handleMode ?? 'corner',
+    };
+
+    const newClosing: EditablePathCommand =
+      segLast.type === 'C' || seg1.type === 'C'
+        ? {
+            id: segLast.id,
+            type: 'C',
+            cp1x:
+              segLast.type === 'C' && segLast.cp1x !== undefined
+                ? segLast.cp1x
+                : prevStart.x + (p1x - prevStart.x) / 3,
+            cp1y:
+              segLast.type === 'C' && segLast.cp1y !== undefined
+                ? segLast.cp1y
+                : prevStart.y + (p1y - prevStart.y) / 3,
+            cp2x:
+              seg1.type === 'C' && seg1.cp2x !== undefined
+                ? seg1.cp2x
+                : prevStart.x + ((p1x - prevStart.x) * 2) / 3,
+            cp2y:
+              seg1.type === 'C' && seg1.cp2y !== undefined
+                ? seg1.cp2y
+                : prevStart.y + ((p1y - prevStart.y) * 2) / 3,
+            x: p1x,
+            y: p1y,
+            handleMode: seg1.handleMode ?? 'smooth',
+          }
+        : {
+            id: segLast.id,
+            type: 'L',
+            x: p1x,
+            y: p1y,
+            handleMode: 'corner',
+          };
+
+    const middle = cmds.slice(start + 2, lastDrawable);
+    return [...cmds.slice(0, start), newMove, ...middle, newClosing, cmds[end], ...cmds.slice(end + 1)];
+  }
+
   return deletePathNode(cmds, index);
+}
+
+/**
+ * Flip a pasted SVG path from Y-down to font Y-up, scale uniformly to match the replaced
+ * glyph's vertical bounds (preserving aspect ratio), and place its left edge at `targetLsb`.
+ */
+export function normalizePastedSvgContours(
+  contours: readonly Contour[],
+  targetBox: { minY: number; maxY: number },
+  targetLsb: number
+): Contour[] {
+  const srcBox = computeContoursBBox(contours);
+  if (!srcBox) return [...contours];
+  const srcW = srcBox.maxX - srcBox.minX;
+  const srcH = srcBox.maxY - srcBox.minY;
+  const dstH = Math.max(10, targetBox.maxY - targetBox.minY);
+  const scale = srcH > 1e-3 ? dstH / srcH : srcW > 1e-3 ? dstH / srcW : 1;
+
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const mapX = (x: number) => round2(targetLsb + (x - srcBox.minX) * scale);
+  const mapY = (y: number) => round2(targetBox.minY + (srcBox.maxY - y) * scale);
+
+  return contours.map((c) => ({
+    commands: c.commands.map((cmd): ContourCommand => {
+      if (cmd.type === 'Z') return { type: 'Z' };
+      if (cmd.type === 'M') return { type: 'M', x: mapX(cmd.x), y: mapY(cmd.y) };
+      if (cmd.type === 'L') return { type: 'L', x: mapX(cmd.x), y: mapY(cmd.y) };
+      return {
+        type: 'C',
+        cp1x: mapX(cmd.cp1x),
+        cp1y: mapY(cmd.cp1y),
+        cp2x: mapX(cmd.cp2x),
+        cp2y: mapY(cmd.cp2y),
+        x: mapX(cmd.x),
+        y: mapY(cmd.y),
+      };
+    }),
+  }));
 }
 
 /**

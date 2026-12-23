@@ -3,20 +3,18 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   contoursToSvgPath,
   getKerningValue,
   resolveGlyphContours,
   type FontProject,
 } from '@oim-media/font-studio';
-import {
-  getSegmentStartPoint,
-  serializeCommandsToPath,
-  type EditablePathCommand,
-} from '@oim-media/svg-studio';
+import { serializeCommandsToPath, type EditablePathCommand } from '@oim-media/svg-studio';
 import { getNeighborGlyphs, type GlyphTool } from '../glyph-editor-model';
 import type { StudioStrings } from '../i18n';
+import { useGlyphCanvasDrag } from '../useGlyphCanvasDrag';
+import { GlyphEditorNodes } from './GlyphEditorNodes';
 
 export interface GlyphEditorCanvasProps {
   project: FontProject;
@@ -27,6 +25,7 @@ export interface GlyphEditorCanvasProps {
   zoomPercent: number;
   readOnlyComposite: boolean;
   strings: StudioStrings;
+  onZoomChange: (nextZoom: number) => void;
   onSelectNode: (index: number | null) => void;
   onMoveAnchorLive: (index: number, x: number, y: number) => void;
   onMoveHandleLive: (index: number, handle: 'cp1' | 'cp2', x: number, y: number) => void;
@@ -37,11 +36,6 @@ export interface GlyphEditorCanvasProps {
   onSidebearingDragCommit: (side: 'left' | 'right', deltaX: number) => void;
 }
 
-type DragMode =
-  | { kind: 'anchor'; index: number }
-  | { kind: 'handle'; index: number; handle: 'cp1' | 'cp2' }
-  | { kind: 'bearing'; side: 'left' | 'right'; startFontX: number };
-
 export function GlyphEditorCanvas({
   project,
   glyphName,
@@ -51,6 +45,7 @@ export function GlyphEditorCanvas({
   zoomPercent,
   readOnlyComposite,
   strings,
+  onZoomChange,
   onSelectNode,
   onMoveAnchorLive,
   onMoveHandleLive,
@@ -60,9 +55,24 @@ export function GlyphEditorCanvas({
   onDeleteNode,
   onSidebearingDragCommit,
 }: GlyphEditorCanvasProps) {
+  const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const dragRef = useRef<DragMode | null>(null);
-  const movedRef = useRef(false);
+  const [viewportSize, setViewportSize] = useState({ width: 1136, height: 720 });
+  const panRef = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const sync = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) setViewportSize({ width: r.width, height: r.height });
+    };
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const glyph = project.glyphs[glyphName];
   const adv = glyph?.advanceWidth ?? 550;
@@ -84,70 +94,81 @@ export function GlyphEditorCanvas({
 
   const activePathD = useMemo(() => serializeCommandsToPath(commands, 2), [commands]);
 
-  // Coordinate space: center the active glyph horizontally with room for both neighbors
   const scale = zoomPercent / 100;
   const vbWidth = Math.round(1760 / scale);
   const vbHeight = Math.round(1260 / scale);
   const centerX = adv / 2;
   const centerY = (capHeight + descender) / 2;
-  // In SVG Y-down coords, font point (fx, fy) maps to (fx, -fy) inside <g transform="scale(1,-1)">
-  const vbMinX = Math.round(centerX - vbWidth / 2);
-  const vbMinY = Math.round(-centerY - vbHeight / 2);
 
-  const clientToFont = (clientX: number, clientY: number): { x: number; y: number } => {
-    const svg = svgRef.current;
-    if (!svg) return { x: 0, y: 0 };
-    const rect = svg.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return { x: 0, y: 0 };
-    // Account for preserveAspectRatio="xMidYMid meet"
-    const s = Math.min(rect.width / vbWidth, rect.height / vbHeight);
-    const renderedW = vbWidth * s;
-    const renderedH = vbHeight * s;
-    const offsetX = rect.left + (rect.width - renderedW) / 2;
-    const offsetY = rect.top + (rect.height - renderedH) / 2;
-    const svgX = vbMinX + (clientX - offsetX) / s;
-    const svgY = vbMinY + (clientY - offsetY) / s;
-    return { x: Math.round(svgX), y: Math.round(-svgY) };
-  };
+  const getScaleAndOffsets = useCallback(() => {
+    const rect = svgRef.current?.getBoundingClientRect();
+    const w = rect && rect.width > 0 ? rect.width : viewportSize.width;
+    const h = rect && rect.height > 0 ? rect.height : viewportSize.height;
+    const left = rect ? rect.left : 0;
+    const top = rect ? rect.top : 0;
+    const s = Math.min(w / vbWidth, h / vbHeight);
+    return {
+      s,
+      offsetX: left + (w - vbWidth * s) / 2,
+      offsetY: top + (h - vbHeight * s) / 2,
+      height: h,
+    };
+  }, [vbWidth, vbHeight, viewportSize.width, viewportSize.height]);
 
-  const handleSvgPointerMove = (ev: React.PointerEvent<SVGSVGElement>) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const pt = clientToFont(ev.clientX, ev.clientY);
-    movedRef.current = true;
-    if (drag.kind === 'anchor') {
-      onMoveAnchorLive(drag.index, pt.x, pt.y);
-    } else if (drag.kind === 'handle') {
-      onMoveHandleLive(drag.index, drag.handle, pt.x, pt.y);
-    }
-  };
+  const clientToFontFloat = useCallback(
+    (clientX: number, clientY: number): { x: number; y: number } => {
+      const { s, offsetX, offsetY } = getScaleAndOffsets();
+      if (s <= 0) return { x: 0, y: 0 };
+      const curVbMinX = Math.round(centerX + panRef.current.x - vbWidth / 2);
+      const curVbMinY = Math.round(-centerY + panRef.current.y - vbHeight / 2);
+      const svgX = curVbMinX + (clientX - offsetX) / s;
+      const svgY = curVbMinY + (clientY - offsetY) / s;
+      return { x: svgX, y: -svgY };
+    },
+    [getScaleAndOffsets, centerX, centerY, vbWidth, vbHeight]
+  );
 
-  const handleSvgPointerUp = (ev: React.PointerEvent<SVGSVGElement>) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    dragRef.current = null;
-    if (drag.kind === 'bearing') {
-      const pt = clientToFont(ev.clientX, ev.clientY);
-      const dx = Math.round(pt.x - drag.startFontX);
-      if (dx !== 0) onSidebearingDragCommit(drag.side, dx);
-    } else if (movedRef.current) {
-      onCommitOutlineDrag();
-    }
-    movedRef.current = false;
-  };
+  const {
+    pan,
+    isPanning,
+    bearingPreview,
+    startDrag,
+    finishDrag,
+    handleSvgPointerDown,
+    handleSvgPointerMove,
+  } = useGlyphCanvasDrag({
+    svgRef,
+    glyphName,
+    tool,
+    zoomPercent,
+    readOnlyComposite,
+    getScaleAndOffsets,
+    clientToFontFloat,
+    onZoomChange,
+    onMoveAnchorLive,
+    onMoveHandleLive,
+    onCommitOutlineDrag,
+    onSidebearingDragCommit,
+  });
+  panRef.current = pan;
+
+  const vbMinX = Math.round(centerX + pan.x - vbWidth / 2);
+  const vbMinY = Math.round(-centerY + pan.y - vbHeight / 2);
 
   const handleCanvasClick = (ev: React.MouseEvent<SVGSVGElement>) => {
-    if (readOnlyComposite) return;
-    if (tool === 'add') {
-      const pt = clientToFont(ev.clientX, ev.clientY);
-      onInsertAtPoint(pt.x, pt.y);
-    }
+    if (readOnlyComposite || tool !== 'add') return;
+    const pt = clientToFontFloat(ev.clientX, ev.clientY);
+    onInsertAtPoint(Math.round(pt.x), Math.round(pt.y));
   };
 
+  const leftDelta = bearingPreview?.side === 'left' ? bearingPreview.deltaX : 0;
+  const rightDelta = bearingPreview?.side === 'right' ? bearingPreview.deltaX : 0;
   const nodeSize = Math.round(13 / scale);
   const handleRadius = Math.round(6.5 / scale);
-  const guideTop = -ascender - 140;
-  const guideBottom = -descender + 140;
+  const guideTop = -ascender - 260;
+  const guideBottom = -descender + 260;
+  const lineMinX = vbMinX - vbWidth * 2;
+  const lineMaxX = vbMinX + vbWidth * 3;
 
   const metricGuides = [
     { y: capHeight, label: strings.editor.metricCap },
@@ -156,48 +177,48 @@ export function GlyphEditorCanvas({
     { y: descender, label: strings.editor.metricDescender },
   ];
 
+  const viewS = Math.min(viewportSize.width / vbWidth, viewportSize.height / vbHeight);
+  const viewOffsetY = (viewportSize.height - vbHeight * viewS) / 2;
+
   return (
-    <div className="relative flex-1 overflow-hidden bg-[var(--ui-bg)] select-none">
+    <div ref={wrapRef} className="relative flex-1 overflow-hidden bg-[var(--ui-bg)] select-none">
       <svg
         ref={svgRef}
         viewBox={`${vbMinX} ${vbMinY} ${vbWidth} ${vbHeight}`}
         preserveAspectRatio="xMidYMid meet"
+        onPointerDown={handleSvgPointerDown}
         onPointerMove={handleSvgPointerMove}
-        onPointerUp={handleSvgPointerUp}
-        onPointerCancel={handleSvgPointerUp}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
         onClick={handleCanvasClick}
-        className={`h-full w-full ${tool === 'add' && !readOnlyComposite ? 'cursor-crosshair' : 'cursor-default'}`}
+        className={`h-full w-full ${
+          tool === 'add' && !readOnlyComposite
+            ? 'cursor-crosshair'
+            : isPanning
+              ? 'cursor-grabbing'
+              : 'cursor-default'
+        }`}
       >
-        {/* Horizontal metric guides */}
+        {/* Edge-to-edge horizontal metric guides */}
         {metricGuides.map((m) => (
-          <g key={m.label}>
-            <line
-              x1={vbMinX}
-              x2={vbMinX + vbWidth}
-              y1={-m.y}
-              y2={-m.y}
-              stroke="var(--ui-border-strong)"
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
-            />
-            <text
-              x={vbMinX + Math.round(18 / scale)}
-              y={-m.y - Math.round(8 / scale)}
-              fill="var(--ui-fg-muted)"
-              fontSize={Math.round(16 / scale)}
-              fontFamily="var(--font-sans)"
-            >
-              {m.label}
-            </text>
-          </g>
+          <line
+            key={m.label}
+            x1={lineMinX}
+            x2={lineMaxX}
+            y1={-m.y}
+            y2={-m.y}
+            stroke="var(--ui-border-strong)"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
         ))}
 
         {/* Flanking gray neighbor glyphs & active glyph inside Y-up transform */}
         <g transform="scale(1,-1)">
-          <g transform={`translate(${leftX}, 0)`}>
+          <g transform={`translate(${leftX + leftDelta}, 0)`}>
             <path d={leftPath} fill="#d4d4d8" />
           </g>
-          <g transform={`translate(${rightX}, 0)`}>
+          <g transform={`translate(${rightX + rightDelta}, 0)`}>
             <path d={rightPath} fill="#d4d4d8" />
           </g>
           <path
@@ -209,9 +230,9 @@ export function GlyphEditorCanvas({
           />
         </g>
 
-        {/* Draggable dashed sidebearing lines (x = 0 and x = advanceWidth) */}
+        {/* Draggable dashed sidebearing lines */}
         {(['left', 'right'] as const).map((side) => {
-          const x = side === 'left' ? 0 : adv;
+          const x = side === 'left' ? leftDelta : adv + rightDelta;
           return (
             <g key={side}>
               <line
@@ -236,9 +257,17 @@ export function GlyphEditorCanvas({
                 data-bearing={side}
                 onPointerDown={(ev) => {
                   ev.stopPropagation();
-                  (ev.currentTarget as Element).setPointerCapture?.(ev.pointerId);
-                  const pt = clientToFont(ev.clientX, ev.clientY);
-                  dragRef.current = { kind: 'bearing', side, startFontX: pt.x };
+                  const pt = clientToFontFloat(ev.clientX, ev.clientY);
+                  startDrag({
+                    kind: 'bearing',
+                    side,
+                    pointerId: ev.pointerId,
+                    startClientX: ev.clientX,
+                    startClientY: ev.clientY,
+                    startFontX: pt.x,
+                    deltaX: 0,
+                    activated: false,
+                  });
                 }}
               />
             </g>
@@ -247,121 +276,74 @@ export function GlyphEditorCanvas({
 
         {/* Bezier control handles & on-curve anchor nodes */}
         {!readOnlyComposite && (
-          <g transform="scale(1,-1)">
-            {/* Control handle tangent lines + circles */}
-            {commands.map((cmd, idx) => {
-              if (cmd.type !== 'C' && cmd.type !== 'Q') return null;
-              const start = getSegmentStartPoint(commands, idx);
-              const ex = cmd.x ?? start.x;
-              const ey = cmd.y ?? start.y;
-              return (
-                <g key={`h-${idx}`}>
-                  {cmd.cp1x !== undefined && cmd.cp1y !== undefined && (
-                    <>
-                      <line
-                        x1={start.x}
-                        y1={start.y}
-                        x2={cmd.cp1x}
-                        y2={cmd.cp1y}
-                        stroke="var(--ui-hand-dot)"
-                        strokeWidth={1.1}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                      <circle
-                        cx={cmd.cp1x}
-                        cy={cmd.cp1y}
-                        r={handleRadius}
-                        fill="var(--ui-surface)"
-                        stroke="var(--ui-hand-dot)"
-                        strokeWidth={1.5}
-                        vectorEffect="non-scaling-stroke"
-                        className="cursor-grab"
-                        data-handle={`cp1-${idx}`}
-                        onPointerDown={(ev) => {
-                          ev.stopPropagation();
-                          if (tool !== 'move') return;
-                          onSelectNode(idx > 0 ? idx - 1 : idx);
-                          dragRef.current = { kind: 'handle', index: idx, handle: 'cp1' };
-                          movedRef.current = false;
-                        }}
-                      />
-                    </>
-                  )}
-                  {cmd.type === 'C' && cmd.cp2x !== undefined && cmd.cp2y !== undefined && (
-                    <>
-                      <line
-                        x1={ex}
-                        y1={ey}
-                        x2={cmd.cp2x}
-                        y2={cmd.cp2y}
-                        stroke="var(--ui-hand-dot)"
-                        strokeWidth={1.1}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                      <circle
-                        cx={cmd.cp2x}
-                        cy={cmd.cp2y}
-                        r={handleRadius}
-                        fill="var(--ui-surface)"
-                        stroke="var(--ui-hand-dot)"
-                        strokeWidth={1.5}
-                        vectorEffect="non-scaling-stroke"
-                        className="cursor-grab"
-                        data-handle={`cp2-${idx}`}
-                        onPointerDown={(ev) => {
-                          ev.stopPropagation();
-                          if (tool !== 'move') return;
-                          onSelectNode(idx);
-                          dragRef.current = { kind: 'handle', index: idx, handle: 'cp2' };
-                          movedRef.current = false;
-                        }}
-                      />
-                    </>
-                  )}
-                </g>
-              );
-            })}
-
-            {/* On-curve anchor squares */}
-            {commands.map((cmd, idx) => {
-              if (cmd.type === 'Z' || cmd.x === undefined || cmd.y === undefined) return null;
-              const isSelected = selectedIndex === idx;
-              return (
-                <rect
-                  key={`a-${idx}`}
-                  x={cmd.x - nodeSize / 2}
-                  y={cmd.y - nodeSize / 2}
-                  width={nodeSize}
-                  height={nodeSize}
-                  rx={1.5}
-                  fill={isSelected ? 'var(--ui-hand-dot)' : 'var(--ui-surface)'}
-                  stroke="var(--ui-hand-dot)"
-                  strokeWidth={1.6}
-                  vectorEffect="non-scaling-stroke"
-                  className="cursor-pointer"
-                  data-node-index={idx}
-                  onPointerDown={(ev) => {
-                    ev.stopPropagation();
-                    if (tool === 'delete') {
-                      onDeleteNode(idx);
-                      return;
-                    }
-                    if (tool === 'toggle') {
-                      onToggleNode(idx);
-                      return;
-                    }
-                    onSelectNode(idx);
-                    if (tool === 'move') {
-                      dragRef.current = { kind: 'anchor', index: idx };
-                      movedRef.current = false;
-                    }
-                  }}
-                />
-              );
-            })}
-          </g>
+          <GlyphEditorNodes
+            commands={commands}
+            selectedIndex={selectedIndex}
+            tool={tool}
+            nodeSize={nodeSize}
+            handleRadius={handleRadius}
+            onStartHandleDrag={(ev, cmdIndex, handle, anchorToSelect, originX, originY) => {
+              onSelectNode(anchorToSelect);
+              const pt = clientToFontFloat(ev.clientX, ev.clientY);
+              startDrag({
+                kind: 'handle',
+                index: cmdIndex,
+                handle,
+                pointerId: ev.pointerId,
+                startClientX: ev.clientX,
+                startClientY: ev.clientY,
+                startFontX: pt.x,
+                startFontY: pt.y,
+                originX,
+                originY,
+                activated: false,
+              });
+            }}
+            onAnchorPointerDown={(ev, idx, originX, originY) => {
+              ev.stopPropagation();
+              if (tool === 'delete') {
+                onDeleteNode(idx);
+                return;
+              }
+              if (tool === 'toggle') {
+                onToggleNode(idx);
+                return;
+              }
+              onSelectNode(idx);
+              if (tool === 'move') {
+                const pt = clientToFontFloat(ev.clientX, ev.clientY);
+                startDrag({
+                  kind: 'anchor',
+                  index: idx,
+                  pointerId: ev.pointerId,
+                  startClientX: ev.clientX,
+                  startClientY: ev.clientY,
+                  startFontX: pt.x,
+                  startFontY: pt.y,
+                  originX,
+                  originY,
+                  activated: false,
+                });
+              }
+            }}
+          />
         )}
       </svg>
+
+      {/* Fixed 12 px screen-space metric labels along the left edge */}
+      {metricGuides.map((m) => {
+        const topPx = viewOffsetY + (-m.y - vbMinY) * viewS - 16;
+        if (topPx < 2 || topPx > viewportSize.height - 16) return null;
+        return (
+          <span
+            key={m.label}
+            style={{ top: `${Math.round(topPx)}px` }}
+            className="pointer-events-none absolute left-3 text-[12px] leading-none text-[var(--ui-fg-muted)]"
+          >
+            {m.label}
+          </span>
+        );
+      })}
     </div>
   );
 }

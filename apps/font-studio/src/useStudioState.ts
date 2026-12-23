@@ -306,7 +306,7 @@ export function useStudioState({
     proofTextRef,
     getWeightProject,
     withWeightProject,
-    runOnce: engine.runOnce,
+    enqueueMutation: engine.enqueueMutation,
     commitDocumentState,
   });
 

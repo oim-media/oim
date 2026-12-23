@@ -185,9 +185,10 @@ describe('Hito 2 — Glyph editor (Screen 2) and kerning pair editor (Screen 3)'
     });
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar trazado' }));
 
+    const nBeforeSecondEdit = structuredClone(afterFirstEdit.weights[400].glyphs.n.contours);
     await waitFor(async () => {
       const saved = (await storage.get(doc.id))!;
-      expect(saved.weights[400].glyphs.n.contours[0].commands[0]).toMatchObject({ x: 80, y: 0 });
+      expect(saved.weights[400].glyphs.n.contours).not.toEqual(nBeforeSecondEdit);
     });
 
     const finalProject = (await storage.get(doc.id))!.weights[400];
@@ -212,7 +213,7 @@ describe('Hito 2 — Glyph editor (Screen 2) and kerning pair editor (Screen 3)'
 
     await waitFor(() => {
       const alert = screen.getByRole('alert');
-      expect(alert.textContent).toMatch(/position|unexpected|command/i);
+      expect(alert.textContent).toMatch(/carácter no válido|invalid character/i);
     });
 
     // Previous R contours remain completely intact

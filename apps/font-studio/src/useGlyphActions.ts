@@ -4,11 +4,25 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useCallback } from 'react';
-import type { Contour, FontProject } from '@oim-media/font-studio';
+import { getKerningValue, type Contour, type FontProject } from '@oim-media/font-studio';
 import type { StudioDocument, WeightKey } from './document';
-import type { EngineOutcome, EngineWorkerPayload } from './engine-client';
+import type { EngineFailure, EngineWorkerPayload, QueuedMutationJob } from './engine-client';
 import { pushHistory, type HistoryState } from './history';
 import type { HistorySnapshot } from './useDocumentActions';
+
+export interface GlyphMutationResult {
+  ok: boolean;
+  error?: string;
+}
+
+export interface SaveGlyphOptions {
+  advanceWidth?: number;
+  leftSideBearing?: number;
+  rightSideBearing?: number;
+  preserveOrder?: boolean;
+  coalesceKey?: string;
+  onSettled?: (ok: boolean) => void;
+}
 
 export interface GlyphActionsDeps {
   historyRef: React.MutableRefObject<HistoryState<HistorySnapshot> | null>;
@@ -22,7 +36,9 @@ export interface GlyphActionsDeps {
     project: FontProject,
     proofText: string
   ) => StudioDocument;
-  runOnce: (payload: EngineWorkerPayload) => Promise<EngineOutcome>;
+  enqueueMutation: (
+    job: Omit<QueuedMutationJob, 'kind' | 'onError'> & { onError?: (failure: EngineFailure) => void }
+  ) => void;
   commitDocumentState: (
     updater: (prev: HistoryState<HistorySnapshot>) => HistoryState<HistorySnapshot>
   ) => void;
@@ -30,7 +46,8 @@ export interface GlyphActionsDeps {
 
 /**
  * Dispatches glyph outline, sidebearing, component-detach, reset, and kerning pair
- * mutations to the Web Worker and commits each result to the originating document/weight.
+ * mutations through the shared FIFO worker queue, resolving each job's base project
+ * right when it runs and committing strictly to the originating `(docId, weight)`.
  */
 export function useGlyphActions({
   historyRef,
@@ -39,30 +56,68 @@ export function useGlyphActions({
   proofTextRef,
   getWeightProject,
   withWeightProject,
-  runOnce,
+  enqueueMutation,
   commitDocumentState,
 }: GlyphActionsDeps) {
   const runWeightMutation = useCallback(
-    (buildPayload: (project: FontProject) => EngineWorkerPayload) => {
+    (
+      buildPayload: (project: FontProject) => EngineWorkerPayload,
+      options?: { coalesceKey?: string; onSettled?: (ok: boolean) => void }
+    ): Promise<GlyphMutationResult> => {
       const h = historyRef.current;
-      if (!h) return;
+      if (!h) {
+        options?.onSettled?.(false);
+        return Promise.resolve({ ok: false, error: 'No active document' });
+      }
       const targetDocId = h.present.doc.id;
       const targetWeight = weightRef.current;
-      const project = getWeightProject(h.present.doc, targetWeight);
-      void runOnce(buildPayload(project)).then((outcome) => {
-        if (!outcome.ok || activeDocIdRef.current !== targetDocId) return;
-        commitDocumentState((prev) => {
-          if (prev.present.doc.id !== targetDocId) return prev;
-          const nextDoc = withWeightProject(
-            prev.present.doc,
-            targetWeight,
-            outcome.project,
-            proofTextRef.current
-          );
-          return pushHistory(prev, {
-            doc: nextDoc,
-            validations: { ...prev.present.validations, [targetWeight]: outcome.validation },
-          });
+
+      return new Promise<GlyphMutationResult>((resolve) => {
+        let settled = false;
+        const finish = (res: GlyphMutationResult) => {
+          if (settled) return;
+          settled = true;
+          options?.onSettled?.(res.ok);
+          resolve(res);
+        };
+
+        enqueueMutation({
+          docId: targetDocId,
+          weight: targetWeight,
+          coalesceKey: options?.coalesceKey,
+          resolveBaseProject: () => {
+            if (activeDocIdRef.current !== targetDocId) return null;
+            const cur = historyRef.current;
+            if (!cur || cur.present.doc.id !== targetDocId) return null;
+            return getWeightProject(cur.present.doc, targetWeight);
+          },
+          buildPayload,
+          onSuccess: (project, validation) => {
+            if (activeDocIdRef.current !== targetDocId) {
+              finish({ ok: false });
+              return;
+            }
+            commitDocumentState((prev) => {
+              if (prev.present.doc.id !== targetDocId) return prev;
+              const nextDoc = withWeightProject(
+                prev.present.doc,
+                targetWeight,
+                project,
+                proofTextRef.current
+              );
+              return pushHistory(prev, {
+                doc: nextDoc,
+                validations: { ...prev.present.validations, [targetWeight]: validation },
+              });
+            });
+            finish({ ok: true });
+          },
+          onError: (failure) => {
+            finish({ ok: false, error: failure.message });
+          },
+          onSettled: (ok) => {
+            finish({ ok });
+          },
         });
       });
     },
@@ -70,7 +125,7 @@ export function useGlyphActions({
       historyRef,
       weightRef,
       getWeightProject,
-      runOnce,
+      enqueueMutation,
       activeDocIdRef,
       commitDocumentState,
       withWeightProject,
@@ -79,15 +134,24 @@ export function useGlyphActions({
   );
 
   const onSaveGlyphContours = useCallback(
-    (glyphName: string, contours: Contour[], advanceWidth?: number, preserveOrder = false) =>
-      runWeightMutation((project) => ({
-        type: 'save-glyph',
-        project,
-        glyphName,
-        contours,
-        advanceWidth,
-        preserveOrder,
-      })),
+    (glyphName: string, contours: Contour[], options?: SaveGlyphOptions) =>
+      runWeightMutation(
+        (project) => ({
+          type: 'save-glyph',
+          project,
+          glyphName,
+          contours,
+          ...(options?.advanceWidth !== undefined ? { advanceWidth: options.advanceWidth } : {}),
+          ...(options?.leftSideBearing !== undefined
+            ? { leftSideBearing: options.leftSideBearing }
+            : {}),
+          ...(options?.rightSideBearing !== undefined
+            ? { rightSideBearing: options.rightSideBearing }
+            : {}),
+          preserveOrder: options?.preserveOrder ?? false,
+        }),
+        { coalesceKey: options?.coalesceKey, onSettled: options?.onSettled }
+      ),
     [runWeightMutation]
   );
 
@@ -127,6 +191,15 @@ export function useGlyphActions({
     [runWeightMutation]
   );
 
+  const onAdjustKerningPair = useCallback(
+    (left: string, right: string, delta: number) =>
+      runWeightMutation((project) => {
+        const current = getKerningValue(project, left, right);
+        return { type: 'set-kerning-pair', project, left, right, value: current + delta };
+      }),
+    [runWeightMutation]
+  );
+
   return {
     onSaveGlyphContours,
     onSetSidebearings,
@@ -134,5 +207,6 @@ export function useGlyphActions({
     onResetGlyph,
     onDetachGlyph,
     onSetKerningPair,
+    onAdjustKerningPair,
   };
 }

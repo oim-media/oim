@@ -214,7 +214,7 @@ importers:
   packages/font-studio:
     dependencies:
       '@oim-media/svg-studio':
-        specifier: workspace:0.1.1
+        specifier: workspace:0.1.2
         version: link:../svg-studio
       fflate:
         specifier: 0.8.4

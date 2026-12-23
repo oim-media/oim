@@ -6,6 +6,7 @@ DOM-free, network-free, filesystem-free TypeScript engine for designing, validat
 
 - **Schema & charsets (`src/schema/`)**: Versioned `FontProject` (`schemaVersion: 1`, 1000 UPM, Y-up) with `basic`, `spanish`, and `latin` (197 glyphs) character sets plus `.notdef`.
 - **Parametric & custom geometry (`src/geometry/`)**: Generates an editable continuous-contour base alphabet directly from design parameters (`verticalStem`, `horizontalStem`, `contrast`, `serif`, `cornerRadius`, `slant`, `overshoot`), supports hand-drawn SVG `d` paths (`M L H V C S Q T A Z`) with a strict grammar validator, reusable anchored components (`n` -> `h`/`m`/`u`, diacritics), booleans (`path-bool`) with post-rounding validation, and stroke expansion.
+- **Sample image (`renderSamplePng`)**: the alphabet and a line of text as a grayscale PNG, drawn without a DOM or a browser.
 - **Spacing & kerning (`src/spacing/`)**: Automatic silhouette-based sidebearings, optical pair/class kerning, and an exact 2D polygon anti-collision pass preventing touching glyph pairs.
 - **Deterministic export (`src/export/`)**:
   - OpenType CFF (`.otf`) via `opentype.js` with a custom binary `GPOS` writer (`DFLT` + `latn`, `kern`, PairPos Format 1 & 2, Extension Positioning LookupType 9 past 16-bit offsets), `OS/2` (`fsType = 0`), fixed `head` timestamps, and full `name` records (no `meta` table).
@@ -59,6 +60,14 @@ const bundle = await exportFontBundle(project, {
 - **Upstream `@oim-media/svg-studio` parser note**: `parsePathToCommands` from `@oim-media/svg-studio@0.1.1` is permissive (silently accepts partial/malformed paths, drops compact arc flags like `A50 50 0 01100 0`, allows `Infinity` via `1e999`, and attaches global-counter `id`s). `src/geometry/svg-path.ts` validates with a strict grammar first, expands compact arc flags, and strips all `id` fields before entering project data.
 - **Max binary size**: Exported OTF, WOFF, and WOFF2 files are capped at 2 MB (OIM upload limit).
 
+## Reference catalog
+
+`@oim-media/font-studio/reference-catalog.json` (3.9 MB) holds the shape signatures of 98 popular OFL families, no font files. Load it with `JsonReferenceCatalog.fromJSON`; one check against it takes about 700 ms.
+
+- Among its own 4,753 pairs, 10 are reported as near-identical. Most are relatives or derivatives: Noto Sans / Open Sans, Public Sans / Libre Franklin, Assistant / Source Sans 3, Cairo / Titillium Web, Fira Code / Fira Sans, Nunito Sans / Nunito, Roboto Condensed / Roboto. The other three (Nunito Sans / Mulish, Inter / Geist, Inter / Onest) are very close in shape. Another 243 ask for a review.
+- Of 48 fonts built from very different parameters, none was refused and 2 asked for a review.
+- It does not contain commercial fonts, and passing the check is not legal clearance.
+
 ## Similarity Thresholds & Calibration Data
 
 Thresholds in `DEFAULT_SIMILARITY_THRESHOLDS` were frozen strictly from a 12-font OFL calibration set (`@fontsource/*`) and evaluated once on a disjoint 12-font held-out OFL evaluation set (24 fonts total, 32.83 MB installed as `devDependencies`, zero third-party font files committed).
@@ -103,4 +112,5 @@ Thresholds are intentionally **not** lowered to catch these evasions: doing so w
 - `pnpm --filter @oim-media/font-studio test` — fast unit test suite (no browser, no network).
 - `pnpm --filter @oim-media/font-studio test:browser` — Chromium `@font-face` verification (writes to gitignored `.out/browser/`).
 - `pnpm --filter @oim-media/font-studio calibrate` — full 24-font OFL similarity calibration and held-out evaluation.
+- `pnpm --filter @oim-media/font-studio catalog <folder>` — rebuild `data/reference-catalog.json` from a folder of OFL `.ttf` files (`<slug>.ttf` + `<slug>.json` with the name). Only shape signatures are stored.
 - `pnpm --filter @oim-media/font-studio typecheck` — strict TypeScript check.

@@ -594,6 +594,9 @@ fun OimPlayerView(
                             } else 0.dp
                             val handlesBlurInternally = isLayerBlurHandledInternally(layer)
 
+                            val motionLoop = layer.motionLoop
+                            // No motion asked for: the layer rests in its place (CANONICAL_SPEC_2 3.12).
+                            val looping = motionLoop != null && motionLoop.speedPxSec > 0f && !disableAnimations
                             // [onTop]: the copy that takes the pointer, not one painted under it for its shadow.
                             val paintLayerInstance: @Composable (Float, Boolean, Boolean, OimLayer, Boolean) -> Unit = { copyOffset, mirrorCopy, dropShadow, painted, onTop ->
                                 OimAnchoredLayerBox(
@@ -637,20 +640,26 @@ fun OimPlayerView(
                                                 val alongY = layer.motionLoop?.vertical == true
                                                 val flipScaleX = (if (layer.style.flipX) -1f else 1f) * (if (mirrorCopy && !alongY) -1f else 1f)
                                                 val flipScaleY = (if (layer.style.flipY) -1f else 1f) * (if (mirrorCopy && alongY) -1f else 1f)
-                                                translationX = (if (alongY) 0f else copyOffset) +
+                                                val zoomBy = activeScale * kfState.s * loopAnim.scale * entranceAnim.scale
+                                                val turn = layer.rotationDeg.toFloat() + activeRotation + kfState.r + loopAnim.rotation
+                                                // The loop runs inside the layer's own turn, flip and scale, like the web's track.
+                                                val along = copyOffset * zoomBy * (if (if (alongY) layer.style.flipY else layer.style.flipX) -1f else 1f)
+                                                val heading = Math.toRadians(turn.toDouble() + if (alongY) 90.0 else 0.0)
+                                                translationX = along * kotlin.math.cos(heading).toFloat() +
                                                     (effectiveTiltX * maxParallaxPx * layer.parallaxDepth.toFloat()) +
                                                     (kfState.x * scaleFactor) + loopAnim.offsetX + entranceAnim.offsetX
-                                                translationY = (if (alongY) copyOffset else 0f) +
+                                                translationY = along * kotlin.math.sin(heading).toFloat() +
                                                     (effectiveTiltY * maxParallaxPx * layer.parallaxDepth.toFloat()) +
                                                     (kfState.y * scaleFactor) + loopAnim.offsetY + entranceAnim.offsetY
-                                                scaleX = flipScaleX * activeScale * kfState.s * loopAnim.scale * entranceAnim.scale
-                                                scaleY = flipScaleY * activeScale * kfState.s * loopAnim.scale * entranceAnim.scale
-                                                rotationZ = layer.rotationDeg.toFloat() + activeRotation + kfState.r + loopAnim.rotation
+                                                scaleX = flipScaleX * zoomBy
+                                                scaleY = flipScaleY * zoomBy
+                                                rotationZ = turn
                                                 alpha = ((stateMoves?.opacity(layer) ?: activeAlpha) * kfState.o * loopAnim.alpha * entranceAnim.alpha).coerceIn(0f, 1f)
                                                 if (layerAlphaClipsItsBlur(handlesBlurInternally, layerBlurSigmaPx)) {
                                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                                                 }
                                             }
+                                            .then(if (looping) Modifier.clip(loopTrackShape(layer.motionLoop?.vertical == true, if (mirrorCopy) -copyOffset else copyOffset)) else Modifier)
                                             // Inside the layer's rotation and motion: a tap falls on the drawn figure.
                                             .then(pageStates?.takeIf { stateShown && onTop }?.hoverModifier(layer) ?: Modifier)
                                             .then(
@@ -712,9 +721,7 @@ fun OimPlayerView(
                             }
 
                             val shown = stateMoves?.painted(layer, resolvedPalette) ?: layer
-                            val motionLoop = layer.motionLoop
-                            // No motion asked for: the layer rests in its place (CANONICAL_SPEC_2 3.12).
-                            if (motionLoop != null && motionLoop.speedPxSec > 0f && !disableAnimations) {
+                            if (motionLoop != null && looping) {
                                 // parallaxCss.ts: a lap moves one piece (the layer's width, or its height in a vertical loop) at speedPxSec, with no ceiling.
                                 val share = (((if (motionLoop.vertical) layer.height else layer.width) ?: 100.0) / 100.0).toFloat()
                                 val pieceNaturalPx = share.coerceAtLeast(if (motionLoop.vertical) 0.01f else 0.1f) * (if (motionLoop.vertical) doc.canvas.height else doc.canvas.width)
@@ -738,8 +745,7 @@ fun OimPlayerView(
                                 val step = tile.roundToInt() - 1f
                                 val adjacentOffset = if (motionLoop.forward) -step else step
 
-                                val track = remember(layer, doc.canvas.width, doc.canvas.height) { loopTrackShape(layer, motionLoop.vertical, doc.canvas.width, doc.canvas.height) }
-                                Box(modifier = Modifier.fillMaxSize().clip(track)) {
+                                Box(modifier = Modifier.fillMaxSize()) {
                                     // Each copy's shadow spills onto its neighbour and draws a line where they meet;
                                     // a second pass without shadows repaints the pictures over it.
                                     val passes = if (layer.style.shadowEnabled) listOf(true, false) else listOf(true)
@@ -3384,20 +3390,14 @@ private fun boxShape(layer: OimLayer, naturalWidth: Int, naturalHeight: Int) = a
 }
 
 /**
- * Where a loop shows its copies: inside its layer's box along the way it runs, as the web's track.
- * Across it the canvas is open, so a shadow is not cut.
- * shortcut: a rotated layer is clipped to the canvas only; turn the track if a file needs it.
+ * Where a copy of a loop shows, in the copy's own space: the layer's box, which the copy left by [offset] along the
+ * way it runs, as the web's track. Across it there is room to spare, so a shadow is not cut.
  */
-private fun loopTrackShape(layer: OimLayer, vertical: Boolean, naturalWidth: Int, naturalHeight: Int) = androidx.compose.foundation.shape.GenericShape { size, _ ->
-    val start = ((if (vertical) layer.y else layer.x) / 100.0 * (if (vertical) size.height else size.width)).toFloat()
-    val length = (if (vertical) layer.heightDim else layer.widthDim)
-        ?.resolvePx(size.width, size.height, if (vertical) naturalHeight else naturalWidth, isHorizontal = !vertical)
+private fun loopTrackShape(vertical: Boolean, offset: Float) = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    val spare = (size.width + size.height) * 4f
     addRect(
-        when {
-            length == null || layer.rotationDeg != 0.0 -> androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height)
-            vertical -> androidx.compose.ui.geometry.Rect(0f, start, size.width, start + length)
-            else -> androidx.compose.ui.geometry.Rect(start, 0f, start + length, size.height)
-        }
+        if (vertical) androidx.compose.ui.geometry.Rect(-spare, -offset, size.width + spare, size.height - offset)
+        else androidx.compose.ui.geometry.Rect(-offset, -spare, size.width - offset, size.height + spare)
     )
 }
 

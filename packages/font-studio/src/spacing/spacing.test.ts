@@ -1,0 +1,144 @@
+/**
+ * @license
+ * Copyright (c) 2026 Xue Studios LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { describe, expect, it } from 'vitest';
+import { createFontProject, resolveGlyphContours } from '../geometry/alphabet.js';
+import { computeContoursBBox, flattenContour } from '../geometry/contours.js';
+import { createAldabaDisplayProject } from '../samples/aldaba-display.js';
+import { createExpressiveDripProject } from '../samples/expressive-drip.js';
+import { setGlyphSidebearings } from './metrics.js';
+import {
+  computeExactPairDistance,
+  getKerningValue,
+  measurePairClearance,
+  setKerningClassPair,
+  setKerningPair,
+} from './kerning.js';
+
+describe('automatic spacing and kerning', () => {
+  it('assigns larger sidebearings to straight stems than round and diagonal shapes', () => {
+    const project = createFontProject({
+      familyName: 'Space Test',
+      charset: 'spanish',
+      author: 'Xue Studios LLC',
+    });
+
+    const hLsb = project.glyphs.H.leftSideBearing;
+    const oLsb = project.glyphs.O.leftSideBearing;
+    const aLsb = project.glyphs.A.leftSideBearing;
+
+    expect(hLsb).toBeGreaterThan(oLsb);
+    expect(oLsb).toBeGreaterThanOrEqual(aLsb);
+
+    // Accented glyphs inherit their base glyph advance width.
+    expect(project.glyphs.aacute.advanceWidth).toBe(project.glyphs.a.advanceWidth);
+    expect(project.glyphs.ntilde.advanceWidth).toBe(project.glyphs.n.advanceWidth);
+  });
+
+  it('supports manual sidebearing overrides and marks glyph handEdited', () => {
+    const project = createFontProject({
+      familyName: 'Manual SB',
+      charset: 'basic',
+      author: 'Xue Studios LLC',
+    });
+    setGlyphSidebearings(project, 'H', { leftSideBearing: 95, rightSideBearing: 95 });
+    expect(project.glyphs.H.leftSideBearing).toBe(95);
+    expect(project.glyphs.H.rightSideBearing).toBe(95);
+    expect(project.glyphs.H.handEdited).toBe(true);
+  });
+
+  it('computes negative optical kerning for standard pairs and accented classes', () => {
+    const project = createFontProject({
+      familyName: 'Kern Test',
+      charset: 'spanish',
+      author: 'Xue Studios LLC',
+    });
+
+    for (const [l, r] of [
+      ['A', 'V'],
+      ['V', 'A'],
+      ['T', 'o'],
+      ['T', 'y'],
+      ['L', 'T'],
+      ['P', 'period'],
+    ]) {
+      expect(getKerningValue(project, l, r), `kern ${l}${r}`).toBeLessThan(0);
+    }
+
+    // Class kerning extends to Spanish accented members automatically.
+    expect(getKerningValue(project, 'Aacute', 'V')).toBeLessThan(0);
+    expect(getKerningValue(project, 'T', 'oacute')).toBeLessThan(0);
+
+    // Manual pair and class overrides work cleanly.
+    setKerningPair(project, 'A', 'V', -95);
+    expect(getKerningValue(project, 'A', 'V')).toBe(-95);
+
+    setKerningClassPair(project, 'L_A', 'R_V', -75);
+    expect(getKerningValue(project, 'Aacute', 'V')).toBe(-75);
+    // Individual pair still takes precedence over class pair.
+    expect(getKerningValue(project, 'A', 'V')).toBe(-95);
+  });
+
+  it('prevents any two glyphs from touching across all printable pairs (including f7 and tall pairs)', () => {
+    const projects = [
+      createAldabaDisplayProject(),
+      createExpressiveDripProject().project,
+      createFontProject({
+        familyName: 'Collision Audit',
+        charset: 'spanish',
+        author: 'Xue Studios LLC',
+        params: { serif: 22, contrast: 0.3 },
+      }),
+    ];
+
+    for (const project of projects) {
+      const printable = Object.values(project.glyphs)
+        .filter((g) => g.codepoints.length > 0 && g.name !== '.notdef' && g.name !== 'space' && g.name !== 'nbspace')
+        .map((g) => g.name);
+
+      const bboxes = new Map<string, ReturnType<typeof computeContoursBBox>>();
+      const polys = new Map<string, ReturnType<typeof flattenContour>[]>();
+
+      for (const name of printable) {
+        const contours = resolveGlyphContours(project, name);
+        bboxes.set(name, computeContoursBBox(contours));
+        polys.set(name, contours.map((c) => flattenContour(c, 12)));
+      }
+
+      // Explicitly verify f + 7 and other f + tall combinations have comfortable 2D clearance.
+      const minF7 = project.familyName === 'Gotera Display' ? 40 : 30;
+      expect(measurePairClearance(project, 'f', 'seven'), `${project.familyName} f7`).toBeGreaterThanOrEqual(minF7);
+      expect(measurePairClearance(project, 'f', 'T'), `${project.familyName} fT`).toBeGreaterThanOrEqual(28);
+      expect(measurePairClearance(project, 'f', 'b'), `${project.familyName} fb`).toBeGreaterThanOrEqual(28);
+      expect(measurePairClearance(project, 'f', 'quotedbl'), `${project.familyName} f"`).toBeGreaterThanOrEqual(28);
+
+      const collisions: string[] = [];
+      for (const lName of printable) {
+        const lb = bboxes.get(lName);
+        const lPolys = polys.get(lName);
+        if (!lb || !lPolys || lPolys.length === 0) continue;
+        const lAdv = project.glyphs[lName].advanceWidth;
+        for (const rName of printable) {
+          const rb = bboxes.get(rName);
+          const rPolys = polys.get(rName);
+          if (!rb || !rPolys || rPolys.length === 0) continue;
+          const kern = getKerningValue(project, lName, rName);
+          const xOffset = lAdv + kern;
+          // Fast bbox rejection
+          if (xOffset + rb.minX > lb.maxX + 2) continue;
+          if (rb.minY > lb.maxY + 2 || lb.minY > rb.maxY + 2) continue;
+
+          const clearance = computeExactPairDistance(lPolys, rPolys, xOffset);
+          if (clearance <= 0) {
+            collisions.push(`${lName}+${rName} (clearance=${clearance.toFixed(1)}u, kern=${kern})`);
+          }
+        }
+      }
+
+      expect(collisions, `touching pairs in ${project.familyName}`).toEqual([]);
+    }
+  });
+});

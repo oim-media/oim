@@ -211,6 +211,121 @@ importers:
         specifier: ^4.6.6
         version: 4.6.7
 
+  packages/font-studio:
+    dependencies:
+      '@oim-media/svg-studio':
+        specifier: workspace:0.1.1
+        version: link:../svg-studio
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
+      opentype.js:
+        specifier: 2.0.2
+        version: 2.0.2
+      path-bool:
+        specifier: 1.0.5
+        version: 1.0.5
+      woff2-encoder:
+        specifier: 2.0.0
+        version: 2.0.0
+    devDependencies:
+      '@fontsource/archivo':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/barlow':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/bitter':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/dm-sans':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/inconsolata':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/inter':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource/jetbrains-mono':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/jost':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/karla':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/lato':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/libre-baskerville':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/libre-franklin':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/lora':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/manrope':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource/open-sans':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/outfit':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/playfair-display':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/plus-jakarta-sans':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/poppins':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/pt-sans':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/quicksand':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/space-grotesk':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/urbanist':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/work-sans':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@oim-media/core':
+        specifier: workspace:1.52.0
+        version: link:../core
+      '@types/node':
+        specifier: ^25.9.13
+        version: 25.9.13
+      '@types/opentype.js':
+        specifier: 1.3.10
+        version: 1.3.10
+      fontkit:
+        specifier: 3.1.1
+        version: 3.1.1
+      harfbuzzjs:
+        specifier: 1.6.4
+        version: 1.6.4
+      playwright:
+        specifier: 1.65.2
+        version: 1.65.2
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.0
+        version: 4.1.12(@types/node@25.9.13)(happy-dom@21.0.4)(jsdom@31.1.0)(vite@8.4.2(@types/node@25.9.13)(jiti@2.7.0))
+
   packages/player-oim:
     dependencies:
       '@oim-media/core':
@@ -432,14 +547,83 @@ packages:
       '@noble/hashes':
         optional: true
 
+  '@fontsource/archivo@5.3.1':
+    resolution: {integrity: sha512-SLs+3vQMMo7NFsXwt+gP+ufJnpuCQHRetBGzPqMyIalxUIkb9s2R6KZXIv8SwON8ujPYT4qBAPh3SO8wKm0ffw==}
+
   '@fontsource/asap@5.3.1':
     resolution: {integrity: sha512-54omO2p5E6O923wdTbtXirXFu68yknbWqmDMe73gXRKkDIQY7hSCzR6+A3ssdXfnyphVRMYBMPHgJaEEp85Cbg==}
+
+  '@fontsource/barlow@5.3.1':
+    resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
+
+  '@fontsource/bitter@5.3.1':
+    resolution: {integrity: sha512-1W3jWjjZ/fELGhwpdgWOfjqe58svSqs+H8uLsXplknoYbJgEsixlgLgQ0d7kcBnBJtZhEYKoiuzboTs4tcMn8w==}
+
+  '@fontsource/dm-sans@5.3.1':
+    resolution: {integrity: sha512-qe5M3z4+aqz7XsfqUCCNnLDnjb1K/NbejQMdgtEECgT2skQLzFpStZrJFPkNRUoNhZaejt6xba57uA+FRyEzJg==}
+
+  '@fontsource/inconsolata@5.3.1':
+    resolution: {integrity: sha512-ofXjWY8M8gH/Q4FqekVEECfo3I+ArSNoav/shIynW0G/1UoyxY7qCdC8uCfQeYNoHZrclHLm8vOkwRG6ThDIMg==}
+
+  '@fontsource/inter@5.3.2':
+    resolution: {integrity: sha512-I+pXQo1WKffhFiryhbijhnUhoTYAy5WXaAXrRWe7VzMFEKUyQEnSrbNB3IogsYpw1rD0RUNm5SzrV5CCuBMQ7w==}
 
   '@fontsource/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
 
+  '@fontsource/jost@5.3.1':
+    resolution: {integrity: sha512-6UPWMmnf1toSJKwYy/h1bVrUo+ORtkOwlJWwfxQHGpdPc1306UKajSAEAEVU0OKVila82QMdj2Am5ckzkhW+Bw==}
+
+  '@fontsource/karla@5.3.1':
+    resolution: {integrity: sha512-08XsqHcTlsswbCHLLrRy5rJwIgCcKzFS0prQiEX6oKGvOMtNmKtc7nYDSGbySR6EisNhDUTK9AYPE7qJZvRdrA==}
+
+  '@fontsource/lato@5.3.1':
+    resolution: {integrity: sha512-3fCexcl0jgsXaKforqhq4OW8R+Fumi0hJMwQGFfbr6yOBWpKhv8HF5DeLnNMB2LKGbTnh8Mv2jvXIXSsEeZHGg==}
+
+  '@fontsource/libre-baskerville@5.3.1':
+    resolution: {integrity: sha512-U+fZ5mF52rvVFLKxrijvwPV6PBgZ2h5eD1ULvzc16RXnv0d6zX935qkTx0b684VuF04dN/t20WQXGHdr4F4Onw==}
+
+  '@fontsource/libre-franklin@5.3.1':
+    resolution: {integrity: sha512-xLKwMuE5vshuav1QVumzBAUIBkwozkZSVLk7H76y3fAre6xVlgQ4h2Ol8+8wI0MQ92IuOERCmmI8P8KLNM/5Tg==}
+
+  '@fontsource/lora@5.3.1':
+    resolution: {integrity: sha512-0hXt42iaD/kCVHxBi5Txxc09vHsaAvOAaaFkVNmEYRcrccfdbYyJjBts2A6HjTuD+2MkThQM3O7UVAoIBR3nXg==}
+
+  '@fontsource/manrope@5.3.2':
+    resolution: {integrity: sha512-XoKwTV3pk08nYlKOwqAIbKeqVUvAy5pmnZU2QzV4L7Jg1V9oyhGeXK23/+OeW80BEdmssChwp+uw1Tl2FGtJDQ==}
+
+  '@fontsource/open-sans@5.3.1':
+    resolution: {integrity: sha512-wlDkPKQM9qrD98W/7UfeAMv3fBcBX8WZo+EqhFK4ePRCvEAe1LELSz6KJ1UQYa44x9fTXMBOolQZ8lsGx4Q5Rw==}
+
+  '@fontsource/outfit@5.3.1':
+    resolution: {integrity: sha512-lawNhYEgHNDe6Bm99TPkCOa/rzVN19NAbU5NlM4wo04xpNBI1tguR2kdlRR0v8AldQbgBPyZN5Z9DequdfbVxA==}
+
+  '@fontsource/playfair-display@5.3.1':
+    resolution: {integrity: sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ==}
+
+  '@fontsource/plus-jakarta-sans@5.3.1':
+    resolution: {integrity: sha512-69CJHuzGRXTqjLASkPMomwWcv/DBC34jMnQulLyag+2hjfFtcCg8MwRcCgquIVRPx99AZq3rqvKBDOu8a/WCaQ==}
+
+  '@fontsource/poppins@5.3.1':
+    resolution: {integrity: sha512-sH7ktN6Hs8VatX6SgvQCVDXk3HonZZNMPhjJT3PaY/4qhzDWKDcqydQG/550sqbjiSLrEqHTsr0EnAT+zcgq/A==}
+
+  '@fontsource/pt-sans@5.3.1':
+    resolution: {integrity: sha512-lP/x+zYRxN6xv1JmADS/XAJfRSPGnDa21MtUsE6/+x7PsHjZC1kk/4xL9xnvP93GG0bJffYoU5INJ+t4148AoA==}
+
+  '@fontsource/quicksand@5.3.1':
+    resolution: {integrity: sha512-F8a4vSpx7CSpdvo/mMDs8cw3fki45Na0/SuEM8nctk2vz2Q1DtrYCZW9lnEONMD4AL8Kbfd29Q2zSnJ4VTlDRg==}
+
+  '@fontsource/space-grotesk@5.3.1':
+    resolution: {integrity: sha512-z5zh+8Ik923J2wJy51NxiDVcGEV5PAkYCXKJ4PMle6m6A6p4nIYKdTcN+MWxxRvsQG25/8Cg3FzY7gn0V9Xsnw==}
+
   '@fontsource/syne@5.3.1':
     resolution: {integrity: sha512-cPhbHJ+/iyB5mf/gpiQmliBY9o+PuIfIhEo3nmTdI7Xjb54Uh+zgK4eIuRIQkWGRtAYE9QprCCAUx0WBwytd3Q==}
+
+  '@fontsource/urbanist@5.3.1':
+    resolution: {integrity: sha512-ioaS2BfGzkM2x+La4ndn0PFRNEZ661bYyA+ekAeg1Nz+4AF87mRImxSKHljqsAle8dIhAqMA0G1z+ABGUEB56g==}
+
+  '@fontsource/work-sans@5.3.1':
+    resolution: {integrity: sha512-2bYoPZx4c6sN6gX3BpvUB/Qf0RCiI0doaTAFgrrifIww1p+mt3rV6HcKG3YF9DN79+BmxDDZ3I9brPfsridelg==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -882,6 +1066,9 @@ packages:
   bcp-47@3.0.1:
     resolution: {integrity: sha512-yQfnwU37ZGoP8z+g4rKCp9JtsrFWlWxI3xJXo/M47HX5YBibBzFjlYUUho7gtaOdZ+mtEqEpbJbw68nI6WoKqA==}
 
+  brotli@2.2.0:
+    resolution: {integrity: sha512-rgAdFn9g2B2bY1zSaojrjamA6aa7zrt8iFfGr4rziJv6aCg2CT5beDXo15vXv+tM3qRI6kiOPfZOUtfaLCK/8w==}
+
   browserslist@4.29.6:
     resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
@@ -931,6 +1118,9 @@ packages:
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
+
+  dfa@2.0.0:
+    resolution: {integrity: sha512-4Z/ig4JY/6CyXaPvkjuJu7q5+6SikugixA/1wf/52A9Z+WOJr8NFKd60pv6KCwsdVdDmCCE3JrGwPFYxNcw8xw==}
 
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
@@ -982,6 +1172,12 @@ packages:
       picomatch:
         optional: true
 
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
+
+  fontkit@3.1.1:
+    resolution: {integrity: sha512-ztxqBijRfmdAWqz2hNaPxQizUei5PiSBX/wuE9zbBpreOmyUMIyemE74PVjO7uxK5Dly4kTIpddC2fqIwqt+OA==}
+
   fsevents@2.3.3:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
@@ -991,12 +1187,18 @@ packages:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
 
+  gl-matrix@3.4.4:
+    resolution: {integrity: sha512-latSnyDNt/8zYUB6VIJ6PCh2jBjJX6gnDsoCZ7LyW7GkqrD51EWwa9qCoGixj8YqBtETQK/xY7OmpTF8xz1DdQ==}
+
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
   happy-dom@21.0.4:
     resolution: {integrity: sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw==}
     engines: {node: '>=20.0.0'}
+
+  harfbuzzjs@1.6.4:
+    resolution: {integrity: sha512-T/PyfhVt1gGR2Tkf5KJUj1DQFkVBXHw552lS1iLEEDhV1Lukb3eq1pk2ov85kgbT2YUiZtJBTak9w+M7YgzUEQ==}
 
   html-encoding-sniffer@7.0.0:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
@@ -1178,6 +1380,9 @@ packages:
   parse5@8.1.1:
     resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
 
+  path-bool@1.0.5:
+    resolution: {integrity: sha512-HJ6WkELaTJvf6klSmUIi19UwoW4i84lV4ZteW+JmgoqmXc795fKMb0PTd6P7ZH2s7Ypfn+g8PSMe6ZXomztKig==}
+
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
@@ -1229,6 +1434,9 @@ packages:
   require-from-string@2.0.2:
     resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
     engines: {node: '>=0.10.0'}
+
+  restructure@3.0.2:
+    resolution: {integrity: sha512-gSfoiOEA0VPE6Tukkrr7I0RBdE0s7H1eFCDBk05l1KIQT1UIKNc5JZy6jdyW6eYH3aR3g5b3PuL77rq0hvwtAw==}
 
   rolldown@1.4.0:
     resolution: {integrity: sha512-Ta8smLdthVphb6Zmlyv4YisqDiIYDEbBq1YredOKKeZ2BiA20iQNdXH2Ox6k8y0g+sqH3JOu46rvnaU2MmO8nQ==}
@@ -1307,6 +1515,13 @@ packages:
   undici@8.14.1:
     resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
     engines: {node: '>=22.19.0'}
+
+  unicode-properties@2.0.2:
+    resolution: {integrity: sha512-7MWOxBC6aT/+xeMKjdnp3GEuAMLmu0uRGD3jAN3PrGnjKynnellVkvQ6OYdeSIBwSdo67+zvgs1//7Qenb9iSA==}
+
+  unicode-trie@3.0.0:
+    resolution: {integrity: sha512-Cy+7EIpopVQ7ZCVZ8dFo1fmTk1lHMNxY62SeEhxsVEmISZEryEGgKSLzz6z6pquJXXopamfpi2AzsDCJ7KmAOA==}
+    engines: {node: '>=20.17.0'}
 
   update-browserslist-db@1.4.0:
     resolution: {integrity: sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w==}
@@ -1570,11 +1785,57 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
+  '@fontsource/archivo@5.3.1': {}
+
   '@fontsource/asap@5.3.1': {}
+
+  '@fontsource/barlow@5.3.1': {}
+
+  '@fontsource/bitter@5.3.1': {}
+
+  '@fontsource/dm-sans@5.3.1': {}
+
+  '@fontsource/inconsolata@5.3.1': {}
+
+  '@fontsource/inter@5.3.2': {}
 
   '@fontsource/jetbrains-mono@5.3.1': {}
 
+  '@fontsource/jost@5.3.1': {}
+
+  '@fontsource/karla@5.3.1': {}
+
+  '@fontsource/lato@5.3.1': {}
+
+  '@fontsource/libre-baskerville@5.3.1': {}
+
+  '@fontsource/libre-franklin@5.3.1': {}
+
+  '@fontsource/lora@5.3.1': {}
+
+  '@fontsource/manrope@5.3.2': {}
+
+  '@fontsource/open-sans@5.3.1': {}
+
+  '@fontsource/outfit@5.3.1': {}
+
+  '@fontsource/playfair-display@5.3.1': {}
+
+  '@fontsource/plus-jakarta-sans@5.3.1': {}
+
+  '@fontsource/poppins@5.3.1': {}
+
+  '@fontsource/pt-sans@5.3.1': {}
+
+  '@fontsource/quicksand@5.3.1': {}
+
+  '@fontsource/space-grotesk@5.3.1': {}
+
   '@fontsource/syne@5.3.1': {}
+
+  '@fontsource/urbanist@5.3.1': {}
+
+  '@fontsource/work-sans@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -1938,6 +2199,8 @@ snapshots:
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
 
+  brotli@2.2.0: {}
+
   browserslist@4.29.6:
     dependencies:
       baseline-browser-mapping: 2.11.44
@@ -1977,6 +2240,8 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
+  dfa@2.0.0: {}
+
   dom-accessibility-api@0.5.16: {}
 
   dompurify@3.5.1:
@@ -2012,10 +2277,23 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
+  fflate@0.8.4: {}
+
+  fontkit@3.1.1:
+    dependencies:
+      brotli: 2.2.0
+      dfa: 2.0.0
+      fflate: 0.8.4
+      restructure: 3.0.2
+      unicode-properties: 2.0.2
+      unicode-trie: 3.0.0
+
   fsevents@2.3.3:
     optional: true
 
   gensync@1.0.0-beta.2: {}
+
+  gl-matrix@3.4.4: {}
 
   graceful-fs@4.2.12: {}
 
@@ -2031,6 +2309,8 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+
+  harfbuzzjs@1.6.4: {}
 
   html-encoding-sniffer@7.0.0:
     dependencies:
@@ -2176,6 +2456,10 @@ snapshots:
     dependencies:
       entities: 9.0.0
 
+  path-bool@1.0.5:
+    dependencies:
+      gl-matrix: 3.4.4
+
   pathe@2.0.3: {}
 
   picocolors@1.1.1: {}
@@ -2214,6 +2498,8 @@ snapshots:
   react@19.3.1: {}
 
   require-from-string@2.0.2: {}
+
+  restructure@3.0.2: {}
 
   rolldown@1.4.0:
     dependencies:
@@ -2287,6 +2573,14 @@ snapshots:
   undici-types@7.24.6: {}
 
   undici@8.14.1: {}
+
+  unicode-properties@2.0.2:
+    dependencies:
+      unicode-trie: 3.0.0
+
+  unicode-trie@3.0.0:
+    dependencies:
+      fflate: 0.8.4
 
   update-browserslist-db@1.4.0(browserslist@4.29.6):
     dependencies:

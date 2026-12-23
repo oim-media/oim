@@ -1,0 +1,64 @@
+{
+  "charset": "spanish",
+  "engine": {
+    "name": "@oim-media/font-studio",
+    "version": "0.1.0"
+  },
+  "familyName": "Aldaba Display",
+  "files": {
+    "OFL.txt": {
+      "bytes": 4334,
+      "sha256": "590a0e97d8b0688336f82a8f48669e8e3cbb493730681217f22e56c00fd31bf7"
+    },
+    "aldaba-display.otf": {
+      "bytes": 15804,
+      "sha256": "98b9a0dc522e5dd89ce3b5d9055706f91f112b397407562334c0c5faf43f9a00"
+    },
+    "aldaba-display.woff": {
+      "bytes": 9412,
+      "sha256": "ee6e65429129b832504db720abb8ae0258742664355e213942c8e70491bff2e5"
+    },
+    "aldaba-display.woff2": {
+      "bytes": 8048,
+      "sha256": "303b06a8e3effec48f9a87f1bbd3ffab6d58bb522aa1dd5a2d53e39faabe02e7"
+    }
+  },
+  "italic": false,
+  "license": {
+    "type": "OFL-1.1"
+  },
+  "operations": [
+    {
+      "op": "create"
+    },
+    {
+      "glyph": "Q",
+      "op": "edit-glyph"
+    },
+    {
+      "glyph": "R",
+      "op": "edit-glyph"
+    },
+    {
+      "glyph": "ampersand",
+      "op": "edit-glyph"
+    }
+  ],
+  "projectSha256": "b1b63ac247af6fe82d560637967d34ea39bf9a702fcda988689c6df6489b1e97",
+  "schemaVersion": 1,
+  "similarity": {
+    "catalogSize": 24,
+    "status": "no-match",
+    "summary": "No match in checked catalog (24 fonts).",
+    "topMatch": {
+      "anisotropicIoU": 0.7363,
+      "comparableGlyphs": 30,
+      "fontName": "Libre Franklin",
+      "skeletonScore": 0.4449,
+      "structuralScore": 0.7794,
+      "uniformIoU": 0.762
+    }
+  },
+  "styleName": "Regular",
+  "weight": 400
+}

@@ -12,6 +12,7 @@ import opentype from 'opentype.js';
 import { getBuiltinFont, registerUploadedFont } from './fontCatalog';
 import {
   DEFAULT_LETTERING_CONFIG,
+  letteringText,
   generateVectorLetteringSvg,
   generateAllLanguagesLettering,
 } from './letteringGenerator';
@@ -94,6 +95,7 @@ test('Vector lettering generates pure <path> SVG with ZERO <text> tags and 0 0 v
   const all = generateAllLanguagesLettering(font, {
     ...DEFAULT_LETTERING_CONFIG,
     enabledLangs: ['es', 'en', 'de'],
+    textsByLang: { ...DEFAULT_LETTERING_CONFIG.textsByLang, es: 'TALLER', en: 'WORKSHOP', de: 'SCHMIEDEWERK' },
     curveMode: 'arc',
     extrudeDepth: 3,
   });
@@ -157,4 +159,18 @@ test('Procedural textures inject Safari-safe sRGB filters with clamped octaves a
   assert.equal(pipe.ok, true);
   assert.equal(pipe.audit.gpuCost.maxOctaves, 3);
   assert.equal(pipe.audit.issues.some((i) => i.severity === 'error'), false);
+});
+
+test('lettering starts with no text and never invents one', () => {
+  const font = loadBundledAsapFont();
+  assert.equal(letteringText(DEFAULT_LETTERING_CONFIG, 'es'), '');
+  assert.deepEqual(generateAllLanguagesLettering(font, DEFAULT_LETTERING_CONFIG), {});
+
+  const config = {
+    ...DEFAULT_LETTERING_CONFIG,
+    enabledLangs: ['es' as const, 'en' as const],
+    textsByLang: { ...DEFAULT_LETTERING_CONFIG.textsByLang, es: 'Hola', en: '  ' },
+  };
+  assert.equal(letteringText(config, 'en'), 'Hola');
+  assert.deepEqual(Object.keys(generateAllLanguagesLettering(font, config)), ['es', 'en']);
 });

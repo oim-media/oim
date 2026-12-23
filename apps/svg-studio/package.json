@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5179 --strictPort",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node ../../tools/third-party-notices.mjs @oim-media/svg-studio-app... dist licenses.txt",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

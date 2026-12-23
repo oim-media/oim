@@ -5,6 +5,7 @@
  */
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ControlsPanel } from './components/ControlsPanel';
+import { AboutDialog } from './components/AboutDialog';
 import { ExportDialog } from './components/ExportDialog';
 import { GlyphEditorView } from './components/GlyphEditorView';
 import { GlyphGrid } from './components/GlyphGrid';
@@ -64,6 +65,7 @@ export default function App({
   const [editingGlyph, setEditingGlyph] = useState<string | null>(null);
   const [mobileNotice, setMobileNotice] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const warningsRef = useRef<HTMLDivElement | null>(null);
 
@@ -192,6 +194,7 @@ export default function App({
         onSaveCopy={handleSaveCopy}
         onOpenProjectFile={(file) => void handleOpenProjectFile(file)}
         onToggleTheme={handleToggleTheme}
+        onOpenAbout={() => setAboutOpen(true)}
         onJumpToWarnings={() => {
           setEditingGlyph(null);
           warningsRef.current?.scrollIntoView({
@@ -291,6 +294,8 @@ export default function App({
           />
         </div>
       )}
+
+      {aboutOpen && <AboutDialog strings={strings} onClose={() => setAboutOpen(false)} />}
 
       {exportOpen && (
         <ExportDialog

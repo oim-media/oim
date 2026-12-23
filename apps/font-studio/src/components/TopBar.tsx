@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-import { Moon, Redo2, Sun, Undo2 } from 'lucide-react';
+import { Info, Moon, Redo2, Sun, Undo2 } from 'lucide-react';
 import type { WeightKey } from '../document';
 import type { StudioStrings } from '../i18n';
 import type { DocumentSummary } from '../storage';
@@ -33,6 +33,7 @@ export interface TopBarProps {
   onSaveCopy: () => void;
   onOpenProjectFile: (file: File) => void;
   onToggleTheme: () => void;
+  onOpenAbout: () => void;
   onJumpToWarnings: () => void;
   onOpenExport: () => void;
 }
@@ -59,6 +60,7 @@ export function TopBar({
   onSaveCopy,
   onOpenProjectFile,
   onToggleTheme,
+  onOpenAbout,
   onJumpToWarnings,
   onOpenExport,
 }: TopBarProps) {
@@ -115,6 +117,7 @@ export function TopBar({
           onDeleteDocument={onDeleteDocument}
           onSaveCopy={onSaveCopy}
           onOpenProjectFile={onOpenProjectFile}
+          onOpenAbout={onOpenAbout}
         />
 
         {/* Normal / Negrita segmented toggle */}
@@ -213,6 +216,17 @@ export function TopBar({
           className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] text-[var(--ui-fg)] hover:bg-[var(--ui-hover)] md:h-8 md:w-8"
         >
           {theme === 'dark' ? <Sun className="h-4 w-4 md:h-3.5 md:w-3.5" /> : <Moon className="h-4 w-4 md:h-3.5 md:w-3.5" />}
+        </button>
+
+        {/* On phones this is in the font menu: the bar has no room left. */}
+        <button
+          type="button"
+          onClick={onOpenAbout}
+          aria-label={strings.about.title}
+          title={strings.about.title}
+          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] text-[var(--ui-fg)] hover:bg-[var(--ui-hover)] md:flex"
+        >
+          <Info className="h-3.5 w-3.5" />
         </button>
 
         {/* Warning count button (desktop/tablet) */}

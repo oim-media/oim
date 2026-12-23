@@ -24,6 +24,7 @@ export interface LivePreview {
   weight: WeightKey;
   project: FontProject;
   validation: ValidationReport;
+  needsValidation?: boolean;
 }
 
 export interface DragCommitResult {
@@ -32,6 +33,7 @@ export interface DragCommitResult {
   weight: WeightKey;
   project: FontProject;
   validation: ValidationReport;
+  needsValidation?: boolean;
 }
 
 export interface EngineSessionOptions {
@@ -94,6 +96,7 @@ export function useEngineSession({
           weight: job.weight,
           project,
           validation,
+          needsValidation: Boolean(job.skipValidation),
         };
         if (activeSessionRef.current?.id === job.sessionId) {
           activeSessionRef.current.lastResult = result;
@@ -146,7 +149,14 @@ export function useEngineSession({
       patch: Partial<DesignParams>
     ): number => {
       const sessionId = startDragSession(docId, weight);
-      queueRef.current!.enqueue({ sessionId, docId, weight, resolveBaseProject, patch });
+      queueRef.current!.enqueue({
+        sessionId,
+        docId,
+        weight,
+        resolveBaseProject,
+        patch,
+        skipValidation: true,
+      });
       return sessionId;
     },
     [startDragSession]

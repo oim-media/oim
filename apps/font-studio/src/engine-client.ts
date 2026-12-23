@@ -21,6 +21,7 @@ export type EngineWorkerPayload =
       type: 'update-params';
       project: FontProject;
       patch: Partial<DesignParams>;
+      skipValidation?: boolean;
     }
   | {
       type: 'validate';
@@ -105,6 +106,7 @@ export interface QueuedParamJob {
   docId: string;
   weight: WeightKey;
   patch: Partial<DesignParams>;
+  skipValidation?: boolean;
   resolveBaseProject: () => FontProject | null;
 }
 
@@ -256,6 +258,7 @@ export class ParamUpdateQueue {
             type: 'update-params',
             project: baseProject,
             patch: job.patch,
+            ...(job.skipValidation ? { skipValidation: true } : {}),
           });
           if (this.disposed) break;
           if (res.ok) {

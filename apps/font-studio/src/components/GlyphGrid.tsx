@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import {
   contoursToSvgPath,
   resolveGlyphContours,
@@ -14,6 +14,7 @@ import {
 type FontIssue = ValidationReport['warnings'][number];
 import { glyphDisplayChar, groupProjectGlyphs } from '../document';
 import type { StudioStrings } from '../i18n';
+import { prefersReducedMotion } from '../theme';
 
 export interface GlyphGridProps {
   project: FontProject;
@@ -34,7 +35,7 @@ interface GlyphTileModel {
 const TILE_SCALE = 0.72;
 const TILE_BASELINE_Y = 760;
 
-export function GlyphGrid({
+export const GlyphGrid = memo(function GlyphGrid({
   project,
   issues,
   highlightedGlyph,
@@ -76,7 +77,10 @@ export function GlyphGrid({
     if (!highlightedGlyph) return;
     const btn = tileRefs.current.get(highlightedGlyph);
     if (btn && typeof btn.scrollIntoView === 'function') {
-      btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      btn.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'center',
+      });
     }
   }, [highlightedGlyph]);
 
@@ -140,4 +144,4 @@ export function GlyphGrid({
       </div>
     </div>
   );
-}
+});

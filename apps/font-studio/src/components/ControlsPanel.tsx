@@ -130,57 +130,63 @@ export function ControlsPanel({
                 (e.target as HTMLInputElement).blur();
               }
             }}
-            className="h-6.5 w-14 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] text-center text-[12.5px] text-[var(--ui-fg)] tabular-nums outline-none focus:border-[var(--ui-fg)]"
+            className="h-9 w-16 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] text-center text-[12.5px] text-[var(--ui-fg)] tabular-nums outline-none focus:border-[var(--ui-fg)] md:h-6.5 md:w-14"
           />
         </div>
-        <input
-          id={`param-${spec.key}`}
-          type="range"
-          min={spec.min}
-          max={spec.max}
-          step={spec.step}
-          value={val}
-          style={{
-            background: `linear-gradient(to right, var(--ui-fg) 0%, var(--ui-fg) ${pct}%, var(--ui-border) ${pct}%, var(--ui-border) 100%)`,
-          }}
-          onPointerDown={() => {
-            dragHeldRef.current = true;
-            onParamDragStart();
-          }}
-          onKeyDown={(e) => {
-            if (SLIDER_KEYS.has(e.key)) {
+        <div className="relative flex h-11 items-center md:h-5">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 h-1 rounded-full"
+            style={{
+              background: `linear-gradient(to right, var(--ui-fg) 0%, var(--ui-fg) ${pct}%, var(--ui-border) ${pct}%, var(--ui-border) 100%)`,
+            }}
+          />
+          <input
+            id={`param-${spec.key}`}
+            type="range"
+            min={spec.min}
+            max={spec.max}
+            step={spec.step}
+            value={val}
+            onPointerDown={() => {
               dragHeldRef.current = true;
               onParamDragStart();
-            }
-          }}
-          onChange={(e) => {
-            const nextVal = clampParamValue(spec.key, Number(e.target.value));
-            if (dragHeldRef.current) {
-              onParamInput(spec.key, nextVal);
-            } else {
-              onParamCommitSingle(spec.key, nextVal);
-            }
-          }}
-          onPointerUp={() => {
-            dragHeldRef.current = false;
-            onParamDragEnd();
-          }}
-          onPointerCancel={() => {
-            dragHeldRef.current = false;
-            onParamDragEnd();
-          }}
-          onBlur={() => {
-            dragHeldRef.current = false;
-            onParamDragEnd();
-          }}
-          onKeyUp={(e) => {
-            if (SLIDER_KEYS.has(e.key)) {
+            }}
+            onKeyDown={(e) => {
+              if (SLIDER_KEYS.has(e.key)) {
+                dragHeldRef.current = true;
+                onParamDragStart();
+              }
+            }}
+            onChange={(e) => {
+              const nextVal = clampParamValue(spec.key, Number(e.target.value));
+              if (dragHeldRef.current) {
+                onParamInput(spec.key, nextVal);
+              } else {
+                onParamCommitSingle(spec.key, nextVal);
+              }
+            }}
+            onPointerUp={() => {
               dragHeldRef.current = false;
               onParamDragEnd();
-            }
-          }}
-          className="font-slider"
-        />
+            }}
+            onPointerCancel={() => {
+              dragHeldRef.current = false;
+              onParamDragEnd();
+            }}
+            onBlur={() => {
+              dragHeldRef.current = false;
+              onParamDragEnd();
+            }}
+            onKeyUp={(e) => {
+              if (SLIDER_KEYS.has(e.key)) {
+                dragHeldRef.current = false;
+                onParamDragEnd();
+              }
+            }}
+            className="font-slider relative z-10"
+          />
+        </div>
       </div>
     );
   };
@@ -192,13 +198,13 @@ export function ControlsPanel({
         mobileExpanded ? 'max-h-[76vh]' : 'max-h-[44vh]'
       }`}
     >
-      {/* Mobile bottom-sheet drag handle */}
+      {/* Mobile bottom-sheet drag handle (44px touch target) */}
       <button
         type="button"
         onClick={() => setMobileExpanded((v) => !v)}
         aria-expanded={mobileExpanded}
         aria-label={strings.settingsTitle}
-        className="mx-auto mb-2 flex h-5 w-16 items-center justify-center md:hidden"
+        className="mx-auto -mt-1 mb-1 flex min-h-11 w-24 items-center justify-center md:hidden"
       >
         <span className="h-1 w-9 rounded-full bg-[var(--ui-border-strong)]" />
       </button>
@@ -213,7 +219,7 @@ export function ControlsPanel({
               type="button"
               aria-pressed={activeWeight === 400}
               onClick={() => onSelectWeight(400)}
-              className={`rounded-md px-2.5 py-0.5 text-[12px] font-medium ${
+              className={`min-h-10 rounded-md px-3 py-1 text-[12.5px] font-medium ${
                 activeWeight === 400
                   ? 'bg-[var(--ui-active-bg)] text-[var(--ui-fg)]'
                   : 'text-[var(--ui-fg-muted)]'
@@ -225,7 +231,7 @@ export function ControlsPanel({
               type="button"
               aria-pressed={activeWeight === 700}
               onClick={() => onSelectWeight(700)}
-              className={`rounded-md px-2.5 py-0.5 text-[12px] font-medium ${
+              className={`min-h-10 rounded-md px-3 py-1 text-[12.5px] font-medium ${
                 activeWeight === 700
                   ? 'bg-[var(--ui-active-bg)] text-[var(--ui-fg)]'
                   : 'text-[var(--ui-fg-muted)]'
@@ -244,7 +250,7 @@ export function ControlsPanel({
           <button
             type="button"
             onClick={onResetParams}
-            className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] transition-colors hover:bg-[var(--ui-hover)] focus-visible:outline-2 focus-visible:outline-[var(--ui-hand-dot)]"
+            className="min-h-11 w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] transition-colors hover:bg-[var(--ui-hover)] focus-visible:outline-2 focus-visible:outline-[var(--ui-hand-dot)] md:min-h-8"
           >
             {strings.resetParams}
           </button>
@@ -256,7 +262,7 @@ export function ControlsPanel({
           )}
 
           {issues.length > 0 && (
-            <div ref={warningsRef} className="space-y-2">
+            <div ref={warningsRef} aria-live="polite" className="space-y-2">
               {issues.slice(0, 8).map((issue, idx) => {
                 const glyphName = issue.glyph;
                 const charLabel = glyphName ? glyphDisplayChar(project, glyphName) : null;

@@ -3,11 +3,12 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Download, FolderOpen, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
-import { MAX_FAMILY_NAME_LENGTH, type WeightKey } from '../document';
+import { Moon, Redo2, Sun, Undo2 } from 'lucide-react';
+import type { WeightKey } from '../document';
 import type { StudioStrings } from '../i18n';
 import type { DocumentSummary } from '../storage';
+import type { UiTheme } from '../theme';
+import { FamilyMenu } from './FamilyMenu';
 
 export interface TopBarProps {
   family: string;
@@ -20,6 +21,7 @@ export interface TopBarProps {
   warningCount: number;
   savedList: DocumentSummary[];
   activeDocId: string;
+  theme: UiTheme;
   strings: StudioStrings;
   onSelectWeight: (weight: WeightKey) => void;
   onUndo: () => void;
@@ -30,6 +32,7 @@ export interface TopBarProps {
   onDeleteDocument: (id: string) => void;
   onSaveCopy: () => void;
   onOpenProjectFile: (file: File) => void;
+  onToggleTheme: () => void;
   onJumpToWarnings: () => void;
   onOpenExport: () => void;
 }
@@ -44,6 +47,7 @@ export function TopBar({
   warningCount,
   savedList,
   activeDocId,
+  theme,
   strings,
   onSelectWeight,
   onUndo,
@@ -54,48 +58,15 @@ export function TopBar({
   onDeleteDocument,
   onSaveCopy,
   onOpenProjectFile,
+  onToggleTheme,
   onJumpToWarnings,
   onOpenExport,
 }: TopBarProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [draftName, setDraftName] = useState(family);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setDraftName(family);
-  }, [family]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handleClickOutside = (ev: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(ev.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const handleEsc = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') setMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleEsc);
-    };
-  }, [menuOpen]);
-
-  const commitRename = () => {
-    const trimmed = draftName.trim();
-    if (trimmed && trimmed !== family) {
-      onRenameFamily(trimmed);
-    } else {
-      setDraftName(family);
-    }
-  };
+  const themeLabel = theme === 'dark' ? strings.switchToLight : strings.switchToDark;
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 md:px-5">
-      <div className="flex min-w-0 items-center gap-2.5 md:gap-3.5">
+    <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 md:px-5">
+      <div className="flex min-w-0 items-center gap-2 md:gap-3.5">
         {/* Brand mark (desktop/tablet) — icono-font-studio.svg */}
         <div className="hidden items-center gap-2 md:flex">
           <svg
@@ -133,143 +104,18 @@ export function TopBar({
         </div>
 
         {/* Saved fonts dropdown */}
-        <div className="relative" ref={menuRef}>
-          <button
-            type="button"
-            onClick={() => setMenuOpen((o) => !o)}
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[14px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)] focus-visible:outline-2 focus-visible:outline-[var(--ui-hand-dot)]"
-          >
-            <span className="max-w-[140px] truncate md:max-w-[200px]">{family}</span>
-            <ChevronDown className="h-3.5 w-3.5 text-[var(--ui-fg-muted)]" />
-          </button>
-
-          {menuOpen && (
-            <div
-              role="menu"
-              className="absolute left-0 top-full z-40 mt-1.5 w-72 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-2.5 shadow-lg"
-            >
-              <div className="mb-2 border-b border-[var(--ui-border)] pb-2.5">
-                <label className="mb-1 block text-[11px] font-medium text-[var(--ui-fg-muted)]">
-                  {strings.familyNameLabel}
-                </label>
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    maxLength={MAX_FAMILY_NAME_LENGTH}
-                    value={draftName}
-                    onChange={(e) => setDraftName(e.target.value)}
-                    onBlur={commitRename}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        commitRename();
-                        setMenuOpen(false);
-                      }
-                    }}
-                    className="h-8 flex-1 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 text-[13px] text-[var(--ui-fg)] outline-none focus:border-[var(--ui-fg)]"
-                  />
-                </div>
-              </div>
-
-              <div className="mb-1.5 flex items-center justify-between px-1">
-                <span className="text-[11px] font-medium text-[var(--ui-fg-muted)]">
-                  {strings.savedFontsTitle}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onCreateDocument();
-                    setMenuOpen(false);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  {strings.newFont}
-                </button>
-              </div>
-
-              <ul className="max-h-56 space-y-0.5 overflow-y-auto">
-                {savedList.map((item) => {
-                  const isCurrent = item.id === activeDocId;
-                  return (
-                    <li key={item.id} className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          onSelectDocument(item.id);
-                          setMenuOpen(false);
-                        }}
-                        className={`flex flex-1 items-center justify-between rounded-lg px-2 py-1.5 text-left text-[13px] ${
-                          isCurrent
-                            ? 'bg-[var(--ui-hover)] font-semibold text-[var(--ui-fg)]'
-                            : 'text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)]'
-                        }`}
-                      >
-                        <span className="truncate">{item.family}</span>
-                        {item.hasBold && (
-                          <span className="ml-2 text-[11px] text-[var(--ui-fg-muted)]">
-                            400/700
-                          </span>
-                        )}
-                      </button>
-                      {savedList.length > 1 && (
-                        <button
-                          type="button"
-                          aria-label={`${strings.deleteFont} ${item.family}`}
-                          onClick={() => onDeleteDocument(item.id)}
-                          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ui-fg-muted)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-error-fg)]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-
-              <div className="mt-2 flex flex-col gap-0.5 border-t border-[var(--ui-border)] pt-2">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onSaveCopy();
-                    setMenuOpen(false);
-                  }}
-                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-fg)]"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>{strings.saveCopy}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    fileInputRef.current?.click();
-                    setMenuOpen(false);
-                  }}
-                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-fg)]"
-                >
-                  <FolderOpen className="h-3.5 w-3.5" />
-                  <span>{strings.openProject}</span>
-                </button>
-              </div>
-            </div>
-          )}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,.fontstudio.json,application/json"
-            aria-label={strings.openProject}
-            className="hidden"
-            onChange={(ev) => {
-              const file = ev.target.files?.[0];
-              ev.currentTarget.value = '';
-              if (file) onOpenProjectFile(file);
-            }}
-          />
-        </div>
+        <FamilyMenu
+          family={family}
+          savedList={savedList}
+          activeDocId={activeDocId}
+          strings={strings}
+          onSelectDocument={onSelectDocument}
+          onCreateDocument={onCreateDocument}
+          onRenameFamily={onRenameFamily}
+          onDeleteDocument={onDeleteDocument}
+          onSaveCopy={onSaveCopy}
+          onOpenProjectFile={onOpenProjectFile}
+        />
 
         {/* Normal / Negrita segmented toggle */}
         <div
@@ -329,7 +175,7 @@ export function TopBar({
       </div>
 
       {/* Right actions */}
-      <div className="flex items-center gap-2 md:gap-3">
+      <div className="flex items-center gap-1.5 md:gap-2.5">
         {saveStatus === 'error' ? (
           <span
             role="alert"
@@ -347,21 +193,33 @@ export function TopBar({
           </span>
         )}
 
-        {/* Mobile undo button (matching phone.png) */}
+        {/* Mobile undo button (44x44 touch target) */}
         <button
           type="button"
           onClick={onUndo}
           disabled={!canUndo}
           aria-label={strings.undo}
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] text-[var(--ui-fg)] hover:bg-[var(--ui-hover)] disabled:opacity-40 md:hidden"
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] text-[var(--ui-fg)] hover:bg-[var(--ui-hover)] disabled:opacity-40 md:hidden"
         >
           <Undo2 className="h-4 w-4" />
+        </button>
+
+        {/* Light / Dark theme toggle */}
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={themeLabel}
+          title={themeLabel}
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] text-[var(--ui-fg)] hover:bg-[var(--ui-hover)] md:h-8 md:w-8"
+        >
+          {theme === 'dark' ? <Sun className="h-4 w-4 md:h-3.5 md:w-3.5" /> : <Moon className="h-4 w-4 md:h-3.5 md:w-3.5" />}
         </button>
 
         {/* Warning count button (desktop/tablet) */}
         <button
           type="button"
           onClick={onJumpToWarnings}
+          aria-live="polite"
           className={`hidden h-8 items-center rounded-lg border px-2.5 text-[12.5px] font-medium md:inline-flex ${
             warningCount > 0
               ? 'border-[var(--ui-border)] bg-[var(--ui-surface)] text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]'
@@ -371,11 +229,11 @@ export function TopBar({
           {warningCount > 0 ? strings.warningsCount(warningCount) : strings.noWarnings}
         </button>
 
-        {/* Export button (Screen 4) */}
+        {/* Export button (44px tall on mobile) */}
         <button
           type="button"
           onClick={onOpenExport}
-          className="inline-flex h-9 items-center rounded-lg bg-[var(--ui-accent)] px-4 text-[13px] font-semibold text-[var(--ui-accent-fg)] hover:opacity-90"
+          className="inline-flex h-11 items-center rounded-lg bg-[var(--ui-accent)] px-4 text-[13px] font-semibold text-[var(--ui-accent-fg)] hover:opacity-90 md:h-9"
         >
           {strings.exportButton}
         </button>

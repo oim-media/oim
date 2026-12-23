@@ -216,14 +216,14 @@ export function GlyphEditorCanvas({
         {/* Flanking gray neighbor glyphs & active glyph inside Y-up transform */}
         <g transform="scale(1,-1)">
           <g transform={`translate(${leftX + leftDelta}, 0)`}>
-            <path d={leftPath} fill="#d4d4d8" />
+            <path d={leftPath} fill="var(--ui-neighbor-fill)" />
           </g>
           <g transform={`translate(${rightX + rightDelta}, 0)`}>
-            <path d={rightPath} fill="#d4d4d8" />
+            <path d={rightPath} fill="var(--ui-neighbor-fill)" />
           </g>
           <path
             d={activePathD}
-            fill="rgba(17, 17, 17, 0.14)"
+            fill="var(--ui-glyph-fill)"
             stroke="var(--ui-fg)"
             strokeWidth={1.6}
             vectorEffect="non-scaling-stroke"

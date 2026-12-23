@@ -38,6 +38,7 @@ export type EngineWorkerRequest =
       type: 'update-params';
       project: FontProject;
       patch: Partial<DesignParams>;
+      skipValidation?: boolean;
     }
   | {
       id: number;
@@ -131,7 +132,9 @@ export function executeEngineRequest(req: EngineWorkerRequest): EngineWorkerResp
     }
     if (req.type === 'update-params') {
       const project = updateDesignParams(req.project, req.patch);
-      const validation = validateFont(project);
+      const validation = req.skipValidation
+        ? { ok: true, errors: [], warnings: [] }
+        : validateFont(project);
       return { id: req.id, ok: true, project, validation };
     }
     if (req.type === 'create-bold') {

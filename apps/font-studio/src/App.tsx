@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ControlsPanel } from './components/ControlsPanel';
 import { ExportDialog } from './components/ExportDialog';
 import { GlyphEditorView } from './components/GlyphEditorView';
@@ -17,10 +17,19 @@ import {
   ProjectFileError,
   serializeStudioDocument,
 } from './project-file';
+import {
+  applyThemeToDocument,
+  persistTheme,
+  prefersReducedMotion,
+  readInitialTheme,
+  toggleUiTheme,
+  type UiTheme,
+} from './theme';
 import { useStudioState, type StudioStateOptions } from './useStudioState';
 
 export interface AppProps extends StudioStateOptions {
   locale?: Locale;
+  initialTheme?: UiTheme;
   /** Optional download interceptor for tests; defaults to browser Blob download. */
   onDownloadFile?: (data: Uint8Array | string, fileName: string, mimeType: string) => void;
 }
@@ -41,9 +50,15 @@ function triggerBrowserDownload(data: Uint8Array | string, fileName: string, mim
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function App({ locale: localeProp, onDownloadFile, ...stateOptions }: AppProps) {
+export default function App({
+  locale: localeProp,
+  initialTheme,
+  onDownloadFile,
+  ...stateOptions
+}: AppProps) {
   const locale = localeProp ?? detectLocale();
   const strings = useMemo(() => getStrings(locale), [locale]);
+  const [theme, setTheme] = useState<UiTheme>(() => initialTheme ?? readInitialTheme());
   const [proofSize, setProofSize] = useState(132);
   const [highlightedGlyph, setHighlightedGlyph] = useState<string | null>(null);
   const [editingGlyph, setEditingGlyph] = useState<string | null>(null);
@@ -53,7 +68,26 @@ export default function App({ locale: localeProp, onDownloadFile, ...stateOption
   const warningsRef = useRef<HTMLDivElement | null>(null);
 
   const studio = useStudioState(stateOptions);
+  const deferredGridProject = useDeferredValue(studio.activeProject);
   const downloadFile = onDownloadFile ?? triggerBrowserDownload;
+
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale;
+    }
+  }, [locale]);
+
+  const handleToggleTheme = () => {
+    setTheme((cur) => {
+      const next = toggleUiTheme(cur);
+      persistTheme(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (editingGlyph && studio.activeProject && !studio.activeProject.glyphs[editingGlyph]) {
@@ -135,6 +169,7 @@ export default function App({ locale: localeProp, onDownloadFile, ...stateOption
         warningCount={studio.allIssues.length}
         savedList={studio.savedList}
         activeDocId={studio.doc.id}
+        theme={theme}
         strings={strings}
         onSelectWeight={studio.onSelectWeight}
         onUndo={studio.onUndo}
@@ -156,9 +191,12 @@ export default function App({ locale: localeProp, onDownloadFile, ...stateOption
         }}
         onSaveCopy={handleSaveCopy}
         onOpenProjectFile={(file) => void handleOpenProjectFile(file)}
+        onToggleTheme={handleToggleTheme}
         onJumpToWarnings={() => {
           setEditingGlyph(null);
-          warningsRef.current?.scrollIntoView({ behavior: 'smooth' });
+          warningsRef.current?.scrollIntoView({
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          });
         }}
         onOpenExport={() => setExportOpen(true)}
       />
@@ -166,14 +204,14 @@ export default function App({ locale: localeProp, onDownloadFile, ...stateOption
       {fileError && (
         <div
           role="alert"
-          className="flex items-center justify-between border-b border-[var(--ui-error-border)] bg-[var(--ui-error-bg)] px-4 py-2 text-[12.5px] text-[var(--ui-error-fg)]"
+          className="flex items-center justify-between border-b border-[var(--ui-error-border)] bg-[var(--ui-error-bg)] px-4 py-1.5 text-[12.5px] text-[var(--ui-error-fg)]"
         >
           <span>{fileError}</span>
           <button
             type="button"
             aria-label={strings.close}
             onClick={() => setFileError(null)}
-            className="ml-3 font-semibold hover:opacity-75"
+            className="ml-3 flex h-11 w-11 items-center justify-center font-semibold hover:opacity-75 md:h-7 md:w-7"
           >
             ×
           </button>
@@ -210,20 +248,21 @@ export default function App({ locale: localeProp, onDownloadFile, ...stateOption
             {mobileNotice && (
               <div
                 role="status"
-                className="flex items-center justify-between border-b border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] px-4 py-2 text-[12px] text-[var(--ui-fg-secondary)] md:hidden"
+                className="flex items-center justify-between border-b border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] px-4 py-1 text-[12px] text-[var(--ui-fg-secondary)] md:hidden"
               >
                 <span>{mobileNotice}</span>
                 <button
                   type="button"
+                  aria-label={strings.close}
                   onClick={() => setMobileNotice(null)}
-                  className="ml-2 font-medium text-[var(--ui-fg)]"
+                  className="ml-2 flex h-11 w-11 items-center justify-center font-medium text-[var(--ui-fg)]"
                 >
                   ×
                 </button>
               </div>
             )}
             <GlyphGrid
-              project={studio.activeProject}
+              project={deferredGridProject ?? studio.activeProject}
               issues={studio.allIssues}
               highlightedGlyph={highlightedGlyph}
               strings={strings}

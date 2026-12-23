@@ -99,6 +99,8 @@ export interface StudioStrings extends ExportAndFileStrings {
   deleteFont: string;
   familyNameLabel: string;
   close: string;
+  switchToDark: string;
+  switchToLight: string;
   warningMessages: Record<string, string>;
 }
 
@@ -200,6 +202,8 @@ const ES: StudioStrings = {
   deleteFont: 'Borrar',
   familyNameLabel: 'Nombre de la fuente',
   close: 'Cerrar',
+  switchToDark: 'Cambiar a modo oscuro',
+  switchToLight: 'Cambiar a modo claro',
   warningMessages: {
     'thin-stroke': 'un trazo queda más fino que el resto.',
     'join-step': 'hay un escalón brusco en una unión.',
@@ -310,6 +314,8 @@ const EN: StudioStrings = {
   deleteFont: 'Delete',
   familyNameLabel: 'Font name',
   close: 'Close',
+  switchToDark: 'Switch to dark mode',
+  switchToLight: 'Switch to light mode',
   warningMessages: {
     'thin-stroke': 'a stroke is thinner than the rest.',
     'join-step': 'there is a sharp notch at a join.',

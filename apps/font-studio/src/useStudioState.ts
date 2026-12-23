@@ -156,8 +156,6 @@ export function useStudioState({
     releaseDragSession: engine.releaseDragSession,
     commitDocumentState,
   });
-  onDragCommitBridgeRef.current = params.handleDragCommit;
-
   const validateInWorker = useCallback(
     (docId: string, weight: WeightKey, project: FontProject) => {
       void engine.runOnce({ type: 'validate', project }).then((outcome) => {
@@ -179,6 +177,13 @@ export function useStudioState({
     },
     [engine]
   );
+
+  onDragCommitBridgeRef.current = (result) => {
+    params.handleDragCommit(result);
+    if (result.needsValidation) {
+      validateInWorker(result.docId, result.weight, result.project);
+    }
+  };
 
   const docActions = useDocumentActions({
     initialDocument,
@@ -332,9 +337,10 @@ export function useStudioState({
     [engine]
   );
 
-  const activeValidation = livePreview
-    ? livePreview.validation
-    : history?.present.validations[activeWeight] ?? EMPTY_VALIDATION;
+  const activeValidation =
+    livePreview && !livePreview.needsValidation
+      ? livePreview.validation
+      : history?.present.validations[activeWeight] ?? EMPTY_VALIDATION;
 
   const allIssues = useMemo(
     () => [...activeValidation.errors, ...activeValidation.warnings],

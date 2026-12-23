@@ -4,13 +4,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { createFontProject, resolveGlyphContours } from '../geometry/alphabet.js';
+import { exportOtf } from '../export/otf.js';
+import { encodeWoff } from '../export/woff.js';
+import { encodeWoff2 } from '../woff2.js';
+import { createFontProject, resolveGlyphContours, updateDesignParams } from '../geometry/alphabet.js';
 import { computeContoursBBox, flattenContour } from '../geometry/contours.js';
 import { createAldabaDisplayProject } from '../samples/aldaba-display.js';
 import { createExpressiveDripProject } from '../samples/expressive-drip.js';
 import { setGlyphSidebearings } from './metrics.js';
 import {
+  autoKernProject,
   computeExactPairDistance,
   getKerningValue,
   measurePairClearance,
@@ -140,5 +146,66 @@ describe('automatic spacing and kerning', () => {
 
       expect(collisions, `touching pairs in ${project.familyName}`).toEqual([]);
     }
+  });
+
+  it('preserves manual kerning pairs (including 0) across autoKernProject and updateDesignParams, and reverts on null', () => {
+    const project = createFontProject({
+      familyName: 'Manual Kern Test',
+      charset: 'spanish',
+      author: 'Test Author',
+    });
+
+    const autoAV = getKerningValue(project, 'A', 'V');
+    expect(autoAV).toBeLessThan(0);
+
+    // Setting a manual value marks the pair manual and survives autoKernProject + updateDesignParams
+    setKerningPair(project, 'A', 'V', -12);
+    setKerningPair(project, 'T', 'o', 0);
+    expect(project.kerning.pairs.find((p) => p.left === 'A' && p.right === 'V')).toEqual({
+      left: 'A',
+      right: 'V',
+      value: -12,
+      manual: true,
+    });
+    expect(project.kerning.pairs.find((p) => p.left === 'T' && p.right === 'o')).toEqual({
+      left: 'T',
+      right: 'o',
+      value: 0,
+      manual: true,
+    });
+    expect(getKerningValue(project, 'T', 'o')).toBe(0);
+
+    autoKernProject(project);
+    expect(getKerningValue(project, 'A', 'V')).toBe(-12);
+    expect(getKerningValue(project, 'T', 'o')).toBe(0);
+
+    const updated = updateDesignParams(project, { verticalStem: 118, contrast: 0.5, serif: 35 });
+    expect(getKerningValue(updated, 'A', 'V')).toBe(-12);
+    expect(getKerningValue(updated, 'T', 'o')).toBe(0);
+
+    // Passing null removes the manual override and returns the pair to automatic kerning
+    setKerningPair(project, 'A', 'V', null);
+    expect(project.kerning.pairs.find((p) => p.left === 'A' && p.right === 'V')?.manual).toBeUndefined();
+    expect(getKerningValue(project, 'A', 'V')).toBe(autoAV);
+    // Other manual pairs remain intact
+    expect(getKerningValue(project, 'T', 'o')).toBe(0);
+  });
+
+  it('exports byte-identical OTF, WOFF, and WOFF2 matching samples/ when no manual pairs are present', async () => {
+    const samplesDir = (file: string) =>
+      new Uint8Array(readFileSync(fileURLToPath(new URL(`../../samples/${file}`, import.meta.url))));
+
+    const aldaba = createAldabaDisplayProject();
+    const { otf: aldabaOtf } = exportOtf(aldaba);
+    const aldabaWoff = encodeWoff(aldabaOtf);
+    const aldabaWoff2 = await encodeWoff2(aldabaOtf);
+
+    expect(aldabaOtf).toEqual(samplesDir('aldaba-display.otf'));
+    expect(aldabaWoff).toEqual(samplesDir('aldaba-display.woff'));
+    expect(aldabaWoff2).toEqual(samplesDir('aldaba-display.woff2'));
+
+    const gotera = createExpressiveDripProject().project;
+    const { otf: goteraOtf } = exportOtf(gotera);
+    expect(goteraOtf).toEqual(samplesDir('gotera-display.otf'));
   });
 });

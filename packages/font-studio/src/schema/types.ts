@@ -101,6 +101,7 @@ export interface KerningPair {
   left: string;
   right: string;
   value: number;
+  manual?: boolean;
 }
 
 export interface KerningClass {

@@ -404,7 +404,7 @@ export function buildGposTable(
   const byFirst = new Map<number, Map<number, number>>();
   for (const p of kerning.pairs) {
     const val = Math.round(p.value);
-    if (val === 0) continue;
+    if (val === 0 && !p.manual) continue;
     const g1 = glyphIdMap.get(p.left);
     const g2 = glyphIdMap.get(p.right);
     if (g1 === undefined || g2 === undefined) continue;

@@ -6,8 +6,10 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  boldParams,
   createFontProject,
   measureGlyphStroke,
+  resetGlyph,
   resolveGlyphContours,
   setCustomGlyph,
   updateDesignParams,
@@ -15,6 +17,7 @@ import {
 import { checkContourCleanliness } from './boolean.js';
 import { computeContoursBBox, rectContour } from './contours.js';
 import { getMissingCharacters } from '../schema/charsets.js';
+import { getKerningValue, setKerningPair } from '../spacing/kerning.js';
 
 describe('parametric base alphabet', () => {
   it('generates complete basic, spanish, and latin charsets with zero missing characters and clean outlines', () => {
@@ -92,5 +95,59 @@ describe('parametric base alphabet', () => {
     expect(updated.glyphs.A.handEdited).toBe(true);
     expect(updated.glyphs.A.contours).toEqual(project.glyphs.A.contours);
     expect(updated.glyphs.A.advanceWidth).toBe(340);
+  });
+
+  it('resetGlyph restores a hand-edited glyph to parametric outlines while preserving other edits and manual kerning', () => {
+    const base = createFontProject({
+      familyName: 'Reset Test',
+      charset: 'spanish',
+      author: 'Test Author',
+      params: { verticalStem: 92, horizontalStem: 66, contrast: 0.28, serif: 12 },
+    });
+    const originalR = structuredClone(base.glyphs.R);
+
+    setCustomGlyph(base, 'R', [rectContour(20, 0, 220, 700)], { advanceWidth: 260 });
+    setCustomGlyph(base, 'A', [rectContour(30, 0, 240, 700)], { advanceWidth: 300 });
+    setKerningPair(base, 'T', 'o', -15);
+    expect(base.glyphs.R.handEdited).toBe(true);
+
+    const restored = resetGlyph(base, 'R');
+    // Original project is not mutated
+    expect(base.glyphs.R.handEdited).toBe(true);
+    // Restored glyph matches parametric generation
+    expect(restored.glyphs.R.handEdited).toBe(false);
+    expect(restored.glyphs.R.contours).toEqual(originalR.contours);
+    expect(restored.glyphs.R.advanceWidth).toBe(originalR.advanceWidth);
+    // Other hand-edited glyph and manual kerning stay intact
+    expect(restored.glyphs.A.handEdited).toBe(true);
+    expect(restored.glyphs.A.contours).toEqual(base.glyphs.A.contours);
+    expect(getKerningValue(restored, 'T', 'o')).toBe(-15);
+
+    expect(() => resetGlyph(base, 'nonexistent')).toThrow(/not found/i);
+  });
+
+  it('boldParams scales verticalStem by 1.55 (max 150) and horizontalStem by 1.41 (max 95)', () => {
+    const regular = {
+      verticalStem: 92,
+      horizontalStem: 66,
+      contrast: 0.28,
+      serif: 15,
+      cornerRadius: 6,
+      slant: 4,
+      overshoot: 14,
+    };
+    const bold = boldParams(regular);
+    expect(bold.verticalStem).toBe(143);
+    expect(bold.horizontalStem).toBe(93);
+    expect(bold.contrast).toBe(0.28);
+    expect(bold.serif).toBe(15);
+    expect(bold.cornerRadius).toBe(6);
+    expect(bold.slant).toBe(4);
+    expect(regular.verticalStem).toBe(92);
+
+    // Clamping at upper limits 150 and 95
+    const heavyBold = boldParams({ ...regular, verticalStem: 120, horizontalStem: 80 });
+    expect(heavyBold.verticalStem).toBe(150);
+    expect(heavyBold.horizontalStem).toBe(95);
   });
 });

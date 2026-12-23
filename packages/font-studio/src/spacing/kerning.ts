@@ -430,16 +430,26 @@ export function autoKernProject(project: FontProject): void {
     }
   }
 
+  const manualPairs = project.kerning.pairs
+    .filter((p) => p.manual && Boolean(project.glyphs[p.left]) && Boolean(project.glyphs[p.right]))
+    .map((p) => ({ left: p.left, right: p.right, value: Math.round(p.value), manual: true as const }));
+  const manualKeys = new Set(manualPairs.map((p) => `${p.left}\t${p.right}`));
+
   const pairMap = new Map<string, KerningPair>();
   for (const [lName, rName, weight] of DIRECT_PAIR_WEIGHTS) {
     if (!project.glyphs[lName] || !project.glyphs[rName]) continue;
+    const key = `${lName}\t${rName}`;
+    if (manualKeys.has(key)) continue;
     const lp = getProfile(lName);
     const rp = getProfile(rName);
     if (!lp || !rp) continue;
     const val = computeOpticalKern(project.glyphs[lName].advanceWidth, lp, rp, targetGap, weight);
     if (val !== 0) {
-      pairMap.set(`${lName}\t${rName}`, { left: lName, right: rName, value: val });
+      pairMap.set(key, { left: lName, right: rName, value: val });
     }
+  }
+  for (const mp of manualPairs) {
+    pairMap.set(`${mp.left}\t${mp.right}`, mp);
   }
 
   // Temporarily install kerning so we can audit every printable glyph pair for collisions.
@@ -473,6 +483,7 @@ export function autoKernProject(project: FontProject): void {
     const lAdv = project.glyphs[lName].advanceWidth;
 
     for (const rName of printable) {
+      if (manualKeys.has(`${lName}\t${rName}`)) continue;
       const rb = bboxCache.get(rName);
       const rPolys = polyCache.get(rName);
       if (!rb || !rPolys || rPolys.length === 0) continue;
@@ -511,17 +522,28 @@ export function autoKernProject(project: FontProject): void {
 }
 
 /**
- * Set or remove an individual kerning pair override.
+ * Set a manual individual kerning pair override (including `0`, which overrides class
+ * kerning and survives `autoKernProject`), or pass `null` to remove the manual override
+ * and return the pair to automatic kerning.
  */
-export function setKerningPair(project: FontProject, left: string, right: string, value: number): void {
-  const rounded = Math.round(value);
+export function setKerningPair(
+  project: FontProject,
+  left: string,
+  right: string,
+  value: number | null
+): void {
   const idx = project.kerning.pairs.findIndex((p) => p.left === left && p.right === right);
-  if (rounded === 0) {
+  if (value === null) {
     if (idx >= 0) project.kerning.pairs.splice(idx, 1);
-  } else if (idx >= 0) {
-    project.kerning.pairs[idx].value = rounded;
+    autoKernProject(project);
+    project.history.push({ op: 'set-kern-pair', target: `${left}:${right}`, detail: 'auto' });
+    return;
+  }
+  const rounded = Math.round(value);
+  if (idx >= 0) {
+    project.kerning.pairs[idx] = { left, right, value: rounded, manual: true };
   } else {
-    project.kerning.pairs.push({ left, right, value: rounded });
+    project.kerning.pairs.push({ left, right, value: rounded, manual: true });
   }
   project.history.push({ op: 'set-kern-pair', target: `${left}:${right}`, detail: String(rounded) });
 }

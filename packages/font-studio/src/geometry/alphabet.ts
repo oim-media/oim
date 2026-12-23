@@ -295,6 +295,67 @@ export function updateDesignParams(
 }
 
 /**
+ * Derive initial Bold design parameters from a Regular weight's parameters:
+ * verticalStem * 1.55 (clamped to 150) and horizontalStem * 1.41 (clamped to 95).
+ */
+export function boldParams(params: DesignParams): DesignParams {
+  return {
+    ...params,
+    verticalStem: Math.min(150, Math.round(params.verticalStem * 1.55)),
+    horizontalStem: Math.min(95, Math.round(params.horizontalStem * 1.41)),
+  };
+}
+
+/**
+ * Reset a single glyph back to the parametric outline generated from the project's
+ * current design parameters, preserving all other hand-edited glyphs and manual kerning pairs.
+ */
+export function resetGlyph(project: FontProject, name: string): FontProject {
+  const existing = project.glyphs[name];
+  if (!existing) {
+    throw new Error(`Glyph "${name}" not found in project`);
+  }
+  const built = buildParametricGlyph(name, project.metrics, project.params);
+  if (!built) {
+    throw new Error(`Glyph "${name}" has no parametric generator`);
+  }
+
+  const resetEntry: GlyphData = {
+    name,
+    codepoints: [...existing.codepoints],
+    contours: built.contours,
+    ...(built.components ? { components: built.components } : {}),
+    ...(built.anchors ? { anchors: built.anchors } : {}),
+    advanceWidth: built.emptyAdvance ?? 500,
+    leftSideBearing: 0,
+    rightSideBearing: 0,
+    handEdited: false,
+  };
+
+  const nextGlyphs: Record<string, GlyphData> = {
+    ...project.glyphs,
+    [name]: resetEntry,
+  };
+
+  const next: FontProject = {
+    ...project,
+    glyphs: nextGlyphs,
+    kerning: {
+      pairs: project.kerning.pairs.map((p) => ({ ...p })),
+      leftClasses: project.kerning.leftClasses.map((c) => ({ name: c.name, members: [...c.members] })),
+      rightClasses: project.kerning.rightClasses.map((c) => ({ name: c.name, members: [...c.members] })),
+      classPairs: project.kerning.classPairs.map((cp) => ({ ...cp })),
+    },
+    history: [...project.history, { op: 'reset-glyph', target: name }],
+  };
+
+  autoSpaceProject(next, { respectHandEdited: true });
+  autoKernProject(next);
+  assertValidProject(next);
+  return next;
+}
+
+/**
  * Replace a glyph's contours directly (e.g. custom hero letter design) and mark it `handEdited: true`
  * so subsequent global parameter changes preserve it.
  */

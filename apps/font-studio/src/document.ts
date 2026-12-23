@@ -46,7 +46,7 @@ export interface ParamSpec {
 /** Exact UI parameter limits and initial values from the Font Studio design spec. */
 export const PARAM_SPECS: readonly ParamSpec[] = [
   { key: 'verticalStem', min: 40, max: 150, step: 1, initial: 92, decimals: 0 },
-  { key: 'horizontalStem', min: 30, max: 95, step: 1, initial: 66, decimals: 0 },
+  { key: 'horizontalStem', min: 30, max: 95, step: 1, initial: 54, decimals: 0 },
   { key: 'contrast', min: 0, max: 0.95, step: 0.01, initial: 0.28, decimals: 2 },
   { key: 'serif', min: 0, max: 90, step: 1, initial: 0, decimals: 0 },
   { key: 'cornerRadius', min: 0, max: 80, step: 1, initial: 0, decimals: 0 },
@@ -55,7 +55,7 @@ export const PARAM_SPECS: readonly ParamSpec[] = [
 
 export const INITIAL_PARAMS: DesignParams = {
   verticalStem: 92,
-  horizontalStem: 66,
+  horizontalStem: 54,
   contrast: 0.28,
   serif: 0,
   cornerRadius: 0,

@@ -31,6 +31,14 @@ function toArrayBuffer(u8: Uint8Array): ArrayBuffer {
 }
 
 describe('Hito 3 — Export, Save a copy, and Open', () => {
+  it('exports the starting font, regular and bold, without a resemblance notice', async () => {
+    const doc = createStudioDocument();
+    const regular = doc.weights[400];
+    const bold = createBoldProjectFromRegular(regular);
+    const result = await exportFamily({ family: doc.family, author: '', license: 'private', regular, bold });
+    expect(result).toMatchObject({ ok: true, reviewMatches: [] });
+  });
+
   it('refuses export without a license choice and requires an author for SIL OFL 1.1', async () => {
     const doc = createStudioDocument({ family: 'Orilla Sin Licencia', author: '' });
     const storage = createMemoryStorage([doc]);

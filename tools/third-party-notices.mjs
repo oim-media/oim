@@ -33,8 +33,10 @@ const sections = Object.entries(report).flatMap(([license, deps]) =>
   }),
 );
 
+// Hosts serve .txt without a charset: the byte order mark makes browsers read it as UTF-8.
+const bom = fileName.endsWith(".txt") ? "\uFEFF" : "";
 writeFileSync(
   join(outDir, fileName),
-  `${pkg} includes the following third-party software.\n\n${sections.join(`\n\n${"-".repeat(72)}\n\n`)}\n`,
+  `${bom}${pkg} includes the following third-party software.\n\n${sections.join(`\n\n${"-".repeat(72)}\n\n`)}\n`,
 );
 console.log(`${fileName}: ${sections.length} dependencies`);

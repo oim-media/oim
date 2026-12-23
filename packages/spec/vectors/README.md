@@ -67,6 +67,8 @@ initial 20-vector matrix plus every capability added since contract 1.10.0:
 | 48 | `svg-path-dash-zero` | A zero-length dash: dots with a round cap, squares with a square cap, nothing with a butt cap |
 | 49 | `animation-loop-rotation` | A rotation that loops back to 0: a 2.x reader plays it forever, turning the same way all round |
 | 50 | `svg-fill-gradient` | An SVG layer from the editor: a path gradient is kept, `fill="none"` stays hollow, the layer colour fills only `currentColor` |
+| 51 | `parallax-vertical` | An endless vertical loop (1.51.0): a band going down and a triangle going up, each clipped to its own box |
+| 52 | `pattern-spread` | A pattern over one tile and the same pattern with `fillPatternSpread: 4` (1.52.0): only the first repeats |
 
 ## How to use it from another language
 

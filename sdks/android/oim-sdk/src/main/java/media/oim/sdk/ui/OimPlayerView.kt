@@ -713,7 +713,8 @@ fun OimPlayerView(
 
                             val shown = stateMoves?.painted(layer, resolvedPalette) ?: layer
                             val motionLoop = layer.motionLoop
-                            if (motionLoop != null && motionLoop.speedPxSec > 0f) {
+                            // No motion asked for: the layer rests in its place (CANONICAL_SPEC_2 3.12).
+                            if (motionLoop != null && motionLoop.speedPxSec > 0f && !disableAnimations) {
                                 // parallaxCss.ts: a lap moves one piece (the layer's width, or its height in a vertical loop) at speedPxSec, with no ceiling.
                                 val share = (((if (motionLoop.vertical) layer.height else layer.width) ?: 100.0) / 100.0).toFloat()
                                 val pieceNaturalPx = share.coerceAtLeast(if (motionLoop.vertical) 0.01f else 0.1f) * (if (motionLoop.vertical) doc.canvas.height else doc.canvas.width)
@@ -737,7 +738,8 @@ fun OimPlayerView(
                                 val step = tile.roundToInt() - 1f
                                 val adjacentOffset = if (motionLoop.forward) -step else step
 
-                                Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+                                val track = remember(layer, doc.canvas.width, doc.canvas.height) { loopTrackShape(layer, motionLoop.vertical, doc.canvas.width, doc.canvas.height) }
+                                Box(modifier = Modifier.fillMaxSize().clip(track)) {
                                     // Each copy's shadow spills onto its neighbour and draws a line where they meet;
                                     // a second pass without shadows repaints the pictures over it.
                                     val passes = if (layer.style.shadowEnabled) listOf(true, false) else listOf(true)
@@ -3379,6 +3381,24 @@ private fun boxShape(layer: OimLayer, naturalWidth: Int, naturalHeight: Int) = a
     val box = androidx.compose.ui.geometry.Rect(left, top, left + w, top + h)
     val name = layer.style.geoShape
     if (name == null || name == "rectangle" || name == "line" || name == "scribble") addRect(box) else addPath(maskSilhouette(name, box))
+}
+
+/**
+ * Where a loop shows its copies: inside its layer's box along the way it runs, as the web's track.
+ * Across it the canvas is open, so a shadow is not cut.
+ * shortcut: a rotated layer is clipped to the canvas only; turn the track if a file needs it.
+ */
+private fun loopTrackShape(layer: OimLayer, vertical: Boolean, naturalWidth: Int, naturalHeight: Int) = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    val start = ((if (vertical) layer.y else layer.x) / 100.0 * (if (vertical) size.height else size.width)).toFloat()
+    val length = (if (vertical) layer.heightDim else layer.widthDim)
+        ?.resolvePx(size.width, size.height, if (vertical) naturalHeight else naturalWidth, isHorizontal = !vertical)
+    addRect(
+        when {
+            length == null || layer.rotationDeg != 0.0 -> androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height)
+            vertical -> androidx.compose.ui.geometry.Rect(0f, start, size.width, start + length)
+            else -> androidx.compose.ui.geometry.Rect(start, 0f, start + length, size.height)
+        }
+    )
 }
 
 /** DUOTONE_COLORS of @oim-media/scene: luminance (0.33 per channel) mapped from shadows to lights, in sRGB. */

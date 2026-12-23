@@ -4,16 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import references from '../../data/reference-catalog.json' with { type: 'json' };
 import { createAldabaDisplayProject } from '../samples/aldaba-display.js';
 import { createExpressiveDripProject } from '../samples/expressive-drip.js';
 import { checkFontSimilarity, checkSignatureAgainstCatalog, JsonReferenceCatalog } from './similarity.js';
 
 describe('the shipped reference catalog', () => {
-  const catalog = JsonReferenceCatalog.parseJSON(
-    readFileSync(new URL('../../data/reference-catalog.json', import.meta.url), 'utf8')
-  );
+  const catalog = JsonReferenceCatalog.fromJSON(references);
 
   it('holds 98 families and lets the sample fonts through', () => {
     expect(catalog.size).toBe(98);

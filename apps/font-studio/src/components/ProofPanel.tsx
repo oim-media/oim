@@ -199,7 +199,7 @@ export function ProofPanel({
           onChange={(e) => onProofTextChange(e.target.value)}
           aria-label={strings.proofInputLabel}
           placeholder={strings.proofInputLabel}
-          className="w-full max-w-md bg-transparent text-[12.5px] text-[var(--ui-fg-muted)] outline-none placeholder:text-[var(--ui-fg-muted)] focus:text-[var(--ui-fg)]"
+          className="min-h-11 w-full max-w-md bg-transparent text-[12.5px] text-[var(--ui-fg-muted)] outline-none placeholder:text-[var(--ui-fg-muted)] focus:text-[var(--ui-fg)] md:min-h-0"
         />
         <label className="hidden shrink-0 items-center gap-2 text-[12.5px] text-[var(--ui-fg-muted)] md:flex">
           <span>{strings.sizeLabel}</span>

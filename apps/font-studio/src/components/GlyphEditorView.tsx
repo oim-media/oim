@@ -198,6 +198,8 @@ export function GlyphEditorView({
   // Keyboard shortcuts: Arrows (1u / Shift 10u), Delete/Backspace, Esc -> back to grid
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
+      // An open dialog or menu owns the keyboard.
+      if (ev.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
       const target = ev.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
         if (ev.key === 'Escape') {

@@ -282,6 +282,12 @@ export function GlyphEditorCanvas({
             tool={tool}
             nodeSize={nodeSize}
             handleRadius={handleRadius}
+            nodeLabel={strings.editor.pointTitle}
+            onActivateNode={(idx) => {
+              if (tool === 'delete') onDeleteNode(idx);
+              else if (tool === 'toggle') onToggleNode(idx);
+              else onSelectNode(idx);
+            }}
             onStartHandleDrag={(ev, cmdIndex, handle, anchorToSelect, originX, originY) => {
               onSelectNode(anchorToSelect);
               const pt = clientToFontFloat(ev.clientX, ev.clientY);

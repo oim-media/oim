@@ -110,7 +110,10 @@ export function useParamControls({
         );
         const nextSnap: HistorySnapshot = {
           doc: nextDoc,
-          validations: { ...prev.present.validations, [result.weight]: result.validation },
+          // A drag skips validation: keep the last notices until the new ones arrive.
+          validations: result.needsValidation
+            ? prev.present.validations
+            : { ...prev.present.validations, [result.weight]: result.validation },
         };
         if (
           meta &&

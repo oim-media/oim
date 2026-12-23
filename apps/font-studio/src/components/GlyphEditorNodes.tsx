@@ -33,6 +33,8 @@ export interface GlyphEditorNodesProps {
     originX: number,
     originY: number
   ) => void;
+  nodeLabel: string;
+  onActivateNode: (idx: number) => void;
 }
 
 /**
@@ -47,6 +49,8 @@ export function GlyphEditorNodes({
   handleRadius,
   onStartHandleDrag,
   onAnchorPointerDown,
+  nodeLabel,
+  onActivateNode,
 }: GlyphEditorNodesProps) {
   return (
     <g transform="scale(1,-1)">
@@ -139,6 +143,15 @@ export function GlyphEditorNodes({
             vectorEffect="non-scaling-stroke"
             className="cursor-pointer"
             data-node-index={idx}
+            role="button"
+            tabIndex={0}
+            aria-label={`${nodeLabel}: ${Math.round(cmd.x)}, ${Math.round(cmd.y)}`}
+            aria-pressed={isSelected}
+            onKeyDown={(ev) => {
+              if (ev.key !== 'Enter' && ev.key !== ' ') return;
+              ev.preventDefault();
+              onActivateNode(idx);
+            }}
             onPointerDown={(ev) => onAnchorPointerDown(ev, idx, cmd.x!, cmd.y!)}
           />
         );

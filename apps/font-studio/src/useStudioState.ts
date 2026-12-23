@@ -162,14 +162,15 @@ export function useStudioState({
         if (!outcome.ok || activeDocIdRef.current !== docId) return;
         const prev = historyRef.current;
         if (!prev || prev.present.doc.id !== docId) return;
-        // Apply validation ONLY if the weight's project is still the exact one validated
-        if (getWeightProject(prev.present.doc, weight) !== project) return;
+        // Apply it to every step that holds this exact project: the user may have moved on already.
+        const apply = (snap: HistorySnapshot): HistorySnapshot =>
+          getWeightProject(snap.doc, weight) === project
+            ? { ...snap, validations: { ...snap.validations, [weight]: outcome.validation } }
+            : snap;
         const next: HistoryState<HistorySnapshot> = {
-          ...prev,
-          present: {
-            ...prev.present,
-            validations: { ...prev.present.validations, [weight]: outcome.validation },
-          },
+          past: prev.past.map(apply),
+          present: apply(prev.present),
+          future: prev.future.map(apply),
         };
         historyRef.current = next;
         setHistory(next);
@@ -284,6 +285,7 @@ export function useStudioState({
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (document.querySelector('[aria-modal="true"]')) return;
       const t = ev.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') {

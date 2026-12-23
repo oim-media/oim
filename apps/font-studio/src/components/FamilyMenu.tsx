@@ -121,7 +121,7 @@ export function FamilyMenu({
                     triggerRef.current?.focus();
                   }
                 }}
-                className="h-9 flex-1 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 text-[13px] text-[var(--ui-fg)] outline-none focus:border-[var(--ui-fg)] md:h-8"
+                className="h-11 flex-1 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 text-[13px] text-[var(--ui-fg)] outline-none focus:border-[var(--ui-fg)] md:h-8"
               />
             </div>
           </div>
@@ -137,7 +137,7 @@ export function FamilyMenu({
                 setMenuOpen(false);
                 triggerRef.current?.focus();
               }}
-              className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 py-0.5 text-[12px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)] md:min-h-7"
+              className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 py-0.5 text-[12px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)] md:min-h-7"
             >
               <Plus className="h-3.5 w-3.5" />
               {strings.newFont}
@@ -157,7 +157,7 @@ export function FamilyMenu({
                       setMenuOpen(false);
                       triggerRef.current?.focus();
                     }}
-                    className={`flex min-h-10 flex-1 items-center justify-between rounded-lg px-2 py-1.5 text-left text-[13px] md:min-h-8 ${
+                    className={`flex min-h-11 flex-1 items-center justify-between rounded-lg px-2 py-1.5 text-left text-[13px] md:min-h-8 ${
                       isCurrent
                         ? 'bg-[var(--ui-hover)] font-semibold text-[var(--ui-fg)]'
                         : 'text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)]'
@@ -173,7 +173,7 @@ export function FamilyMenu({
                       type="button"
                       aria-label={`${strings.deleteFont} ${item.family}`}
                       onClick={() => onDeleteDocument(item.id)}
-                      className="flex h-10 w-10 items-center justify-center rounded-md text-[var(--ui-fg-muted)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-error-fg)] md:h-7 md:w-7"
+                      className="flex h-11 w-11 items-center justify-center rounded-md text-[var(--ui-fg-muted)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-error-fg)] md:h-7 md:w-7"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -192,7 +192,7 @@ export function FamilyMenu({
                 setMenuOpen(false);
                 triggerRef.current?.focus();
               }}
-              className="flex min-h-10 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-fg)] md:min-h-8"
+              className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-fg)] md:min-h-8"
             >
               <Download className="h-3.5 w-3.5" />
               <span>{strings.saveCopy}</span>
@@ -204,7 +204,7 @@ export function FamilyMenu({
                 fileInputRef.current?.click();
                 setMenuOpen(false);
               }}
-              className="flex min-h-10 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-fg)] md:min-h-8"
+              className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-fg)] md:min-h-8"
             >
               <FolderOpen className="h-3.5 w-3.5" />
               <span>{strings.openProject}</span>

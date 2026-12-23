@@ -130,7 +130,7 @@ export function ControlsPanel({
                 (e.target as HTMLInputElement).blur();
               }
             }}
-            className="h-9 w-16 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] text-center text-[12.5px] text-[var(--ui-fg)] tabular-nums outline-none focus:border-[var(--ui-fg)] md:h-6.5 md:w-14"
+            className="h-11 w-16 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] text-center text-[12.5px] text-[var(--ui-fg)] tabular-nums outline-none focus:border-[var(--ui-fg)] md:h-6.5 md:w-14"
           />
         </div>
         <div className="relative flex h-11 items-center md:h-5">
@@ -219,7 +219,7 @@ export function ControlsPanel({
               type="button"
               aria-pressed={activeWeight === 400}
               onClick={() => onSelectWeight(400)}
-              className={`min-h-10 rounded-md px-3 py-1 text-[12.5px] font-medium ${
+              className={`min-h-11 rounded-md px-3 py-1 text-[12.5px] font-medium ${
                 activeWeight === 400
                   ? 'bg-[var(--ui-active-bg)] text-[var(--ui-fg)]'
                   : 'text-[var(--ui-fg-muted)]'
@@ -231,7 +231,7 @@ export function ControlsPanel({
               type="button"
               aria-pressed={activeWeight === 700}
               onClick={() => onSelectWeight(700)}
-              className={`min-h-10 rounded-md px-3 py-1 text-[12.5px] font-medium ${
+              className={`min-h-11 rounded-md px-3 py-1 text-[12.5px] font-medium ${
                 activeWeight === 700
                   ? 'bg-[var(--ui-active-bg)] text-[var(--ui-fg)]'
                   : 'text-[var(--ui-fg-muted)]'

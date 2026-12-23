@@ -255,7 +255,7 @@ export default function App({
                   type="button"
                   aria-label={strings.close}
                   onClick={() => setMobileNotice(null)}
-                  className="ml-2 flex h-11 w-11 items-center justify-center font-medium text-[var(--ui-fg)]"
+                  className="ml-2 flex h-11 w-11 shrink-0 items-center justify-center font-medium text-[var(--ui-fg)]"
                 >
                   ×
                 </button>

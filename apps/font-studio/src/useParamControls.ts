@@ -8,7 +8,6 @@ import {
   boldParams,
   type DesignParams,
   type FontProject,
-  type ValidationReport,
 } from '@oim-media/font-studio';
 import {
   INITIAL_PARAMS,
@@ -16,7 +15,6 @@ import {
   type StudioDocument,
   type WeightKey,
 } from './document';
-import type { EngineOutcome, EngineWorkerPayload } from './engine-client';
 import { pushHistory, type HistoryState } from './history';
 import type { HistorySnapshot } from './useDocumentActions';
 import type { DragCommitResult } from './useEngineSession';
@@ -25,7 +23,7 @@ export interface DragSessionMeta {
   docId: string;
   weight: WeightKey;
   baseSnapshot: HistorySnapshot;
-  baseProject: FontProject;
+  baseProject: FontProject | null;
   baseHistoryVersion: number;
   patch: Partial<DesignParams>;
 }
@@ -48,11 +46,16 @@ export interface ParamControlsDeps {
   enqueueDragPatch: (
     docId: string,
     weight: WeightKey,
-    baseProject: FontProject,
+    resolveBaseProject: () => FontProject | null,
+    patch: Partial<DesignParams>
+  ) => number;
+  enqueueSingleCommit: (
+    docId: string,
+    weight: WeightKey,
+    resolveBaseProject: () => FontProject | null,
     patch: Partial<DesignParams>
   ) => number;
   releaseDragSession: () => void;
-  runOnce: (payload: EngineWorkerPayload) => Promise<EngineOutcome>;
   commitDocumentState: (
     updater: (prev: HistoryState<HistorySnapshot>) => HistoryState<HistorySnapshot>
   ) => void;
@@ -74,8 +77,8 @@ export function useParamControls({
   setDisplayParams,
   startDragSession,
   enqueueDragPatch,
+  enqueueSingleCommit,
   releaseDragSession,
-  runOnce,
   commitDocumentState,
 }: ParamControlsDeps) {
   const dragMetaRef = useRef<Map<number, DragSessionMeta>>(new Map());
@@ -140,13 +143,13 @@ export function useParamControls({
       docId,
       weight: w,
       baseSnapshot: h.present,
-      baseProject: getWeightProject(h.present.doc, w),
+      baseProject: null, // Lazily captured from latest committed weight when the session's first job runs
       baseHistoryVersion: historyVersionRef.current,
       patch: {},
     };
     dragMetaRef.current.set(sid, meta);
     return { sid, meta };
-  }, [historyRef, weightRef, startDragSession, getWeightProject, historyVersionRef]);
+  }, [historyRef, weightRef, startDragSession, historyVersionRef]);
 
   const onParamDragStart = useCallback(() => {
     ensureDragMeta();
@@ -157,15 +160,32 @@ export function useParamControls({
       const active = ensureDragMeta();
       if (!active) return;
       active.meta.patch = { ...active.meta.patch, [key]: value };
-      setDisplayParams({ ...active.meta.baseProject.params, ...active.meta.patch });
+      const liveCur = historyRef.current
+        ? getWeightProject(historyRef.current.present.doc, active.meta.weight).params
+        : INITIAL_PARAMS;
+      setDisplayParams({ ...liveCur, ...active.meta.patch });
+      const { sid, meta } = active;
       enqueueDragPatch(
-        active.meta.docId,
-        active.meta.weight,
-        active.meta.baseProject,
-        { ...active.meta.patch }
+        meta.docId,
+        meta.weight,
+        () => {
+          if (activeDocIdRef.current !== meta.docId) return null;
+          const cur = historyRef.current;
+          if (!cur || cur.present.doc.id !== meta.docId) return null;
+          // Freeze this session's base project when its first job actually starts running,
+          // so it builds on top of any preceding session that just committed!
+          if (!meta.baseProject) {
+            meta.baseProject = getWeightProject(cur.present.doc, meta.weight);
+            meta.baseSnapshot = cur.present;
+            meta.baseHistoryVersion = historyVersionRef.current;
+          }
+          return meta.baseProject;
+        },
+        { ...meta.patch }
       );
+      void sid;
     },
-    [ensureDragMeta, setDisplayParams, enqueueDragPatch]
+    [ensureDragMeta, historyRef, getWeightProject, setDisplayParams, enqueueDragPatch, activeDocIdRef, historyVersionRef]
   );
 
   const onParamDragEnd = useCallback(() => {
@@ -180,41 +200,21 @@ export function useParamControls({
       if (!h) return;
       const targetDocId = h.present.doc.id;
       const targetWeight = weightRef.current;
-      const baseProject = getWeightProject(h.present.doc, targetWeight);
-      setDisplayParams({ ...baseProject.params, ...patch });
-      void runOnce({ type: 'update-params', project: baseProject, patch }).then((outcome) => {
-        if (activeDocIdRef.current !== targetDocId) return;
-        if (outcome.ok) {
-          commitDocumentState((prev) => {
-            if (prev.present.doc.id !== targetDocId) return prev;
-            const nextDoc = withWeightProject(
-              prev.present.doc,
-              targetWeight,
-              outcome.project,
-              proofTextRef.current
-            );
-            const validations: Partial<Record<WeightKey, ValidationReport>> = {
-              ...prev.present.validations,
-              [targetWeight]: outcome.validation,
-            };
-            return pushHistory(prev, { doc: nextDoc, validations });
-          });
-        } else if (weightRef.current === targetWeight) {
-          setDisplayParams(baseProject.params);
-        }
-      });
+      const previewParams = getWeightProject(h.present.doc, targetWeight).params;
+      setDisplayParams({ ...previewParams, ...patch });
+      enqueueSingleCommit(
+        targetDocId,
+        targetWeight,
+        () => {
+          if (activeDocIdRef.current !== targetDocId) return null;
+          const cur = historyRef.current;
+          if (!cur || cur.present.doc.id !== targetDocId) return null;
+          return getWeightProject(cur.present.doc, targetWeight);
+        },
+        patch
+      );
     },
-    [
-      historyRef,
-      weightRef,
-      getWeightProject,
-      setDisplayParams,
-      runOnce,
-      activeDocIdRef,
-      commitDocumentState,
-      withWeightProject,
-      proofTextRef,
-    ]
+    [historyRef, weightRef, getWeightProject, setDisplayParams, enqueueSingleCommit, activeDocIdRef]
   );
 
   const onParamCommitSingle = useCallback(

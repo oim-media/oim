@@ -138,12 +138,32 @@ export function useEngineSession({
   }, []);
 
   const enqueueDragPatch = useCallback(
-    (docId: string, weight: WeightKey, baseProject: FontProject, patch: Partial<DesignParams>): number => {
+    (
+      docId: string,
+      weight: WeightKey,
+      resolveBaseProject: () => FontProject | null,
+      patch: Partial<DesignParams>
+    ): number => {
       const sessionId = startDragSession(docId, weight);
-      queueRef.current!.enqueue({ sessionId, docId, weight, baseProject, patch });
+      queueRef.current!.enqueue({ sessionId, docId, weight, resolveBaseProject, patch });
       return sessionId;
     },
     [startDragSession]
+  );
+
+  const enqueueSingleCommit = useCallback(
+    (
+      docId: string,
+      weight: WeightKey,
+      resolveBaseProject: () => FontProject | null,
+      patch: Partial<DesignParams>
+    ): number => {
+      const sessionId = nextSessionIdRef.current++;
+      releasedSessionsRef.current.set(sessionId, { docId, weight, lastResult: null });
+      queueRef.current!.enqueue({ sessionId, docId, weight, resolveBaseProject, patch });
+      return sessionId;
+    },
+    []
   );
 
   const releaseDragSession = useCallback(() => {
@@ -193,6 +213,7 @@ export function useEngineSession({
     engineError,
     startDragSession,
     enqueueDragPatch,
+    enqueueSingleCommit,
     releaseDragSession,
     cancelDocumentSessions,
     runOnce,

@@ -132,12 +132,18 @@ export function useDocumentActions({
   const onSelectDocument = useCallback(
     async (id: string) => {
       if (id === activeDocIdRef.current) return;
-      flushAndDetachCurrentDoc();
       const myGen = ++docGenRef.current;
-      activeDocIdRef.current = id;
       try {
         const loaded = await persistence.storage.get(id);
-        if (docGenRef.current !== myGen || !loaded) return;
+        if (docGenRef.current !== myGen) return;
+        if (!loaded || loaded.schemaVersion !== 1 || !loaded.weights?.[400]) {
+          persistence.reportError(new Error('No se pudo abrir la fuente seleccionada.'));
+          await persistence.refreshList();
+          return;
+        }
+        // Only detach and switch once the target document is confirmed loaded
+        flushAndDetachCurrentDoc();
+        activeDocIdRef.current = loaded.id;
         historyVersionRef.current = 0;
         installDocument(loaded, {});
         clearError();
@@ -159,14 +165,16 @@ export function useDocumentActions({
 
   const onCreateDocument = useCallback(() => {
     const hadActive = Boolean(activeDocIdRef.current);
-    flushAndDetachCurrentDoc();
+    // Flush any pending edit on the current document without detaching it yet
+    void persistence.flushPendingSave();
     const myGen = ++docGenRef.current;
-    activeDocIdRef.current = null;
     const count = Math.max(persistence.savedList.length, hadActive ? 1 : 0);
     const nextFamily = `Orilla ${count + 1}`;
     void runOnce({ type: 'create-document', options: { family: nextFamily } }).then((outcome) => {
       if (docGenRef.current !== myGen) return;
       if (outcome.ok && outcome.document) {
+        // Switch away from the previous document ONLY after the new one succeeds
+        flushAndDetachCurrentDoc();
         const fresh = outcome.document;
         activeDocIdRef.current = fresh.id;
         historyVersionRef.current = 0;

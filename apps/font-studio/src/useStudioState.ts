@@ -102,10 +102,20 @@ export function useStudioState({
       if (!prev) return;
       const next = updater(prev);
       if (next === prev) return;
-      historyRef.current = next;
+      // Always stamp a fresh updatedAt so undo/redo keeps the most recently edited font first
+      const freshDoc: StudioDocument = {
+        ...next.present.doc,
+        proofText: proofTextRef.current,
+        updatedAt: Date.now(),
+      };
+      const stamped: HistoryState<HistorySnapshot> = {
+        ...next,
+        present: { ...next.present, doc: freshDoc },
+      };
+      historyRef.current = stamped;
       historyVersionRef.current += 1;
-      setHistory(next);
-      persistence.scheduleSave({ ...next.present.doc, proofText: proofTextRef.current });
+      setHistory(stamped);
+      persistence.scheduleSave(freshDoc);
     },
     [persistence]
   );
@@ -135,8 +145,8 @@ export function useStudioState({
     setDisplayParams,
     startDragSession: engine.startDragSession,
     enqueueDragPatch: engine.enqueueDragPatch,
+    enqueueSingleCommit: engine.enqueueSingleCommit,
     releaseDragSession: engine.releaseDragSession,
-    runOnce: engine.runOnce,
     commitDocumentState,
   });
   onDragCommitBridgeRef.current = params.handleDragCommit;
@@ -147,6 +157,8 @@ export function useStudioState({
         if (!outcome.ok || activeDocIdRef.current !== docId) return;
         const prev = historyRef.current;
         if (!prev || prev.present.doc.id !== docId) return;
+        // Apply validation ONLY if the weight's project is still the exact one validated
+        if (getWeightProject(prev.present.doc, weight) !== project) return;
         const next: HistoryState<HistorySnapshot> = {
           ...prev,
           present: {

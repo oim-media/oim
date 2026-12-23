@@ -210,8 +210,8 @@ export interface QueuedParamJob {
   sessionId: number;
   docId: string;
   weight: WeightKey;
-  baseProject: FontProject;
   patch: Partial<DesignParams>;
+  resolveBaseProject: () => FontProject | null;
 }
 
 export interface CoalescedParamCallbacks {
@@ -221,16 +221,17 @@ export interface CoalescedParamCallbacks {
 }
 
 /**
- * Coalescing parameter update queue for live slider dragging:
- * - Every job carries its own `(sessionId, docId, weight, baseProject)` so results are
- *   NEVER misapplied to a different weight or document.
- * - While the worker is busy, drops intermediate patches for the same session and computes
- *   only the latest one.
+ * Ordered parameter update queue:
+ * - Processes distinct sessions strictly in FIFO order so consecutive edits (or edits
+ *   on another weight) never overwrite each other.
+ * - Coalesces intermediate patches ONLY within the SAME `sessionId`.
+ * - Resolves each job's base project right before execution so every job builds on the
+ *   latest committed result of its `(docId, weight)`.
  */
 export class ParamUpdateQueue {
   private nextId = 1;
   private inFlight = false;
-  private latestJob: QueuedParamJob | null = null;
+  private queue: QueuedParamJob[] = [];
   private activeSessionId: number | null = null;
   private disposed = false;
 
@@ -241,7 +242,12 @@ export class ParamUpdateQueue {
 
   enqueue(job: QueuedParamJob): void {
     if (this.disposed) return;
-    this.latestJob = job;
+    const existingIdx = this.queue.findIndex((j) => j.sessionId === job.sessionId);
+    if (existingIdx >= 0) {
+      this.queue[existingIdx] = job;
+    } else {
+      this.queue.push(job);
+    }
     if (!this.inFlight) {
       void this.drain();
     }
@@ -269,32 +275,36 @@ export class ParamUpdateQueue {
   }
 
   isSessionBusy(sessionId: number): boolean {
-    return this.activeSessionId === sessionId || this.latestJob?.sessionId === sessionId;
+    return (
+      this.activeSessionId === sessionId || this.queue.some((j) => j.sessionId === sessionId)
+    );
   }
 
   cancelDoc(docId: string): void {
-    if (this.latestJob?.docId === docId) {
-      this.latestJob = null;
-    }
+    this.queue = this.queue.filter((j) => j.docId !== docId);
   }
 
   dispose(): void {
     this.disposed = true;
-    this.latestJob = null;
+    this.queue = [];
     this.activeSessionId = null;
   }
 
   private async drain(): Promise<void> {
     this.inFlight = true;
     try {
-      while (this.latestJob && !this.disposed) {
-        const job = this.latestJob;
-        this.latestJob = null;
+      while (this.queue.length > 0 && !this.disposed) {
+        const job = this.queue.shift()!;
+        const baseProject = job.resolveBaseProject();
+        if (!baseProject) {
+          this.callbacks.onSessionIdle?.(job.sessionId);
+          continue;
+        }
         this.activeSessionId = job.sessionId;
         const res = await this.executor({
           id: this.nextId++,
           type: 'update-params',
-          project: job.baseProject,
+          project: baseProject,
           patch: job.patch,
         });
         if (this.disposed) break;
@@ -309,8 +319,7 @@ export class ParamUpdateQueue {
         }
         const finishedSession = job.sessionId;
         this.activeSessionId = null;
-        const queued = this.latestJob as QueuedParamJob | null;
-        if (!queued || queued.sessionId !== finishedSession) {
+        if (!this.queue.some((j) => j.sessionId === finishedSession)) {
           this.callbacks.onSessionIdle?.(finishedSession);
         }
       }

@@ -12,7 +12,7 @@ import {
   type EngineWorkerRequest,
   type EngineWorkerResponse,
 } from './engine.worker';
-import { createMemoryStorage } from './storage';
+import { createMemoryStorage, type DocumentStorage } from './storage';
 
 afterEach(cleanup);
 
@@ -38,11 +38,20 @@ function createGatedExecutor() {
 const verticalStemValue = () =>
   Number((screen.getByLabelText('Grosor vertical') as HTMLInputElement).value);
 
-const dragSlider = (label: string, value: string) => {
+const dragSlider = (label: string, ...values: string[]) => {
   const slider = screen.getByLabelText(label);
   fireEvent.pointerDown(slider);
-  fireEvent.change(slider, { target: { value } });
+  for (const value of values) {
+    fireEvent.change(slider, { target: { value } });
+  }
   fireEvent.pointerUp(slider);
+};
+
+const clickNewFont = (family: string) => {
+  fireEvent.click(screen.getAllByRole('button').find((b) => b.textContent?.includes(family))!);
+  fireEvent.click(
+    [...document.querySelectorAll('button')].find((b) => /nueva/i.test(b.textContent ?? ''))!
+  );
 };
 
 describe('Font Studio concurrency, persistence flush, and history invariants', () => {
@@ -222,5 +231,153 @@ describe('Font Studio concurrency, persistence flush, and history invariants', (
       seen.push(verticalStemValue());
     }
     expect(seen).toEqual([120, 100, 92]);
+  });
+
+  it('keeps both edits when two different settings are dragged back to back', async () => {
+    const doc = createStudioDocument({ family: 'Uno' });
+    const st = createMemoryStorage([doc]);
+    const g = createGatedExecutor();
+
+    render(
+      <App
+        storage={st}
+        initialDocument={doc}
+        engineExecutor={g.run}
+        locale="es"
+        autosaveDebounceMs={5}
+      />
+    );
+    await g.flush();
+
+    dragSlider('Grosor vertical', '100');
+    dragSlider('Remates', '40');
+    await g.flush();
+    await wait(60);
+
+    const p = (await st.get(doc.id))!.weights[400].params;
+    expect([p.verticalStem, p.serif]).toEqual([100, 40]);
+  });
+
+  it('keeps the last value of a drag even when another weight is dragged immediately after', async () => {
+    const doc = createStudioDocument({ family: 'Uno' });
+    doc.weights[700] = createBoldProjectFromRegular(doc.weights[400]);
+    const st = createMemoryStorage([doc]);
+    const g = createGatedExecutor();
+
+    render(
+      <App
+        storage={st}
+        initialDocument={doc}
+        engineExecutor={g.run}
+        locale="es"
+        autosaveDebounceMs={5}
+      />
+    );
+    await g.flush();
+
+    dragSlider('Grosor vertical', '95', '110');
+    fireEvent.click(screen.getByRole('button', { name: 'Negrita' }));
+    dragSlider('Grosor vertical', '130');
+    await g.flush();
+    await wait(60);
+
+    const w = (await st.get(doc.id))!.weights;
+    expect([w[400].params.verticalStem, w[700]!.params.verticalStem]).toEqual([110, 130]);
+  });
+
+  it('keeps the open font editable and savable when creating a new font fails', async () => {
+    const doc = createStudioDocument({ family: 'Uno' });
+    const st = createMemoryStorage([doc]);
+    const run = async (req: EngineWorkerRequest): Promise<EngineWorkerResponse> =>
+      req.type === 'create-document'
+        ? { id: req.id, ok: false, error: 'boom', failingGlyph: null }
+        : executeEngineRequest(req);
+
+    render(
+      <App
+        storage={st}
+        initialDocument={doc}
+        engineExecutor={run}
+        locale="es"
+        autosaveDebounceMs={5}
+      />
+    );
+    await wait(200);
+
+    clickNewFont('Uno');
+    await wait(50);
+    dragSlider('Grosor vertical', '100');
+    await wait(300);
+
+    expect((await st.get(doc.id))!.weights[400].params.verticalStem).toBe(100);
+  });
+
+  it('reports an error and keeps the open font editable when a saved font cannot be opened', async () => {
+    const doc = createStudioDocument({ family: 'Uno' });
+    const other = createStudioDocument({ family: 'Dos' });
+    const mem = createMemoryStorage([doc, other]);
+    const st: DocumentStorage = {
+      ...mem,
+      get: async (id) => (id === other.id ? null : mem.get(id)),
+    };
+
+    render(<App storage={st} initialDocument={doc} locale="es" autosaveDebounceMs={5} />);
+    await wait(200);
+
+    fireEvent.click(screen.getAllByRole('button').find((b) => b.textContent?.includes('Uno'))!);
+    fireEvent.click([...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Dos'))!);
+    await wait(50);
+
+    const alerted = document.querySelectorAll('[role="alert"]').length > 0;
+    dragSlider('Grosor vertical', '100');
+    await wait(300);
+
+    expect([alerted, (await mem.get(doc.id))!.weights[400].params.verticalStem]).toEqual([true, 100]);
+  });
+
+  it('updates updatedAt on undo so the most recently edited font still opens first', async () => {
+    const doc = createStudioDocument({ family: 'Uno' });
+    const st = createMemoryStorage([doc]);
+
+    render(<App storage={st} initialDocument={doc} locale="es" autosaveDebounceMs={5} />);
+    await wait(200);
+
+    await st.save({ ...createStudioDocument({ family: 'Dos' }), updatedAt: Date.now() });
+    await wait(5);
+    dragSlider('Grosor vertical', '100');
+    await wait(300);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Deshacer' })[0]);
+    await wait(100);
+
+    expect((await st.list())[0].family).toBe('Uno');
+  });
+
+  it('prevents a queued drag value from leaking into a newly created font', async () => {
+    const doc = createStudioDocument({ family: 'Uno' });
+    const st = createMemoryStorage([doc]);
+    const g = createGatedExecutor();
+
+    render(
+      <App
+        storage={st}
+        initialDocument={doc}
+        engineExecutor={g.run}
+        locale="es"
+        autosaveDebounceMs={5}
+      />
+    );
+    await g.flush();
+
+    dragSlider('Grosor vertical', '95', '110');
+    clickNewFont('Uno');
+    await g.flush();
+    await wait(60);
+
+    const all = await Promise.all((await st.list()).map((x) => st.get(x.id)));
+    const fresh = all.find((d) => d!.id !== doc.id)!;
+    expect([
+      fresh.weights[400].familyName === fresh.family,
+      fresh.weights[400].params.verticalStem,
+    ]).toEqual([true, 92]);
   });
 });

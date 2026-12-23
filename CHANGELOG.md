@@ -11,6 +11,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 - Flutter: a box number that is none (a word, a list, an infinite) is left out, as on Android; the player showed an error in place of the whole work.
 - Flutter: a text with no `width` fits its content, up to its `maxWidth` (80 % of the canvas without one) and the canvas edge, as on the web; it failed to lay out.
 - Android: an endless loop shows its copies only inside its layer, and rests when the host turns animations off (`disableAnimations`); a layer smaller than the canvas showed a second copy beside it, and the loop kept moving.
+- Android: a group's `hover` holds while the mouse goes from one of its layers to another; it left the group and hovered it again, which flickered.
 
 ## 1.52.0
 

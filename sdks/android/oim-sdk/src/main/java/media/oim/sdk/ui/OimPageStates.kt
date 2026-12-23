@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -57,7 +58,10 @@ internal class PageStatesRun(
     private val touched: Map<String, List<OimPageStateProps>> =
         states.list.values.flatMap { it.layers.entries }.groupBy({ it.key }, { it.value })
     private val targets = OimStatesEngine.pointerTargets(states)
+    /** How many of an id's layers the pointer is on: a group counts its children. */
     private val hovered = mutableMapOf<String, Int>()
+    /** The ids whose `hover` was sent and whose `leave` was not. */
+    private val over = mutableSetOf<String>()
     private var current by mutableStateOf(states.initial)
     private var tween by mutableStateOf(aim(states.initial).let { Tween(it, it, "linear") })
     private var t by mutableFloatStateOf(1f)
@@ -162,38 +166,39 @@ internal class PageStatesRun(
 
     private fun chain(layer: OimLayer) = listOf(layer.id) + layer.groups.asReversed().map { it.id }
 
+    /** The hover events the pointer's last move owes: what it left first, then what it entered. A group stays hovered from one child to the next. */
+    private fun settleHover() {
+        val under = hovered.filterValues { it > 0 }.keys
+        (over - under).forEach { over -= it; fire("leave", it) }
+        (under - over).forEach { over += it; fire("hover", it) }
+    }
+
     /** `hover` and `leave`, for a mouse or a stylus: a touch does not hover. */
-    // shortcut: crossing from one child of a group to another leaves the group and hovers it again; share the pointer between them if it shows.
     fun hoverModifier(layer: OimLayer): Modifier {
         val ids = chain(layer).filter { id -> targets[id].orEmpty().any { it != "press" } }
         if (ids.isEmpty()) return Modifier
-        fun leave() = ids.forEach { id ->
-            hovered[id] = ((hovered[id] ?: 0) - 1).coerceAtLeast(0)
-            if (hovered[id] == 0) fire("leave", id)
+        fun count(by: Int) {
+            ids.forEach { hovered[it] = (hovered[it] ?: 0) + by }
+            // On the next frame: one move of the pointer sends an Exit to one layer and then an Enter to another.
+            scope.launch {
+                withFrameNanos { }
+                if (alive) settleHover()
+            }
         }
         return Modifier.pointerInput(this, layer.id) {
             var inside = false
-            // A layer hidden under the pointer gets no Exit: it leaves here, once the frame that hid it is done.
+            // A layer hidden under the pointer gets no Exit: it leaves here.
             try { awaitPointerEventScope {
                 while (true) {
                     val e = awaitPointerEvent()
                     if (e.changes.any { it.type == PointerType.Touch }) continue
-                    when (e.type) {
-                        PointerEventType.Enter -> {
-                            inside = true
-                            ids.forEach { id ->
-                                hovered[id] = (hovered[id] ?: 0) + 1
-                                if (hovered[id] == 1) fire("hover", id)
-                            }
-                        }
-                        PointerEventType.Exit -> {
-                            inside = false
-                            leave()
-                        }
-                    }
+                    val enters = e.type == PointerEventType.Enter
+                    if (enters == inside || !enters && e.type != PointerEventType.Exit) continue
+                    inside = enters
+                    count(if (enters) 1 else -1)
                 }
             } } finally {
-                if (inside) scope.launch { if (alive) leave() }
+                if (inside) count(-1)
             }
         }
     }

@@ -85,6 +85,7 @@ import {
 } from './engine/fontCatalog';
 import {
   DEFAULT_LETTERING_CONFIG,
+  letteringText,
   generateAllLanguagesLettering,
   generateExpandedGlyphLetteringSvg,
   generateVectorLetteringSvg,
@@ -185,7 +186,7 @@ const INITIAL_AUDIT: AuditReport = auditSvgForOim(
 );
 
 const DEFAULT_EXPORT_META: OimExportMetadata = {
-  id: 'oim-forja-titular',
+  id: 'svg-asset',
   projectId: '<PROJECT_UUID>',
   isOutline: false,
   x: 100,
@@ -201,11 +202,7 @@ const DEFAULT_EXPORT_META: OimExportMetadata = {
   trimEnd: 100,
   trimDuration: 1.2,
   decorative: false,
-  alt: {
-    es: 'Titular vectorial FORJA OIM sin etiquetas text',
-    en: 'OIM FORGE vector lettering title without text tags',
-    de: 'OIM SCHMIEDE Vektor-Schriftzug ohne text-Tags',
-  },
+  alt: {},
 };
 
 function detectPluginMode(): boolean {
@@ -611,10 +608,9 @@ export default function App() {
     ) => {
       const loaded = await loadFontById(nextLettering.fontId, latestStateRef.current.fontCatalog);
       setFontWarning(loaded.warning ?? null);
-      const activeText =
-        nextLettering.textsByLang[nextLettering.activeLang] ||
-        nextLettering.textsByLang.es ||
-        'FORJA OIM';
+      const activeText = letteringText(nextLettering, nextLettering.activeLang);
+      // Nothing written yet: a change of font or color must not draw on the canvas.
+      if (!activeText) return;
 
       const generated = expandedGlyphs
         ? generateExpandedGlyphLetteringSvg(activeText, loaded.font, nextLettering, nextTexture)
@@ -657,14 +653,19 @@ export default function App() {
       setCanvasSizePopoverOpen(false);
 
       if (startMode === 'sample_lettering') {
+        const sample: LetteringConfig = {
+          ...DEFAULT_LETTERING_CONFIG,
+          textsByLang: { ...DEFAULT_LETTERING_CONFIG.textsByLang, es: 'Tu texto', en: 'Your text' },
+        };
+        setLettering(sample);
         const loaded = await loadFontById(
-          DEFAULT_LETTERING_CONFIG.fontId,
+          sample.fontId,
           latestStateRef.current.fontCatalog
         );
         const generated = generateVectorLetteringSvg(
-          DEFAULT_LETTERING_CONFIG.textsByLang.es,
+          letteringText(sample, sample.activeLang),
           loaded.font,
-          DEFAULT_LETTERING_CONFIG
+          sample
         );
         const res = await runSvgSecurityPipeline(generated, {
           ...latestStateRef.current.pipelineOptions,
@@ -678,11 +679,11 @@ export default function App() {
         await syncXmlAndAuditFromDoc(hydrated);
         setExportMeta((prev) => ({
           ...prev,
-          id: (options.id || '').trim() || 'oim-forja-titular',
+          id: (options.id || '').trim() || 'svg-asset',
           isOutline: false,
         }));
         setFitTrigger((n) => n + 1);
-        showToast('Nuevo documento creado con ejemplo Titular FORJA OIM.');
+        showToast('Nuevo documento creado con un titular de ejemplo.');
         return hydrated;
       }
 

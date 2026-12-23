@@ -10,16 +10,8 @@ import { injectTextureIntoSvg } from './textureGenerator';
 
 export const DEFAULT_LETTERING_CONFIG: LetteringConfig = {
   activeLang: 'es',
-  textsByLang: {
-    es: 'FORJA OIM',
-    en: 'OIM FORGE',
-    fr: 'FORGE OIM',
-    de: 'OIM SCHMIEDE',
-    pt: 'FORJA OIM',
-    it: 'FUCINA OIM',
-    ja: 'OIM 造形',
-  },
-  enabledLangs: ['es', 'en', 'de'],
+  textsByLang: { es: '', en: '', fr: '', de: '', pt: '', it: '', ja: '' },
+  enabledLangs: ['es'],
   fontId: 'asap-bold',
   fontSize: 82,
   kerning: true,
@@ -42,6 +34,11 @@ export const DEFAULT_LETTERING_CONFIG: LetteringConfig = {
   extrudeColor: '#1E293B',
   padding: 18,
 };
+
+/** The text drawn for a language: its own, else the Spanish one; empty when nothing was written. */
+export function letteringText(config: LetteringConfig, lang: LangCode): string {
+  return [config.textsByLang[lang], config.textsByLang.es].find((t) => t?.trim()) ?? '';
+}
 
 interface GlyphPlacement {
   path: opentype.Path;
@@ -570,8 +567,8 @@ export function generateAllLanguagesLettering(
   const result: Partial<Record<LangCode, string>> = {};
   const langs = config.enabledLangs.length > 0 ? config.enabledLangs : [config.activeLang];
   for (const lang of langs) {
-    const text = config.textsByLang[lang] || config.textsByLang.es || 'OIM';
-    result[lang] = generateVectorLetteringSvg(text, font, config, texture);
+    const text = letteringText(config, lang);
+    if (text) result[lang] = generateVectorLetteringSvg(text, font, config, texture);
   }
   return result;
 }

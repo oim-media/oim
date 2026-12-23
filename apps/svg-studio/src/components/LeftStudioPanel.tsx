@@ -45,6 +45,7 @@ import type {
 import { SUPPORTED_LANGS } from '../types/oim';
 import type { FontCatalogEntry } from '../engine/fontCatalog';
 import { ICON_PRESETS } from '../engine/iconGenerator';
+import { letteringText } from '../engine/letteringGenerator';
 import { TEXTURE_PRESETS } from '../engine/textureGenerator';
 import { findLayerById, type SvgDocument, type SvgLayerNode } from '../engine/svgDocumentModel';
 import { UI_COPY, type UiLocale } from '../engine/uiLocale';
@@ -213,6 +214,7 @@ export function LeftStudioPanel({
   uiLocale = 'es',
 }: LeftStudioPanelProps) {
   const t = UI_COPY[uiLocale];
+  const hasLetteringText = letteringText(lettering, lettering.activeLang) !== '';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [editingIdLayer, setEditingIdLayer] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -567,6 +569,7 @@ export function LeftStudioPanel({
                     <textarea
                       id="lettering-text-input"
                       rows={2}
+                      placeholder="Escribe tu texto"
                       value={lettering.textsByLang[lettering.activeLang] ?? ''}
                       onChange={(e) =>
                         onLetteringChange({
@@ -583,16 +586,18 @@ export function LeftStudioPanel({
                   <div className="grid grid-cols-1 gap-1.5">
                     <button
                       type="button"
+                      disabled={!hasLetteringText}
                       onClick={onExpandLetteringToGlyphs}
-                      className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded bg-[var(--ui-accent)] hover:bg-[var(--ui-accent-hover)] text-[var(--ui-accent-fg)] font-bold text-[11px] cursor-pointer"
+                      className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded bg-[var(--ui-accent)] hover:bg-[var(--ui-accent-hover)] text-[var(--ui-accent-fg)] font-bold text-[11px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Spline className="w-3.5 h-3.5" />
                       <span>Expandir letras a nodos editables</span>
                     </button>
                     <button
                       type="button"
+                      disabled={!hasLetteringText}
                       onClick={onGenerateAllLanguages}
-                      className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded bg-[var(--ui-active-bg)] hover:bg-[var(--ui-hover-strong)] border border-[var(--ui-border-strong)] text-[var(--ui-fg)] font-semibold text-[11px] cursor-pointer"
+                      className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded bg-[var(--ui-active-bg)] hover:bg-[var(--ui-hover-strong)] border border-[var(--ui-border-strong)] text-[var(--ui-fg)] font-semibold text-[11px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Globe className="w-3.5 h-3.5" />
                       <span>Generar todos los idiomas ({lettering.enabledLangs.length})</span>

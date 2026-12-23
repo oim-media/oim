@@ -532,6 +532,16 @@ export function setKerningPair(
   right: string,
   value: number | null
 ): void {
+  if (!Object.prototype.hasOwnProperty.call(project.glyphs, left)) {
+    throw new Error(`Left glyph "${left}" does not exist in project`);
+  }
+  if (!Object.prototype.hasOwnProperty.call(project.glyphs, right)) {
+    throw new Error(`Right glyph "${right}" does not exist in project`);
+  }
+  if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) {
+    throw new Error(`Kerning pair value must be a finite number or null, got ${String(value)}`);
+  }
+
   const idx = project.kerning.pairs.findIndex((p) => p.left === left && p.right === right);
   if (value === null) {
     if (idx >= 0) project.kerning.pairs.splice(idx, 1);

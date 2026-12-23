@@ -191,6 +191,25 @@ describe('automatic spacing and kerning', () => {
     expect(getKerningValue(project, 'T', 'o')).toBe(0);
   });
 
+  it('setKerningPair rejects nonexistent glyphs and non-finite values without mutating the project', () => {
+    const project = createFontProject({
+      familyName: 'Strict Kern',
+      charset: 'basic',
+      author: 'Test Author',
+    });
+    const pairsBefore = structuredClone(project.kerning.pairs);
+    const historyBefore = structuredClone(project.history);
+
+    expect(() => setKerningPair(project, 'NoSuchLeft', 'A', -20)).toThrow(/does not exist/i);
+    expect(() => setKerningPair(project, 'A', 'NoSuchRight', -20)).toThrow(/does not exist/i);
+    expect(() => setKerningPair(project, 'constructor', 'A', -20)).toThrow(/does not exist/i);
+    expect(() => setKerningPair(project, 'A', 'V', Number.NaN)).toThrow(/finite/i);
+    expect(() => setKerningPair(project, 'A', 'V', Number.POSITIVE_INFINITY)).toThrow(/finite/i);
+
+    expect(project.kerning.pairs).toEqual(pairsBefore);
+    expect(project.history).toEqual(historyBefore);
+  });
+
   it('exports byte-identical OTF, WOFF, and WOFF2 matching samples/ when no manual pairs are present', async () => {
     const samplesDir = (file: string) =>
       new Uint8Array(readFileSync(fileURLToPath(new URL(`../../samples/${file}`, import.meta.url))));

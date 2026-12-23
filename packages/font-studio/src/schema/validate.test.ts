@@ -102,39 +102,76 @@ describe('validateProjectSchema', () => {
     withPairs.kerning.classPairs.push({ leftClass: 'L_A', rightClass: 'R_V', value: -35 });
     expect(validateProjectSchema(withPairs)).toEqual({ valid: true, issues: [] });
 
-    // Unknown glyph in pair
-    const badPairGlyph = makeValidProject();
-    badPairGlyph.kerning.pairs.push({ left: 'MissingGlyph', right: '.notdef', value: -10 });
-    const r1 = validateProjectSchema(badPairGlyph);
-    expect(r1.valid).toBe(false);
-    expect(r1.issues.some((i) => i.path === 'kerning.pairs[0].left')).toBe(true);
+    // Unknown glyph in pair left (isolated)
+    const badPairLeft = makeValidProject();
+    badPairLeft.kerning.pairs.push({ left: 'MissingLeft', right: '.notdef', value: -10 });
+    const rLeft = validateProjectSchema(badPairLeft);
+    expect(rLeft.valid).toBe(false);
+    expect(rLeft.issues.map((i) => i.path)).toEqual(['kerning.pairs[0].left']);
+
+    // Unknown glyph in pair right (isolated)
+    const badPairRight = makeValidProject();
+    badPairRight.kerning.pairs.push({ left: '.notdef', right: 'MissingRight', value: -10 });
+    const rRight = validateProjectSchema(badPairRight);
+    expect(rRight.valid).toBe(false);
+    expect(rRight.issues.map((i) => i.path)).toEqual(['kerning.pairs[0].right']);
 
     // Prototype property name rejected as nonexistent glyph
     const protoGlyph = makeValidProject();
     protoGlyph.kerning.pairs.push({ left: 'constructor', right: '.notdef', value: -10 });
     expect(validateProjectSchema(protoGlyph).valid).toBe(false);
 
-    // Non-finite pair value
+    // Non-finite pair value (isolated)
     const badPairVal = makeValidProject();
     badPairVal.kerning.pairs.push({ left: '.notdef', right: '.notdef', value: Number.NaN });
-    const r2 = validateProjectSchema(badPairVal);
-    expect(r2.valid).toBe(false);
-    expect(r2.issues.some((i) => i.path === 'kerning.pairs[0].value')).toBe(true);
+    const rVal = validateProjectSchema(badPairVal);
+    expect(rVal.valid).toBe(false);
+    expect(rVal.issues.map((i) => i.path)).toEqual(['kerning.pairs[0].value']);
 
-    // Unknown glyph inside kerning class
-    const badClassMember = makeValidProject();
-    badClassMember.kerning.leftClasses.push({ name: 'L_BAD', members: ['NoSuchGlyph'] });
-    const r3 = validateProjectSchema(badClassMember);
-    expect(r3.valid).toBe(false);
-    expect(r3.issues.some((i) => i.path === 'kerning.leftClasses[0].members[0]')).toBe(true);
+    // Non-boolean manual flag (isolated)
+    const badManual = makeValidProject();
+    (badManual.kerning.pairs as unknown[]).push({ left: '.notdef', right: '.notdef', value: -5, manual: 'yes' });
+    const rManual = validateProjectSchema(badManual);
+    expect(rManual.valid).toBe(false);
+    expect(rManual.issues.map((i) => i.path)).toEqual(['kerning.pairs[0].manual']);
 
-    // Unknown class reference or non-finite value in classPairs
-    const badClassPair = makeValidProject();
-    badClassPair.kerning.leftClasses.push({ name: 'L_OK', members: ['.notdef'] });
-    badClassPair.kerning.classPairs.push({ leftClass: 'L_OK', rightClass: 'R_MISSING', value: Infinity });
-    const r4 = validateProjectSchema(badClassPair);
-    expect(r4.valid).toBe(false);
-    expect(r4.issues.some((i) => i.path === 'kerning.classPairs[0].rightClass')).toBe(true);
-    expect(r4.issues.some((i) => i.path === 'kerning.classPairs[0].value')).toBe(true);
+    // Unknown glyph inside leftClasses (isolated)
+    const badLeftClass = makeValidProject();
+    badLeftClass.kerning.leftClasses.push({ name: 'L_BAD', members: ['NoSuchGlyph'] });
+    const rLCls = validateProjectSchema(badLeftClass);
+    expect(rLCls.valid).toBe(false);
+    expect(rLCls.issues.map((i) => i.path)).toEqual(['kerning.leftClasses[0].members[0]']);
+
+    // Unknown glyph inside rightClasses (isolated)
+    const badRightClass = makeValidProject();
+    badRightClass.kerning.rightClasses.push({ name: 'R_BAD', members: ['NoSuchGlyph'] });
+    const rRCls = validateProjectSchema(badRightClass);
+    expect(rRCls.valid).toBe(false);
+    expect(rRCls.issues.map((i) => i.path)).toEqual(['kerning.rightClasses[0].members[0]']);
+
+    // Unknown leftClass in classPairs (isolated)
+    const badCpLeft = makeValidProject();
+    badCpLeft.kerning.rightClasses.push({ name: 'R_OK', members: ['.notdef'] });
+    badCpLeft.kerning.classPairs.push({ leftClass: 'L_MISSING', rightClass: 'R_OK', value: -10 });
+    const rCpLeft = validateProjectSchema(badCpLeft);
+    expect(rCpLeft.valid).toBe(false);
+    expect(rCpLeft.issues.map((i) => i.path)).toEqual(['kerning.classPairs[0].leftClass']);
+
+    // Unknown rightClass in classPairs (isolated)
+    const badCpRight = makeValidProject();
+    badCpRight.kerning.leftClasses.push({ name: 'L_OK', members: ['.notdef'] });
+    badCpRight.kerning.classPairs.push({ leftClass: 'L_OK', rightClass: 'R_MISSING', value: -10 });
+    const rCpRight = validateProjectSchema(badCpRight);
+    expect(rCpRight.valid).toBe(false);
+    expect(rCpRight.issues.map((i) => i.path)).toEqual(['kerning.classPairs[0].rightClass']);
+
+    // Non-finite value in classPairs (isolated)
+    const badCpVal = makeValidProject();
+    badCpVal.kerning.leftClasses.push({ name: 'L_OK', members: ['.notdef'] });
+    badCpVal.kerning.rightClasses.push({ name: 'R_OK', members: ['.notdef'] });
+    badCpVal.kerning.classPairs.push({ leftClass: 'L_OK', rightClass: 'R_OK', value: Infinity });
+    const rCpVal = validateProjectSchema(badCpVal);
+    expect(rCpVal.valid).toBe(false);
+    expect(rCpVal.issues.map((i) => i.path)).toEqual(['kerning.classPairs[0].value']);
   });
 });

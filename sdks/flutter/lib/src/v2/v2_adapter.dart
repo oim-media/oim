@@ -164,6 +164,16 @@ String? _resolveImageSrc(dynamic rawSrc, Map<String, dynamic> resources) {
 String _cqw(num px, double canvasW) => '${(px.toDouble() / canvasW) * 100}cqw';
 String _cqh(num px, double canvasH) => '${(px.toDouble() / canvasH) * 100}cqh';
 
+/// The box without the numbers that are none ("abc", 1e999): one bad layer would take the whole work down.
+Map<String, dynamic> _finiteBox(Map box) {
+  num? read(Object? v) {
+    final n = v is num ? v : (v is String ? num.tryParse(v) : null);
+    return n != null && n.isFinite ? n : null;
+  }
+
+  return {...box.cast<String, dynamic>(), for (final k in const ['x', 'y', 'width', 'height', 'rotation']) k: read(box[k])};
+}
+
 bool _appendLayer(
   Map<String, dynamic> layer, {
   required List<Map<String, dynamic>> slots,
@@ -176,7 +186,7 @@ bool _appendLayer(
 }) {
   final rawType = layer['type']?.toString() ?? 'shape';
   final id = layer['id']?.toString() ?? 'layer-$indexHint';
-  final box = layer['box'] is Map ? (layer['box'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+  final box = layer['box'] is Map ? _finiteBox(layer['box'] as Map) : const <String, dynamic>{};
 
   // `oim:base` is rendered directly from the PNG IDAT pixels underneath live layers.
   if (rawType == 'image') {
@@ -380,7 +390,7 @@ bool _appendLayer(
     _applyGeometry(layer['geometry'], style);
     _applyFills(layer['fills'], style, resources, varDefaults, isText: false);
     _applyStrokes(layer['strokes'], style, varDefaults);
-    _applyPathStroke(layer['geometry'], layer['box'], style);
+    _applyPathStroke(layer['geometry'], box, style);
     final drawing = _drawingSvg(layer['geometry'], style);
     if (drawing != null) {
       slot['type'] = 'svg';

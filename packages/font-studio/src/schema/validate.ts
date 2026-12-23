@@ -111,7 +111,7 @@ function validateComponents(g: Record<string, unknown>, glyphs: Record<string, u
 interface ExpandedSize { size: number; levels: number }
 
 /**
- * Commands a glyph has once its components are expanded (each reference counts too, so empty
+ * Contours and commands a glyph has once its components are expanded (each reference counts too, so empty
  * ones are not free). Nesting past the limit, which includes any cycle, is Infinity.
  */
 function expandedSize(glyphs: Record<string, unknown>, name: string, memo: Map<string, ExpandedSize>, depth = 0): ExpandedSize {
@@ -119,7 +119,7 @@ function expandedSize(glyphs: Record<string, unknown>, name: string, memo: Map<s
   const known = memo.get(name);
   if (known) return known;
   const g = glyphs[name] as GlyphData;
-  const result: ExpandedSize = { size: g.contours.reduce((n, c) => n + c.commands.length, 0), levels: 0 };
+  const result: ExpandedSize = { size: g.contours.reduce((n, c) => n + 1 + c.commands.length, 0), levels: 0 };
   for (const c of g.components ?? []) {
     const child = expandedSize(glyphs, c.glyph, memo, depth + 1);
     result.size += 1 + child.size;

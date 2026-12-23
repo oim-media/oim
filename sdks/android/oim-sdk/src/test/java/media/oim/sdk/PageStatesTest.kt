@@ -349,6 +349,29 @@ class PageStatesTest {
 
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     @Test
+    fun crossingAGroupHoversItOnceAndLeavesOnlyOutsideIt() {
+        val two = shape("a", 100, 100, 30, 40) + "," + shape("b", 130, 100, 30, 40) + "," + shape("c", 200, 100, 40, 40)
+        show(file(group("g", 100, 100, 140, 40, two), """{"initial":"idle","list":{"idle":{"on":{"hover@g":"over"}},"over":{"layers":{"g":{"opacity":0.5}},"on":{"leave@g":"idle"}}}}"""))
+        fun move(x: Float) = compose.onRoot().performMouseInput { moveTo(Offset(x, 120f)) }.also { compose.waitForIdle() }
+        // Onto a child, the one beside it, the gap in the group's box, and a third child.
+        move(20f); move(115f); move(145f); move(180f); move(220f); move(110f)
+        assertEquals(listOf("over"), seen)
+        move(300f)
+        assertEquals(listOf("over", "idle"), seen)
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test
+    fun crossingBetweenTwoLayersLeavesTheFirstBeforeItHoversTheSecond() {
+        val states = """{"initial":"idle","list":{"idle":{"on":{"hover@a":"overA","hover@b":"overB"}},"overA":{"on":{"leave@a":"idle"}},"overB":{"on":{"leave@b":"idle"}}}}"""
+        show(file(shape("a", 100, 100, 30, 40) + "," + shape("b", 130, 100, 30, 40), states))
+        fun move(x: Float) = compose.onRoot().performMouseInput { moveTo(Offset(x, 120f)) }.also { compose.waitForIdle() }
+        move(20f); move(115f); move(145f)
+        assertEquals(listOf("overA", "idle", "overB"), seen)
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test
     fun aLayerHiddenUnderTheMouseHoversAgainWhenItComesBack() {
         val states = """{"initial":"idle","list":{"idle":{"on":{"hover@knob":"gone"}},"gone":{"layers":{"knob":{"visible":false}},"on":{"back":"idle"}}}}"""
         show(file(knob, states))

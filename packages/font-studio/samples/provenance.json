@@ -2,7 +2,7 @@
   "charset": "spanish",
   "engine": {
     "name": "@oim-media/font-studio",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "familyName": "Aldaba Display",
   "files": {
@@ -12,15 +12,15 @@
     },
     "aldaba-display.otf": {
       "bytes": 15804,
-      "sha256": "98b9a0dc522e5dd89ce3b5d9055706f91f112b397407562334c0c5faf43f9a00"
+      "sha256": "01d21ddb286d22a422375b65cc2a19b2aac0939ea4c2dd5d00ff9c64a3d1d861"
     },
     "aldaba-display.woff": {
-      "bytes": 9412,
-      "sha256": "ee6e65429129b832504db720abb8ae0258742664355e213942c8e70491bff2e5"
+      "bytes": 9416,
+      "sha256": "2a5459f875beadc0f238f3279bf9a08380ff9d18dc2090b942a291d57f2e87ef"
     },
     "aldaba-display.woff2": {
-      "bytes": 8048,
-      "sha256": "303b06a8e3effec48f9a87f1bbd3ffab6d58bb522aa1dd5a2d53e39faabe02e7"
+      "bytes": 8100,
+      "sha256": "fe1a48a887389ba7f76ed816cf74b5aa29fc9a47e66f0a0a3594c0f7c01afaa1"
     }
   },
   "italic": false,

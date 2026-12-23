@@ -7,7 +7,7 @@
 import type { FontProject, LicenseChoice, LicenseInfo } from '../schema/types.js';
 
 export const ENGINE_NAME = '@oim-media/font-studio';
-export const ENGINE_VERSION = '0.1.0';
+export const ENGINE_VERSION = '0.1.1';
 
 export interface ResolvedLicense {
   type: LicenseChoice;

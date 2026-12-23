@@ -55,6 +55,8 @@ const DEL_ESTILO = [
   "fillType", "geoShape", "svgPath", "svgViewBox", "fillImageFlipX", "fillImageFlipY",
   // 1.21.0: colour roles of patterns, backgrounds and shadows.
   "fillPatternType", "fillPatternColor", "fillPatternColorRole", "fillPatternBgColor", "fillPatternBgColorRole",
+  // 1.52.0: a pattern's own figures and how far they spread.
+  "fillPatternSvgs", "fillPatternColors", "fillPatternSizes", "fillPatternCounts", "fillPatternDispersions", "fillPatternSpread",
   "backgroundType", "backgroundPatternType", "backgroundPatternColor", "backgroundPatternColorRole",
   "backgroundPatternBgColor", "backgroundPatternBgColorRole", "shadowColorRole",
   // 4.6 artistic text, vector artistic-text.

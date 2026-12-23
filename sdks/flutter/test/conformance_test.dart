@@ -24,6 +24,8 @@ const delEstilo = [
   'flipX', 'flipY', 'imageCrop', 'alt', 'decorative', 'fillImage', 'fillImageCrop',
   'fillType', 'geoShape', 'svgPath', 'svgViewBox', 'fillImageFlipX', 'fillImageFlipY',
   'fillPatternType', 'fillPatternColor', 'fillPatternColorRole', 'fillPatternBgColor', 'fillPatternBgColorRole',
+  // 1.52.0: a pattern's own figures and how far they spread.
+  'fillPatternSvgs', 'fillPatternColors', 'fillPatternSizes', 'fillPatternCounts', 'fillPatternDispersions', 'fillPatternSpread',
   'backgroundType', 'backgroundPatternType', 'backgroundPatternColor', 'backgroundPatternColorRole',
   'backgroundPatternBgColor', 'backgroundPatternBgColorRole', 'shadowColorRole',
   // 4.6 artistic text, vector artistic-text.

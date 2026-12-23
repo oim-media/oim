@@ -103,6 +103,22 @@ describe('boolean operations and contour cleanliness', () => {
     expect(openReport.openContours).toEqual([0]);
   });
 
+  it('accepts a handle resting on its own point, and still rejects a real loop', () => {
+    const closed = (...c: [number, number, number, number, number, number]) => ({
+      commands: [
+        { type: 'M' as const, x: 183, y: 38 },
+        { type: 'C' as const, cp1x: c[0], cp1y: c[1], cp2x: c[2], cp2y: c[3], x: c[4], y: c[5] },
+        { type: 'L' as const, x: 137, y: 38 },
+        { type: 'Z' as const },
+      ],
+    });
+    expect(checkContourCleanliness([closed(183, 38, 137, 75, 137, 125)]).selfIntersections).toEqual([]);
+    expect(checkContourCleanliness([closed(183, 38, 183, 125, 183, 125)]).selfIntersections).toEqual([]);
+    expect(checkContourCleanliness([closed(383, 238, 0, 238, 200, 38)]).selfIntersections).toContain(
+      'contour 0 segment 0 self-intersects'
+    );
+  });
+
   it('throws GlyphGeometryError with glyph name when finalizeContours cannot produce a clean contour', () => {
     const openBad: Contour = {
       commands: [

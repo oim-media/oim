@@ -24,6 +24,30 @@ export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
 
   const studio = useStudioState(stateOptions);
 
+  if (!studio.doc || !studio.activeProject) {
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-3 bg-[var(--ui-bg)] px-6 text-[var(--ui-fg)]">
+        {studio.engineError ? (
+          <div
+            role="alert"
+            className="max-w-sm rounded-xl border border-[var(--ui-error-border)] bg-[var(--ui-error-bg)] p-4 text-center text-[13px] text-[var(--ui-error-fg)]"
+          >
+            <p className="font-semibold">{strings.workerFailedTitle}</p>
+            <button
+              type="button"
+              onClick={studio.onRetryBoot}
+              className="mt-3 rounded-lg border border-[var(--ui-error-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ui-error-fg)]"
+            >
+              {strings.retryButton}
+            </button>
+          </div>
+        ) : (
+          <p className="text-[13.5px] text-[var(--ui-fg-muted)]">{strings.loadingFont}</p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--ui-bg)] text-[var(--ui-fg)]">
       <TopBar
@@ -52,7 +76,7 @@ export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <ProofPanel
             project={studio.activeProject}
-            proofText={studio.doc.proofText}
+            proofText={studio.proofText}
             proofSize={proofSize}
             strings={strings}
             onProofTextChange={studio.onProofTextChange}
@@ -84,6 +108,7 @@ export default function App({ locale: localeProp, ...stateOptions }: AppProps) {
           onParamCommitSingle={studio.onParamCommitSingle}
           onResetParams={studio.onResetParams}
           onViewGlyph={(name) => setHighlightedGlyph(name)}
+          onRetryWorker={studio.onRetryWorker}
         />
       </div>
     </div>

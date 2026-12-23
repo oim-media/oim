@@ -270,4 +270,60 @@ describe('Font Studio Hito 1', () => {
       expect((screen.getByLabelText('Grosor horizontal') as HTMLInputElement).value).toBe('93');
     });
   });
+
+  it('uses localized Spanish aria-labels on numeric inputs and shows a retry button when the worker fails', async () => {
+    const doc = createStudioDocument({ family: 'Orilla Worker', author: 'Test Author' });
+    const storage = createMemoryStorage([doc]);
+    let failWorker = true;
+
+    const flakeyExecutor = async (req: EngineWorkerRequest): Promise<EngineWorkerResponse> => {
+      if (req.type === 'update-params' && failWorker) {
+        return {
+          id: req.id,
+          ok: false,
+          error: 'Failed to load worker script',
+          failingGlyph: null,
+          workerFailed: true,
+        };
+      }
+      return executeEngineRequest(req);
+    };
+
+    render(
+      <App
+        storage={storage}
+        initialDocument={doc}
+        engineExecutor={flakeyExecutor}
+        locale="es"
+        autosaveDebounceMs={10}
+      />
+    );
+
+    // Numeric input aria-labels must be in Spanish (no leaked English "value")
+    expect(screen.getByLabelText('Valor de Grosor vertical')).toBeTruthy();
+    const allInputs = [...document.querySelectorAll('input[aria-label]')];
+    expect(allInputs.some((el) => /\bvalue\b/i.test(el.getAttribute('aria-label') ?? ''))).toBe(false);
+
+    // Trigger worker failure and verify alert + Reintentar button recover cleanly
+    const slider = screen.getByLabelText('Grosor vertical') as HTMLInputElement;
+    fireEvent.pointerDown(slider);
+    fireEvent.change(slider, { target: { value: '108' } });
+    fireEvent.pointerUp(slider);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
+    });
+
+    failWorker = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    fireEvent.pointerDown(slider);
+    fireEvent.change(slider, { target: { value: '108' } });
+    fireEvent.pointerUp(slider);
+
+    await waitFor(() => {
+      expect((screen.getByLabelText('Grosor vertical') as HTMLInputElement).value).toBe('108');
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    });
+  });
 });

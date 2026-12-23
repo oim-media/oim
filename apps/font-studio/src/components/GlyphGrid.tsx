@@ -31,8 +31,8 @@ interface GlyphTileModel {
   handEdited: boolean;
 }
 
-const TILE_SCALE = 0.62;
-const TILE_BASELINE_Y = 740;
+const TILE_SCALE = 0.72;
+const TILE_BASELINE_Y = 760;
 
 export function GlyphGrid({
   project,
@@ -88,7 +88,7 @@ export function GlyphGrid({
             <h2 className="mb-2.5 text-[12px] font-medium text-[var(--ui-fg-muted)]">
               {strings.sections[section.id]}
             </h2>
-            <div className="grid grid-cols-5 gap-2.5 md:grid-cols-[repeat(auto-fill,minmax(58px,1fr))] md:gap-2">
+            <div className="grid grid-cols-5 gap-2.5 md:grid-cols-[repeat(auto-fill,minmax(64px,1fr))] md:gap-2">
               {section.tiles.map((tile) => {
                 const hasWarning = issueGlyphs.has(tile.name);
                 const isHighlighted = highlightedGlyph === tile.name;
@@ -125,7 +125,7 @@ export function GlyphGrid({
                     <svg
                       viewBox="0 0 1000 1000"
                       aria-hidden="true"
-                      className="h-[82%] w-[82%]"
+                      className="h-[90%] w-[90%]"
                     >
                       <g transform={`translate(${tile.tx}, ${TILE_BASELINE_Y}) scale(${TILE_SCALE}, ${-TILE_SCALE})`}>
                         <path d={tile.d} fill="currentColor" />

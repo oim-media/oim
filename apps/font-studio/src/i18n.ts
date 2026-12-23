@@ -9,6 +9,7 @@ export type Locale = 'es' | 'en';
 
 export interface StudioStrings {
   appName: string;
+  weightGroupLabel: string;
   regular: string;
   bold: string;
   undo: string;
@@ -28,6 +29,10 @@ export interface StudioStrings {
   viewLetter: string;
   engineErrorTitle: (glyph: string | null) => string;
   engineErrorKept: string;
+  workerFailedTitle: string;
+  retryButton: string;
+  loadingFont: string;
+  paramValueLabel: (label: string) => string;
   sections: {
     uppercase: string;
     lowercase: string;
@@ -46,6 +51,7 @@ export interface StudioStrings {
 
 const ES: StudioStrings = {
   appName: 'Font Studio',
+  weightGroupLabel: 'Peso',
   regular: 'Normal',
   bold: 'Negrita',
   undo: 'Deshacer',
@@ -71,6 +77,10 @@ const ES: StudioStrings = {
       ? `No se pudo calcular la letra «${glyph}».`
       : 'No se pudo calcular esta combinación de ajustes.',
   engineErrorKept: 'Se conserva la última fuente válida.',
+  workerFailedTitle: 'No se pudo iniciar el motor de fuentes en segundo plano.',
+  retryButton: 'Reintentar',
+  loadingFont: 'Preparando fuente…',
+  paramValueLabel: (label) => `Valor de ${label}`,
   sections: {
     uppercase: 'Mayúsculas',
     lowercase: 'Minúsculas',
@@ -105,6 +115,7 @@ const ES: StudioStrings = {
 
 const EN: StudioStrings = {
   appName: 'Font Studio',
+  weightGroupLabel: 'Weight',
   regular: 'Regular',
   bold: 'Bold',
   undo: 'Undo',
@@ -130,6 +141,10 @@ const EN: StudioStrings = {
       ? `Could not compute letter "${glyph}".`
       : 'Could not compute this parameter combination.',
   engineErrorKept: 'The last valid font was kept.',
+  workerFailedTitle: 'The background font engine could not be started.',
+  retryButton: 'Retry',
+  loadingFont: 'Preparing font…',
+  paramValueLabel: (label) => `${label} value`,
   sections: {
     uppercase: 'Uppercase',
     lowercase: 'Lowercase',

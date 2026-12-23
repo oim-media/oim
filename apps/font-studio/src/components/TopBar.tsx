@@ -89,23 +89,36 @@ export function TopBar({
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 md:px-5">
       <div className="flex min-w-0 items-center gap-2.5 md:gap-3.5">
-        {/* Brand mark (desktop/tablet) */}
+        {/* Brand mark (desktop/tablet) — icono-font-studio.svg */}
         <div className="hidden items-center gap-2 md:flex">
           <svg
             width="22"
             height="22"
-            viewBox="0 0 24 24"
-            fill="none"
+            viewBox="0 0 256 256"
             aria-hidden="true"
-            className="shrink-0"
+            className="shrink-0 text-[var(--ui-fg)]"
           >
-            <rect width="24" height="24" rx="5" fill="var(--ui-fg)" />
-            <polygon
-              points="12,4.5 18.5,8.25 18.5,15.75 12,19.5 5.5,15.75 5.5,8.25"
-              stroke="var(--ui-surface)"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
+            <g fill="currentColor">
+              <path
+                fillRule="evenodd"
+                d="M84 15H172A69 69 0 0 1 241 84V172A69 69 0 0 1 172 241H84A69 69 0 0 1 15 172V84A69 69 0 0 1 84 15ZM84 33H172A51 51 0 0 1 223 84V172A51 51 0 0 1 172 223H84A51 51 0 0 1 33 172V84A51 51 0 0 1 84 33Z"
+              />
+              <path
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="18"
+                strokeLinecap="round"
+                d="M162 88V172"
+              />
+              <circle
+                cx="120"
+                cy="130"
+                r="42"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="18"
+              />
+            </g>
           </svg>
           <span className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--ui-fg)]">
             {strings.appName}
@@ -214,7 +227,7 @@ export function TopBar({
         {/* Normal / Negrita segmented toggle */}
         <div
           role="group"
-          aria-label="Weight"
+          aria-label={strings.weightGroupLabel}
           className="hidden items-center rounded-lg border border-[var(--ui-border)] bg-[var(--ui-pill-track)] p-0.5 md:inline-flex"
         >
           <button

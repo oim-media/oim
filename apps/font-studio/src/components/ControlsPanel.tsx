@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DesignParams, FontProject, ValidationReport } from '@oim-media/font-studio';
 
 type FontIssue = ValidationReport['warnings'][number];
@@ -39,7 +39,19 @@ export interface ControlsPanelProps {
   onParamCommitSingle: (key: AdjustableParamKey, value: number) => void;
   onResetParams: () => void;
   onViewGlyph: (glyphName: string) => void;
+  onRetryWorker?: () => void;
 }
+
+const SLIDER_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
 
 export function ControlsPanel({
   project,
@@ -58,9 +70,11 @@ export function ControlsPanel({
   onParamCommitSingle,
   onResetParams,
   onViewGlyph,
+  onRetryWorker,
 }: ControlsPanelProps) {
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [editingText, setEditingText] = useState<Partial<Record<AdjustableParamKey, string>>>({});
+  const dragHeldRef = useRef(false);
 
   // Clear local numeric text drafts whenever project params change externally (undo/redo/reset)
   useEffect(() => {
@@ -92,7 +106,7 @@ export function ControlsPanel({
     return (
       <div
         key={spec.key}
-        className={`space-y-1.5 ${hideWhenCollapsedMobile ? 'hidden md:block' : ''}`}
+        className={`space-y-1 ${hideWhenCollapsedMobile ? 'hidden md:block' : ''}`}
       >
         <div className="flex items-center justify-between gap-2">
           <label
@@ -104,7 +118,7 @@ export function ControlsPanel({
           <input
             type="text"
             inputMode="decimal"
-            aria-label={`${strings.params[spec.key]} value`}
+            aria-label={strings.paramValueLabel(strings.params[spec.key])}
             value={inputText}
             onChange={(e) =>
               setEditingText((prev) => ({ ...prev, [spec.key]: e.target.value }))
@@ -116,7 +130,7 @@ export function ControlsPanel({
                 (e.target as HTMLInputElement).blur();
               }
             }}
-            className="h-7 w-14 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] text-center text-[13px] text-[var(--ui-fg)] tabular-nums outline-none focus:border-[var(--ui-fg)]"
+            className="h-6.5 w-14 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] text-center text-[12.5px] text-[var(--ui-fg)] tabular-nums outline-none focus:border-[var(--ui-fg)]"
           />
         </div>
         <input
@@ -129,19 +143,39 @@ export function ControlsPanel({
           style={{
             background: `linear-gradient(to right, var(--ui-fg) 0%, var(--ui-fg) ${pct}%, var(--ui-border) ${pct}%, var(--ui-border) 100%)`,
           }}
-          onPointerDown={onParamDragStart}
+          onPointerDown={() => {
+            dragHeldRef.current = true;
+            onParamDragStart();
+          }}
+          onKeyDown={(e) => {
+            if (SLIDER_KEYS.has(e.key)) {
+              dragHeldRef.current = true;
+              onParamDragStart();
+            }
+          }}
           onChange={(e) => {
             const nextVal = clampParamValue(spec.key, Number(e.target.value));
-            onParamInput(spec.key, nextVal);
+            if (dragHeldRef.current) {
+              onParamInput(spec.key, nextVal);
+            } else {
+              onParamCommitSingle(spec.key, nextVal);
+            }
           }}
-          onPointerUp={onParamDragEnd}
+          onPointerUp={() => {
+            dragHeldRef.current = false;
+            onParamDragEnd();
+          }}
+          onPointerCancel={() => {
+            dragHeldRef.current = false;
+            onParamDragEnd();
+          }}
+          onBlur={() => {
+            dragHeldRef.current = false;
+            onParamDragEnd();
+          }}
           onKeyUp={(e) => {
-            if (
-              e.key === 'ArrowLeft' ||
-              e.key === 'ArrowRight' ||
-              e.key === 'ArrowUp' ||
-              e.key === 'ArrowDown'
-            ) {
+            if (SLIDER_KEYS.has(e.key)) {
+              dragHeldRef.current = false;
               onParamDragEnd();
             }
           }}
@@ -154,7 +188,7 @@ export function ControlsPanel({
   return (
     <aside
       aria-label={strings.settingsTitle}
-      className={`fixed inset-x-0 bottom-0 z-30 flex flex-col rounded-t-2xl border-t border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 pt-2 pb-4 shadow-[0_-6px_24px_rgba(0,0,0,0.08)] md:static md:z-auto md:max-h-none md:w-[304px] md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:px-5 md:py-5 md:shadow-none ${
+      className={`fixed inset-x-0 bottom-0 z-30 flex flex-col rounded-t-2xl border-t border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 pt-2 pb-4 shadow-[0_-6px_24px_rgba(0,0,0,0.08)] md:static md:z-auto md:max-h-none md:w-[304px] md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:px-5 md:py-4 md:shadow-none ${
         mobileExpanded ? 'max-h-[76vh]' : 'max-h-[44vh]'
       }`}
     >
@@ -169,7 +203,7 @@ export function ControlsPanel({
         <span className="h-1 w-9 rounded-full bg-[var(--ui-border-strong)]" />
       </button>
 
-      <div className="mb-3 flex items-center justify-between md:mb-4">
+      <div className="mb-3 flex items-center justify-between md:mb-3">
         <h2 className="text-[15px] font-semibold text-[var(--ui-fg)] md:text-[14px]">
           {strings.settingsTitle}
         </h2>
@@ -203,14 +237,14 @@ export function ControlsPanel({
         )}
       </div>
 
-      <div className="space-y-4 overflow-y-auto pb-1">
+      <div className="space-y-3 overflow-y-auto pb-1">
         {PARAM_SPECS.map((spec, idx) => renderSliderRow(spec, idx))}
 
-        <div className={`space-y-3.5 pt-2 ${mobileExpanded ? '' : 'hidden md:block'}`}>
+        <div className={`space-y-3 pt-1.5 ${mobileExpanded ? '' : 'hidden md:block'}`}>
           <button
             type="button"
             onClick={onResetParams}
-            className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-[13px] font-medium text-[var(--ui-fg)] transition-colors hover:bg-[var(--ui-hover)] focus-visible:outline-2 focus-visible:outline-[var(--ui-hand-dot)]"
+            className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] transition-colors hover:bg-[var(--ui-hover)] focus-visible:outline-2 focus-visible:outline-[var(--ui-hand-dot)]"
           >
             {strings.resetParams}
           </button>
@@ -259,8 +293,21 @@ export function ControlsPanel({
             role="alert"
             className="rounded-lg border border-[var(--ui-error-border)] bg-[var(--ui-error-bg)] p-3 text-[12.5px] leading-snug text-[var(--ui-error-fg)]"
           >
-            <p className="font-semibold">{strings.engineErrorTitle(engineError.failingGlyph)}</p>
+            <p className="font-semibold">
+              {engineError.workerFailed
+                ? strings.workerFailedTitle
+                : strings.engineErrorTitle(engineError.failingGlyph)}
+            </p>
             <p className="mt-0.5">{strings.engineErrorKept}</p>
+            {engineError.workerFailed && onRetryWorker && (
+              <button
+                type="button"
+                onClick={onRetryWorker}
+                className="mt-2 rounded-md border border-[var(--ui-error-border)] bg-[var(--ui-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--ui-error-fg)] hover:opacity-90"
+              >
+                {strings.retryButton}
+              </button>
+            )}
           </div>
         )}
       </div>

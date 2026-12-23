@@ -10,7 +10,13 @@ import {
   type FontProject,
   type ValidationReport,
 } from '@oim-media/font-studio';
-import { createBoldProjectFromRegular, extractFailingGlyph } from './document';
+import {
+  createBoldProjectFromRegular,
+  createStudioDocument,
+  extractFailingGlyph,
+  type CreateStudioDocumentOptions,
+  type StudioDocument,
+} from './document';
 
 export type EngineWorkerRequest =
   | {
@@ -28,6 +34,11 @@ export type EngineWorkerRequest =
       id: number;
       type: 'create-bold';
       regular: FontProject;
+    }
+  | {
+      id: number;
+      type: 'create-document';
+      options?: CreateStudioDocumentOptions;
     };
 
 export type EngineWorkerResponse =
@@ -36,16 +47,23 @@ export type EngineWorkerResponse =
       ok: true;
       project: FontProject;
       validation: ValidationReport;
+      document?: StudioDocument;
     }
   | {
       id: number;
       ok: false;
       error: string;
       failingGlyph: string | null;
+      workerFailed?: boolean;
     };
 
 export function executeEngineRequest(req: EngineWorkerRequest): EngineWorkerResponse {
   try {
+    if (req.type === 'create-document') {
+      const document = createStudioDocument(req.options);
+      const validation = validateFont(document.weights[400]);
+      return { id: req.id, ok: true, project: document.weights[400], validation, document };
+    }
     if (req.type === 'update-params') {
       const project = updateDesignParams(req.project, req.patch);
       const validation = validateFont(project);

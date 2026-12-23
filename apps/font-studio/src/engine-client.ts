@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type { DesignParams, FontProject, ValidationReport } from '@oim-media/font-studio';
+import type { CreateStudioDocumentOptions, StudioDocument, WeightKey } from './document';
 import {
   executeEngineRequest,
   type EngineWorkerRequest,
@@ -23,19 +24,32 @@ export type EngineWorkerPayload =
   | {
       type: 'create-bold';
       regular: FontProject;
+    }
+  | {
+      type: 'create-document';
+      options?: CreateStudioDocumentOptions;
     };
 
 export type EngineExecutor = (req: EngineWorkerRequest) => Promise<EngineWorkerResponse>;
 
+export interface WorkerLike {
+  onmessage: ((ev: MessageEvent<EngineWorkerResponse>) => void) | null;
+  onerror: ((ev: ErrorEvent) => void) | null;
+  postMessage: (msg: EngineWorkerRequest) => void;
+  terminate: () => void;
+}
+
 export interface EngineFailure {
   message: string;
   failingGlyph: string | null;
+  workerFailed?: boolean;
 }
 
 export interface EngineSuccess {
   ok: true;
   project: FontProject;
   validation: ValidationReport;
+  document?: StudioDocument;
 }
 
 export interface EngineErrorResult {
@@ -45,72 +59,179 @@ export interface EngineErrorResult {
 
 export type EngineOutcome = EngineSuccess | EngineErrorResult;
 
-/**
- * Create an executor backed by the stateless Web Worker in browsers,
- * falling back to an async microtask executor when Worker is unavailable (e.g. unit tests).
- */
-export function createWorkerExecutor(): {
+export interface WorkerHandle {
   run: EngineExecutor;
+  retry: () => void;
   dispose: () => void;
-} {
-  if (typeof Worker === 'undefined') {
+}
+
+/**
+ * Create a resilient executor backed by the stateless Web Worker in browsers.
+ * If the worker fails to load or crashes, pending AND subsequent calls resolve immediately
+ * with `workerFailed: true` (never hanging), and `retry()` spawns a fresh worker.
+ */
+export function createWorkerExecutor(
+  workerFactory?: () => WorkerLike
+): WorkerHandle {
+  const canSpawn = Boolean(workerFactory) || typeof Worker !== 'undefined';
+  if (!canSpawn) {
     return {
       run: (req) => Promise.resolve(executeEngineRequest(req)),
+      retry: () => {},
       dispose: () => {},
     };
   }
 
-  const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), {
-    type: 'module',
-  });
+  const spawn = (): WorkerLike =>
+    workerFactory
+      ? workerFactory()
+      : new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
+
+  let worker: WorkerLike | null = null;
+  let failedMessage: string | null = null;
+  let disposed = false;
   const pending = new Map<number, (res: EngineWorkerResponse) => void>();
 
-  worker.onmessage = (ev: MessageEvent<EngineWorkerResponse>) => {
-    const resolve = pending.get(ev.data.id);
-    if (resolve) {
-      pending.delete(ev.data.id);
-      resolve(ev.data);
+  const failWorker = (message: string) => {
+    failedMessage = message;
+    if (worker) {
+      try {
+        worker.terminate();
+      } catch {
+        // Ignore termination error on broken worker
+      }
+      worker = null;
+    }
+    for (const [id, resolve] of pending.entries()) {
+      pending.delete(id);
+      resolve({ id, ok: false, error: message, failingGlyph: null, workerFailed: true });
     }
   };
 
-  worker.onerror = (ev: ErrorEvent) => {
-    const message = ev.message || 'Font engine worker failed';
-    for (const [id, resolve] of pending.entries()) {
-      pending.delete(id);
-      resolve({ id, ok: false, error: message, failingGlyph: null });
+  const ensureWorker = (): WorkerLike | null => {
+    if (disposed || failedMessage !== null) return null;
+    if (worker) return worker;
+    try {
+      const w = spawn();
+      w.onmessage = (ev: MessageEvent<EngineWorkerResponse>) => {
+        const resolve = pending.get(ev.data.id);
+        if (resolve) {
+          pending.delete(ev.data.id);
+          resolve(ev.data);
+        }
+      };
+      w.onerror = (ev: ErrorEvent) => {
+        const msg = ev?.message || 'Font engine worker failed to load';
+        failWorker(msg);
+      };
+      worker = w;
+      return w;
+    } catch (err) {
+      failWorker(err instanceof Error ? err.message : 'Font engine worker failed to start');
+      return null;
     }
   };
 
   return {
-    run: (req) =>
-      new Promise<EngineWorkerResponse>((resolve) => {
+    run: (req) => {
+      if (disposed) {
+        return Promise.resolve({
+          id: req.id,
+          ok: false,
+          error: 'Font engine worker disposed',
+          failingGlyph: null,
+          workerFailed: true,
+        });
+      }
+      if (failedMessage !== null) {
+        return Promise.resolve({
+          id: req.id,
+          ok: false,
+          error: failedMessage,
+          failingGlyph: null,
+          workerFailed: true,
+        });
+      }
+      const w = ensureWorker();
+      if (!w) {
+        return Promise.resolve({
+          id: req.id,
+          ok: false,
+          error: failedMessage ?? 'Font engine worker unavailable',
+          failingGlyph: null,
+          workerFailed: true,
+        });
+      }
+      return new Promise<EngineWorkerResponse>((resolve) => {
         pending.set(req.id, resolve);
-        worker.postMessage(req);
-      }),
+        try {
+          w.postMessage(req);
+        } catch (err) {
+          pending.delete(req.id);
+          const msg = err instanceof Error ? err.message : 'Failed to message font engine worker';
+          failWorker(msg);
+          resolve({ id: req.id, ok: false, error: msg, failingGlyph: null, workerFailed: true });
+        }
+      });
+    },
+    retry: () => {
+      if (disposed) return;
+      failedMessage = null;
+      if (worker) {
+        try {
+          worker.terminate();
+        } catch {
+          // Ignore
+        }
+        worker = null;
+      }
+    },
     dispose: () => {
-      pending.clear();
-      worker.terminate();
+      disposed = true;
+      for (const [id, resolve] of pending.entries()) {
+        pending.delete(id);
+        resolve({
+          id,
+          ok: false,
+          error: 'Font engine worker disposed',
+          failingGlyph: null,
+          workerFailed: true,
+        });
+      }
+      if (worker) {
+        worker.terminate();
+        worker = null;
+      }
     },
   };
 }
 
+export interface QueuedParamJob {
+  sessionId: number;
+  docId: string;
+  weight: WeightKey;
+  baseProject: FontProject;
+  patch: Partial<DesignParams>;
+}
+
 export interface CoalescedParamCallbacks {
-  onSuccess: (project: FontProject, validation: ValidationReport, patch: Partial<DesignParams>) => void;
-  onError: (failure: EngineFailure) => void;
-  onIdle?: () => void;
+  onSuccess: (job: QueuedParamJob, project: FontProject, validation: ValidationReport) => void;
+  onError: (job: QueuedParamJob, failure: EngineFailure) => void;
+  onSessionIdle?: (sessionId: number) => void;
 }
 
 /**
  * Coalescing parameter update queue for live slider dragging:
- * - Always starts from `baseProject` (the project at drag start) so values never drift.
- * - While the worker is busy, drops intermediate queued patches and computes ONLY the latest one.
- * - On engine error, calls `onError` with the failing glyph and never replaces the last valid font.
+ * - Every job carries its own `(sessionId, docId, weight, baseProject)` so results are
+ *   NEVER misapplied to a different weight or document.
+ * - While the worker is busy, drops intermediate patches for the same session and computes
+ *   only the latest one.
  */
 export class ParamUpdateQueue {
   private nextId = 1;
   private inFlight = false;
-  private latestJob: { baseProject: FontProject; patch: Partial<DesignParams> } | null = null;
-  private idleResolvers: Array<() => void> = [];
+  private latestJob: QueuedParamJob | null = null;
+  private activeSessionId: number | null = null;
   private disposed = false;
 
   constructor(
@@ -118,9 +239,9 @@ export class ParamUpdateQueue {
     private readonly callbacks: CoalescedParamCallbacks
   ) {}
 
-  enqueue(baseProject: FontProject, patch: Partial<DesignParams>): void {
+  enqueue(job: QueuedParamJob): void {
     if (this.disposed) return;
-    this.latestJob = { baseProject, patch };
+    this.latestJob = job;
     if (!this.inFlight) {
       void this.drain();
     }
@@ -130,26 +251,37 @@ export class ParamUpdateQueue {
     const full: EngineWorkerRequest = { ...req, id: this.nextId++ };
     const res = await this.executor(full);
     if (res.ok) {
-      return { ok: true, project: res.project, validation: res.validation };
+      return {
+        ok: true,
+        project: res.project,
+        validation: res.validation,
+        document: res.document,
+      };
     }
-    return { ok: false, failure: { message: res.error, failingGlyph: res.failingGlyph } };
+    return {
+      ok: false,
+      failure: {
+        message: res.error,
+        failingGlyph: res.failingGlyph,
+        workerFailed: res.workerFailed,
+      },
+    };
   }
 
-  whenIdle(): Promise<void> {
-    if (!this.inFlight && !this.latestJob) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      this.idleResolvers.push(resolve);
-    });
+  isSessionBusy(sessionId: number): boolean {
+    return this.activeSessionId === sessionId || this.latestJob?.sessionId === sessionId;
   }
 
-  clearPending(): void {
-    this.latestJob = null;
+  cancelDoc(docId: string): void {
+    if (this.latestJob?.docId === docId) {
+      this.latestJob = null;
+    }
   }
 
   dispose(): void {
     this.disposed = true;
     this.latestJob = null;
-    for (const r of this.idleResolvers.splice(0)) r();
+    this.activeSessionId = null;
   }
 
   private async drain(): Promise<void> {
@@ -158,6 +290,7 @@ export class ParamUpdateQueue {
       while (this.latestJob && !this.disposed) {
         const job = this.latestJob;
         this.latestJob = null;
+        this.activeSessionId = job.sessionId;
         const res = await this.executor({
           id: this.nextId++,
           type: 'update-params',
@@ -166,18 +299,24 @@ export class ParamUpdateQueue {
         });
         if (this.disposed) break;
         if (res.ok) {
-          this.callbacks.onSuccess(res.project, res.validation, job.patch);
+          this.callbacks.onSuccess(job, res.project, res.validation);
         } else {
-          this.callbacks.onError({
+          this.callbacks.onError(job, {
             message: res.error,
             failingGlyph: res.failingGlyph,
+            workerFailed: res.workerFailed,
           });
+        }
+        const finishedSession = job.sessionId;
+        this.activeSessionId = null;
+        const queued = this.latestJob as QueuedParamJob | null;
+        if (!queued || queued.sessionId !== finishedSession) {
+          this.callbacks.onSessionIdle?.(finishedSession);
         }
       }
     } finally {
       this.inFlight = false;
-      this.callbacks.onIdle?.();
-      for (const r of this.idleResolvers.splice(0)) r();
+      this.activeSessionId = null;
     }
   }
 }

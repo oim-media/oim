@@ -4,44 +4,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  boldParams,
-  validateFont,
-  type DesignParams,
-  type FontProject,
-  type ValidationReport,
-} from '@oim-media/font-studio';
-import {
-  INITIAL_PARAMS,
-  createStudioDocument,
-  sanitizeFamilyName,
-  type AdjustableParamKey,
-  type StudioDocument,
-  type WeightKey,
-} from './document';
-import {
-  ParamUpdateQueue,
-  createWorkerExecutor,
-  type EngineExecutor,
-  type EngineFailure,
-} from './engine-client';
+import type { DesignParams, FontProject, ValidationReport } from '@oim-media/font-studio';
+import { INITIAL_PARAMS, type StudioDocument, type WeightKey } from './document';
+import type { EngineExecutor } from './engine-client';
 import {
   canRedo,
   canUndo,
-  commitFromBaseline,
   createHistory,
   pushHistory,
   redoHistory,
-  replacePresent,
   undoHistory,
   type HistoryState,
 } from './history';
-import {
-  AUTOSAVE_DEBOUNCE_MS,
-  createIndexedDbStorage,
-  type DocumentStorage,
-  type DocumentSummary,
-} from './storage';
+import type { DocumentStorage } from './storage';
+import { useDocumentActions, type HistorySnapshot } from './useDocumentActions';
+import { useDocumentPersistence } from './useDocumentPersistence';
+import { useEngineSession, type DragCommitResult } from './useEngineSession';
+import { useParamControls } from './useParamControls';
 
 export interface StudioStateOptions {
   storage?: DocumentStorage;
@@ -50,286 +29,239 @@ export interface StudioStateOptions {
   autosaveDebounceMs?: number;
 }
 
-function getActiveProject(doc: StudioDocument, weight: WeightKey): FontProject {
+const EMPTY_VALIDATION: ValidationReport = { ok: true, errors: [], warnings: [] };
+
+function getWeightProject(doc: StudioDocument, weight: WeightKey): FontProject {
   return weight === 700 && doc.weights[700] ? doc.weights[700] : doc.weights[400];
 }
 
-function withUpdatedWeight(
+function withWeightProject(
   doc: StudioDocument,
   weight: WeightKey,
-  project: FontProject
+  project: FontProject,
+  proofText: string
 ): StudioDocument {
   return {
     ...doc,
+    proofText,
     weights: { ...doc.weights, [weight]: project },
     updatedAt: Date.now(),
   };
 }
 
+/**
+ * Top-level state coordinator combining document persistence, Web Worker engine
+ * sessions, parameter drag controls, weight switching, and undo/redo history.
+ */
 export function useStudioState({
-  storage: storageProp,
+  storage,
   engineExecutor,
   initialDocument,
-  autosaveDebounceMs = AUTOSAVE_DEBOUNCE_MS,
+  autosaveDebounceMs,
 }: StudioStateOptions) {
-  const storageRef = useRef<DocumentStorage | null>(null);
-  if (!storageRef.current) {
-    storageRef.current = storageProp ?? createIndexedDbStorage();
-  }
+  const persistence = useDocumentPersistence({ storage, autosaveDebounceMs });
 
-  const [history, setHistory] = useState<HistoryState<StudioDocument>>(() =>
-    createHistory(initialDocument ?? createStudioDocument())
+  const [history, setHistory] = useState<HistoryState<HistorySnapshot> | null>(() =>
+    initialDocument ? createHistory({ doc: initialDocument, validations: {} }) : null
+  );
+  const [proofText, setProofText] = useState<string>(
+    () => initialDocument?.proofText ?? 'Orilla del mar'
   );
   const [activeWeight, setActiveWeight] = useState<WeightKey>(400);
-  const [validation, setValidation] = useState<ValidationReport>(() =>
-    validateFont(getActiveProject(history.present, 400))
+  const [displayParams, setDisplayParams] = useState<DesignParams>(
+    () => initialDocument?.weights[400].params ?? INITIAL_PARAMS
   );
-  const [engineError, setEngineError] = useState<EngineFailure | null>(null);
-  const [savedList, setSavedList] = useState<DocumentSummary[]>([]);
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [hydrated, setHydrated] = useState(Boolean(initialDocument));
 
-  const doc = history.present;
-  const activeProject = getActiveProject(doc, activeWeight);
-  const [displayParams, setDisplayParams] = useState<DesignParams>(activeProject.params);
-
-  const docRef = useRef(doc);
-  docRef.current = doc;
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const proofTextRef = useRef(proofText);
+  proofTextRef.current = proofText;
   const weightRef = useRef(activeWeight);
   weightRef.current = activeWeight;
-  const dragBaseDocRef = useRef<StudioDocument | null>(null);
-  const dragPatchedRef = useRef<Partial<DesignParams>>({});
-  const dragHadSuccessRef = useRef(false);
+  const activeDocIdRef = useRef<string | null>(initialDocument?.id ?? null);
+  const historyVersionRef = useRef(0);
+  const onDragCommitBridgeRef = useRef<(result: DragCommitResult) => void>(() => {});
 
-  useEffect(() => {
-    if (!dragBaseDocRef.current) {
-      setDisplayParams(activeProject.params);
-    }
-  }, [activeProject]);
-
-  const queueRef = useRef<ParamUpdateQueue | null>(null);
-  useEffect(() => {
-    const workerHandle = engineExecutor ? null : createWorkerExecutor();
-    const run = engineExecutor ?? workerHandle!.run;
-    const queue = new ParamUpdateQueue(run, {
-      onSuccess: (nextProject, nextValidation) => {
-        dragHadSuccessRef.current = true;
-        setEngineError(null);
-        setValidation(nextValidation);
-        const w = weightRef.current;
-        setHistory((prev) => replacePresent(prev, withUpdatedWeight(prev.present, w, nextProject)));
-      },
-      onError: (failure) => {
-        setEngineError(failure);
-        setDisplayParams(getActiveProject(docRef.current, weightRef.current).params);
-      },
-    });
-    queueRef.current = queue;
-    return () => {
-      queue.dispose();
-      workerHandle?.dispose();
-    };
-  }, [engineExecutor]);
-
-  const refreshSavedList = useCallback(async () => {
-    try {
-      setSavedList(await storageRef.current!.list());
-    } catch {
-      // Storage errors are surfaced by the save/load handlers
-    }
-  }, []);
-
-  // Load most recent saved document on mount
-  useEffect(() => {
-    if (initialDocument) {
-      setSavedList([
-        {
-          id: initialDocument.id,
-          family: initialDocument.family,
-          updatedAt: initialDocument.updatedAt,
-          hasBold: Boolean(initialDocument.weights[700]),
-        },
-      ]);
-      void storageRef.current!.save(initialDocument).then(refreshSavedList).catch(() => {});
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const items = await storageRef.current!.list();
-        if (cancelled) return;
-        if (items.length > 0) {
-          const loaded = await storageRef.current!.get(items[0].id);
-          if (!cancelled && loaded && loaded.schemaVersion === 1 && loaded.weights?.[400]) {
-            setHistory(createHistory(loaded));
-            setActiveWeight(400);
-            setValidation(validateFont(loaded.weights[400]));
-            setDisplayParams(loaded.weights[400].params);
-            setSavedList(items);
-            setHydrated(true);
-            return;
-          }
-        }
-        await storageRef.current!.save(docRef.current);
-        if (!cancelled) {
-          await refreshSavedList();
-          setHydrated(true);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setSaveStatus('error');
-          setSaveError(err instanceof Error ? err.message : String(err));
-          setHydrated(true);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [initialDocument, refreshSavedList]);
-
-  // Debounced autosave (500 ms after last edit)
-  const skipFirstSaveRef = useRef(true);
-  useEffect(() => {
-    if (!hydrated) return;
-    if (skipFirstSaveRef.current) {
-      skipFirstSaveRef.current = false;
-      return;
-    }
-    setSaveStatus('saving');
-    setSaveError(null);
-    const timer = window.setTimeout(() => {
-      void storageRef.current!
-        .save(doc)
-        .then(async () => {
-          setSaveStatus('saved');
-          setSaveError(null);
-          await refreshSavedList();
-        })
-        .catch((err) => {
-          setSaveStatus('error');
-          setSaveError(err instanceof Error ? err.message : String(err));
-        });
-    }, autosaveDebounceMs);
-    return () => window.clearTimeout(timer);
-  }, [doc, hydrated, autosaveDebounceMs, refreshSavedList]);
-
-  const onParamDragStart = useCallback(() => {
-    if (!dragBaseDocRef.current) {
-      dragBaseDocRef.current = docRef.current;
-      dragPatchedRef.current = {};
-      dragHadSuccessRef.current = false;
-    }
-  }, []);
-
-  const onParamInput = useCallback((key: AdjustableParamKey, value: number) => {
-    if (!dragBaseDocRef.current) {
-      dragBaseDocRef.current = docRef.current;
-      dragPatchedRef.current = {};
-      dragHadSuccessRef.current = false;
-    }
-    dragPatchedRef.current = { ...dragPatchedRef.current, [key]: value };
-    const baseProject = getActiveProject(dragBaseDocRef.current, weightRef.current);
-    setDisplayParams({ ...baseProject.params, ...dragPatchedRef.current });
-    queueRef.current?.enqueue(baseProject, { ...dragPatchedRef.current });
-  }, []);
-
-  const onParamDragEnd = useCallback(() => {
-    const baseDoc = dragBaseDocRef.current;
-    if (!baseDoc) return;
-    const queue = queueRef.current;
-    void (queue ? queue.whenIdle() : Promise.resolve()).then(() => {
-      dragBaseDocRef.current = null;
-      dragPatchedRef.current = {};
-      if (!dragHadSuccessRef.current) return;
-      dragHadSuccessRef.current = false;
-      setHistory((prev) => commitFromBaseline(prev, baseDoc, prev.present));
-    });
-  }, []);
-
-  const commitParamPatch = useCallback((patch: Partial<DesignParams>) => {
-    const baseDoc = docRef.current;
-    const w = weightRef.current;
-    const baseProject = getActiveProject(baseDoc, w);
-    setDisplayParams({ ...baseProject.params, ...patch });
-    void queueRef.current
-      ?.runOnce({ type: 'update-params', project: baseProject, patch })
-      .then((outcome) => {
-        if (outcome.ok) {
-          setEngineError(null);
-          setValidation(outcome.validation);
-          setHistory((prev) =>
-            pushHistory(prev, withUpdatedWeight(baseDoc, w, outcome.project))
-          );
-        } else {
-          setEngineError(outcome.failure);
-          setDisplayParams(baseProject.params);
-        }
-      });
-  }, []);
-
-  const onParamCommitSingle = useCallback(
-    (key: AdjustableParamKey, value: number) => commitParamPatch({ [key]: value }),
-    [commitParamPatch]
+  const installDocument = useCallback(
+    (doc: StudioDocument, validations: Partial<Record<WeightKey, ValidationReport>> = {}) => {
+      const next = createHistory({ doc, validations });
+      historyRef.current = next;
+      setHistory(next);
+      proofTextRef.current = doc.proofText;
+      setProofText(doc.proofText);
+      weightRef.current = 400;
+      setActiveWeight(400);
+      setDisplayParams(doc.weights[400].params);
+    },
+    []
   );
 
-  const onResetParams = useCallback(() => {
-    const target = weightRef.current === 700 ? boldParams(INITIAL_PARAMS) : INITIAL_PARAMS;
-    commitParamPatch(target);
-  }, [commitParamPatch]);
+  const commitDocumentState = useCallback(
+    (updater: (prev: HistoryState<HistorySnapshot>) => HistoryState<HistorySnapshot>) => {
+      const prev = historyRef.current;
+      if (!prev) return;
+      const next = updater(prev);
+      if (next === prev) return;
+      historyRef.current = next;
+      historyVersionRef.current += 1;
+      setHistory(next);
+      persistence.scheduleSave({ ...next.present.doc, proofText: proofTextRef.current });
+    },
+    [persistence]
+  );
 
-  const onSelectWeight = useCallback((nextWeight: WeightKey) => {
-    if (nextWeight === weightRef.current) return;
-    const currentDoc = docRef.current;
-    if (nextWeight === 700 && !currentDoc.weights[700]) {
-      void queueRef.current
-        ?.runOnce({ type: 'create-bold', regular: currentDoc.weights[400] })
-        .then((outcome) => {
-          if (outcome.ok) {
-            setEngineError(null);
-            setValidation(outcome.validation);
-            setHistory((prev) =>
-              pushHistory(prev, withUpdatedWeight(prev.present, 700, outcome.project))
-            );
-            setActiveWeight(700);
-          } else {
-            setEngineError(outcome.failure);
-          }
-        });
-      return;
+  const engine = useEngineSession({
+    engineExecutor,
+    onDragCommit: (result) => onDragCommitBridgeRef.current(result),
+    onEngineError: (job) => {
+      if (
+        activeDocIdRef.current === job.docId &&
+        weightRef.current === job.weight &&
+        historyRef.current
+      ) {
+        setDisplayParams(getWeightProject(historyRef.current.present.doc, job.weight).params);
+      }
+    },
+  });
+
+  const params = useParamControls({
+    historyRef,
+    weightRef,
+    activeDocIdRef,
+    proofTextRef,
+    historyVersionRef,
+    getWeightProject,
+    withWeightProject,
+    setDisplayParams,
+    startDragSession: engine.startDragSession,
+    enqueueDragPatch: engine.enqueueDragPatch,
+    releaseDragSession: engine.releaseDragSession,
+    runOnce: engine.runOnce,
+    commitDocumentState,
+  });
+  onDragCommitBridgeRef.current = params.handleDragCommit;
+
+  const validateInWorker = useCallback(
+    (docId: string, weight: WeightKey, project: FontProject) => {
+      void engine.runOnce({ type: 'validate', project }).then((outcome) => {
+        if (!outcome.ok || activeDocIdRef.current !== docId) return;
+        const prev = historyRef.current;
+        if (!prev || prev.present.doc.id !== docId) return;
+        const next: HistoryState<HistorySnapshot> = {
+          ...prev,
+          present: {
+            ...prev.present,
+            validations: { ...prev.present.validations, [weight]: outcome.validation },
+          },
+        };
+        historyRef.current = next;
+        setHistory(next);
+      });
+    },
+    [engine]
+  );
+
+  const docActions = useDocumentActions({
+    initialDocument,
+    persistence,
+    runOnce: engine.runOnce,
+    retryWorker: engine.retryWorker,
+    clearError: engine.clearError,
+    cancelDocumentSessions: engine.cancelDocumentSessions,
+    clearDragMetaForDoc: params.clearDragMetaForDoc,
+    activeDocIdRef,
+    historyRef,
+    proofTextRef,
+    historyVersionRef,
+    installDocument,
+    commitDocumentState,
+    validateInWorker,
+  });
+
+  const presentDoc = history?.present.doc ?? null;
+  const livePreview =
+    engine.preview &&
+    presentDoc &&
+    engine.preview.docId === presentDoc.id &&
+    engine.preview.weight === activeWeight
+      ? engine.preview
+      : null;
+
+  const activeProject = presentDoc
+    ? livePreview
+      ? livePreview.project
+      : getWeightProject(presentDoc, activeWeight)
+    : null;
+
+  useEffect(() => {
+    if (!presentDoc) return;
+    if (params.currentDragSessionIdRef.current === null) {
+      setDisplayParams(getWeightProject(presentDoc, activeWeight).params);
     }
-    setActiveWeight(nextWeight);
-    setEngineError(null);
-    setValidation(validateFont(getActiveProject(currentDoc, nextWeight)));
-  }, []);
+  }, [presentDoc, activeWeight, params.currentDragSessionIdRef]);
 
-  const onUndo = useCallback(() => {
-    setEngineError(null);
-    setHistory((prev) => {
-      const next = undoHistory(prev);
-      const w = next.present.weights[weightRef.current] ? weightRef.current : 400;
-      if (w !== weightRef.current) setActiveWeight(w);
-      setValidation(validateFont(getActiveProject(next.present, w)));
-      return next;
-    });
-  }, []);
+  const onSelectWeight = useCallback(
+    (nextWeight: WeightKey) => {
+      const h = historyRef.current;
+      if (!h || nextWeight === weightRef.current) return;
+      const targetDocId = h.present.doc.id;
+      if (nextWeight === 700 && !h.present.doc.weights[700]) {
+        void engine
+          .runOnce({ type: 'create-bold', regular: h.present.doc.weights[400] })
+          .then((outcome) => {
+            if (!outcome.ok || activeDocIdRef.current !== targetDocId) return;
+            commitDocumentState((prev) => {
+              if (prev.present.doc.id !== targetDocId) return prev;
+              const nextDoc = withWeightProject(
+                prev.present.doc,
+                700,
+                outcome.project,
+                proofTextRef.current
+              );
+              return pushHistory(prev, {
+                doc: nextDoc,
+                validations: { ...prev.present.validations, 700: outcome.validation },
+              });
+            });
+            weightRef.current = 700;
+            setActiveWeight(700);
+          });
+        return;
+      }
+      weightRef.current = nextWeight;
+      setActiveWeight(nextWeight);
+      engine.clearError();
+      if (!h.present.validations[nextWeight]) {
+        validateInWorker(targetDocId, nextWeight, getWeightProject(h.present.doc, nextWeight));
+      }
+    },
+    [engine, commitDocumentState, validateInWorker]
+  );
 
-  const onRedo = useCallback(() => {
-    setEngineError(null);
-    setHistory((prev) => {
-      const next = redoHistory(prev);
-      const w = next.present.weights[weightRef.current] ? weightRef.current : 400;
-      if (w !== weightRef.current) setActiveWeight(w);
-      setValidation(validateFont(getActiveProject(next.present, w)));
-      return next;
-    });
-  }, []);
+  const stepHistory = useCallback(
+    (dir: 'undo' | 'redo') => {
+      engine.clearError();
+      commitDocumentState((prev) => {
+        const next = dir === 'undo' ? undoHistory(prev) : redoHistory(prev);
+        if (next === prev) return prev;
+        const w = next.present.doc.weights[weightRef.current] ? weightRef.current : 400;
+        if (w !== weightRef.current) {
+          weightRef.current = w;
+          setActiveWeight(w);
+        }
+        return next;
+      });
+    },
+    [engine, commitDocumentState]
+  );
+
+  const onUndo = useCallback(() => stepHistory('undo'), [stepHistory]);
+  const onRedo = useCallback(() => stepHistory('redo'), [stepHistory]);
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
-      const target = ev.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      const t = ev.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') {
         ev.preventDefault();
         if (ev.shiftKey) onRedo();
@@ -343,102 +275,56 @@ export function useStudioState({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onUndo, onRedo]);
 
-  const onSelectDocument = useCallback(async (id: string) => {
-    if (id === docRef.current.id) return;
-    try {
-      const loaded = await storageRef.current!.get(id);
-      if (!loaded) return;
-      setHistory(createHistory(loaded));
-      setActiveWeight(400);
-      setEngineError(null);
-      setValidation(validateFont(loaded.weights[400]));
-    } catch (err) {
-      setSaveStatus('error');
-      setSaveError(err instanceof Error ? err.message : String(err));
-    }
-  }, []);
+  const onProofTextChange = useCallback(
+    (nextText: string) => {
+      proofTextRef.current = nextText;
+      setProofText(nextText);
+      const h = historyRef.current;
+      if (!h) return;
+      persistence.scheduleSave({ ...h.present.doc, proofText: nextText, updatedAt: Date.now() });
+    },
+    [persistence]
+  );
 
-  const onCreateDocument = useCallback(() => {
-    const nextDoc = createStudioDocument({ family: `Orilla ${savedList.length + 1}` });
-    setHistory(createHistory(nextDoc));
-    setActiveWeight(400);
-    setEngineError(null);
-    setValidation(validateFont(nextDoc.weights[400]));
-  }, [savedList.length]);
-
-  const onRenameFamily = useCallback((rawName: string) => {
-    const family = sanitizeFamilyName(rawName);
-    setHistory((prev) => {
-      const cur = prev.present;
-      const nextWeights: StudioDocument['weights'] = {
-        400: { ...cur.weights[400], familyName: family },
-        ...(cur.weights[700] ? { 700: { ...cur.weights[700], familyName: family } } : {}),
-      };
-      return pushHistory(prev, { ...cur, family, weights: nextWeights, updatedAt: Date.now() });
-    });
-  }, []);
-
-  const onDeleteDocument = useCallback(async (id: string) => {
-    try {
-      await storageRef.current!.remove(id);
-      const remaining = await storageRef.current!.list();
-      setSavedList(remaining);
-      if (id === docRef.current.id) {
-        const nextDoc =
-          remaining.length > 0
-            ? (await storageRef.current!.get(remaining[0].id)) ?? createStudioDocument()
-            : createStudioDocument();
-        setHistory(createHistory(nextDoc));
-        setActiveWeight(400);
-        setValidation(validateFont(nextDoc.weights[400]));
-      }
-    } catch (err) {
-      setSaveStatus('error');
-      setSaveError(err instanceof Error ? err.message : String(err));
-    }
-  }, []);
-
-  const onProofTextChange = useCallback((proofText: string) => {
-    setHistory((prev) =>
-      replacePresent(prev, { ...prev.present, proofText, updatedAt: Date.now() })
-    );
-  }, []);
+  const activeValidation = livePreview
+    ? livePreview.validation
+    : history?.present.validations[activeWeight] ?? EMPTY_VALIDATION;
 
   const allIssues = useMemo(
-    () => [...validation.errors, ...validation.warnings],
-    [validation]
+    () => [...activeValidation.errors, ...activeValidation.warnings],
+    [activeValidation]
   );
 
   const handEditedCount = useMemo(
-    () => Object.values(activeProject.glyphs).filter((g) => g.handEdited).length,
+    () =>
+      activeProject ? Object.values(activeProject.glyphs).filter((g) => g.handEdited).length : 0,
     [activeProject]
   );
 
   return {
-    doc,
+    doc: presentDoc,
+    proofText,
     activeWeight,
     activeProject,
     displayParams,
     allIssues,
-    engineError,
+    engineError: engine.engineError,
     handEditedCount,
-    savedList,
-    saveStatus,
-    saveError,
-    canUndo: canUndo(history),
-    canRedo: canRedo(history),
-    onParamDragStart,
-    onParamInput,
-    onParamDragEnd,
-    onParamCommitSingle,
-    onResetParams,
+    savedList: persistence.savedList,
+    saveStatus: persistence.saveStatus,
+    saveError: persistence.saveError,
+    canUndo: history ? canUndo(history) : false,
+    canRedo: history ? canRedo(history) : false,
+    onParamDragStart: params.onParamDragStart,
+    onParamInput: params.onParamInput,
+    onParamDragEnd: params.onParamDragEnd,
+    onParamCommitSingle: params.onParamCommitSingle,
+    onResetParams: params.onResetParams,
     onSelectWeight,
     onUndo,
     onRedo,
-    onSelectDocument,
-    onCreateDocument,
-    onRenameFamily,
-    onDeleteDocument,
     onProofTextChange,
+    onRetryWorker: engine.retryWorker,
+    ...docActions,
   };
 }

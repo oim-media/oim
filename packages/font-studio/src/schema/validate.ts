@@ -270,9 +270,100 @@ export function validateProjectSchema(input: unknown): SchemaValidationResult {
     issues.push({ path: 'kerning', message: 'kerning must be an object' });
   } else {
     const k = input.kerning;
-    for (const field of ['pairs', 'leftClasses', 'rightClasses', 'classPairs']) {
-      if (!Array.isArray(k[field])) {
+    const glyphTable = isObject(input.glyphs) ? input.glyphs : null;
+    const hasGlyph = (name: unknown): name is string =>
+      typeof name === 'string' &&
+      name.length > 0 &&
+      (glyphTable === null || Object.prototype.hasOwnProperty.call(glyphTable, name));
+
+    if (!Array.isArray(k.pairs)) {
+      issues.push({ path: 'kerning.pairs', message: 'kerning.pairs must be an array' });
+    } else {
+      for (let i = 0; i < k.pairs.length; i++) {
+        const p = k.pairs[i];
+        const pp = `kerning.pairs[${i}]`;
+        if (!isObject(p)) {
+          issues.push({ path: pp, message: 'kerning pair must be an object' });
+          continue;
+        }
+        if (!hasGlyph(p.left)) {
+          issues.push({ path: `${pp}.left`, message: `kerning pair left glyph "${String(p.left)}" does not exist` });
+        }
+        if (!hasGlyph(p.right)) {
+          issues.push({ path: `${pp}.right`, message: `kerning pair right glyph "${String(p.right)}" does not exist` });
+        }
+        if (!isFiniteNumber(p.value)) {
+          issues.push({ path: `${pp}.value`, message: 'kerning pair value must be a finite number' });
+        }
+        if (p.manual !== undefined && typeof p.manual !== 'boolean') {
+          issues.push({ path: `${pp}.manual`, message: 'kerning pair manual flag must be a boolean' });
+        }
+      }
+    }
+
+    const leftClassNames = new Set<string>();
+    const rightClassNames = new Set<string>();
+    const validateClasses = (field: 'leftClasses' | 'rightClasses', targetSet: Set<string>) => {
+      const list = k[field];
+      if (!Array.isArray(list)) {
         issues.push({ path: `kerning.${field}`, message: `kerning.${field} must be an array` });
+        return;
+      }
+      for (let i = 0; i < list.length; i++) {
+        const cls = list[i];
+        const cp = `kerning.${field}[${i}]`;
+        if (!isObject(cls)) {
+          issues.push({ path: cp, message: 'kerning class must be an object' });
+          continue;
+        }
+        if (typeof cls.name !== 'string' || cls.name.trim().length === 0) {
+          issues.push({ path: `${cp}.name`, message: 'kerning class name must be a non-empty string' });
+        } else {
+          targetSet.add(cls.name);
+        }
+        if (!Array.isArray(cls.members)) {
+          issues.push({ path: `${cp}.members`, message: 'kerning class members must be an array' });
+        } else {
+          for (let j = 0; j < cls.members.length; j++) {
+            if (!hasGlyph(cls.members[j])) {
+              issues.push({
+                path: `${cp}.members[${j}]`,
+                message: `kerning class member "${String(cls.members[j])}" does not exist`,
+              });
+            }
+          }
+        }
+      }
+    };
+
+    validateClasses('leftClasses', leftClassNames);
+    validateClasses('rightClasses', rightClassNames);
+
+    if (!Array.isArray(k.classPairs)) {
+      issues.push({ path: 'kerning.classPairs', message: 'kerning.classPairs must be an array' });
+    } else {
+      for (let i = 0; i < k.classPairs.length; i++) {
+        const cp = k.classPairs[i];
+        const pathPrefix = `kerning.classPairs[${i}]`;
+        if (!isObject(cp)) {
+          issues.push({ path: pathPrefix, message: 'kerning classPair must be an object' });
+          continue;
+        }
+        if (typeof cp.leftClass !== 'string' || !leftClassNames.has(cp.leftClass)) {
+          issues.push({
+            path: `${pathPrefix}.leftClass`,
+            message: `kerning classPair leftClass "${String(cp.leftClass)}" does not exist`,
+          });
+        }
+        if (typeof cp.rightClass !== 'string' || !rightClassNames.has(cp.rightClass)) {
+          issues.push({
+            path: `${pathPrefix}.rightClass`,
+            message: `kerning classPair rightClass "${String(cp.rightClass)}" does not exist`,
+          });
+        }
+        if (!isFiniteNumber(cp.value)) {
+          issues.push({ path: `${pathPrefix}.value`, message: 'kerning classPair value must be a finite number' });
+        }
       }
     }
   }

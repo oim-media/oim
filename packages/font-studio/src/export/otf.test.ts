@@ -130,6 +130,32 @@ describe('OTF and binary GPOS export', () => {
     expect(toOn - toOff).toBe(expectedToKern);
   });
 
+  it('emits a manual kerning pair set to 0 in GPOS Format 1 so it overrides negative class kerning in OTF', () => {
+    const project = createFontProject({
+      familyName: 'Zero Kern Override',
+      charset: 'spanish',
+      author: 'Test Author',
+      license: { type: 'OFL-1.1' },
+    });
+
+    // Class L_A + R_V provides negative kerning for AV and ÁV
+    const classKern = getKerningValue(project, 'Aacute', 'V');
+    expect(classKern).toBeLessThan(0);
+
+    // Override AV specifically to 0 (manual: true)
+    setKerningPair(project, 'A', 'V', 0);
+    const { otf } = exportOtf(project);
+
+    const avOff = shapeAdvance(otf, 'AV', { kern: false });
+    const avOn = shapeAdvance(otf, 'AV', { kern: true });
+    expect(avOn - avOff).toBe(0);
+
+    // Non-overridden class member ÁV still receives the negative class kerning
+    const aacuteVOff = shapeAdvance(otf, 'ÁV', { kern: false });
+    const aacuteVOn = shapeAdvance(otf, 'ÁV', { kern: true });
+    expect(aacuteVOn - aacuteVOff).toBe(classKern);
+  });
+
   it('handles > 18,000 kerning pairs past the 16-bit offset limit using Extension Positioning (LookupType 9)', () => {
     const project = createFontProject({
       familyName: 'Many Pairs',

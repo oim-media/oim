@@ -18,6 +18,70 @@ importers:
 
   .: {}
 
+  apps/font-studio:
+    dependencies:
+      '@fontsource/asap':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@oim-media/font-studio':
+        specifier: workspace:0.1.0
+        version: link:../../packages/font-studio
+      '@oim-media/svg-studio':
+        specifier: workspace:0.1.2
+        version: link:../../packages/svg-studio
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
+      lucide-react:
+        specifier: ^1.87.0
+        version: 1.94.0(@types/react@19.3.3)(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@tailwindcss/vite':
+        specifier: ^4.3.5
+        version: 4.3.5(vite@8.4.2(@types/node@25.9.13)(jiti@2.7.0))
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/node':
+        specifier: ^25.9.13
+        version: 25.9.13
+      '@types/opentype.js':
+        specifier: 1.3.10
+        version: 1.3.10
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: ^5.0.4
+        version: 5.2.0(vite@8.4.2(@types/node@25.9.13)(jiti@2.7.0))
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      opentype.js:
+        specifier: 2.0.2
+        version: 2.0.2
+      tailwindcss:
+        specifier: ^4.3.5
+        version: 4.3.5
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.1.6
+        version: 8.4.2(@types/node@25.9.13)(jiti@2.7.0)
+      vitest:
+        specifier: ^4.1.0
+        version: 4.1.12(@types/node@25.9.13)(happy-dom@21.0.4)(jsdom@31.1.0)(vite@8.4.2(@types/node@25.9.13)(jiti@2.7.0))
+
   apps/svg-studio:
     dependencies:
       '@fontsource/asap':

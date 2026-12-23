@@ -32,7 +32,7 @@ translations travel inside it. Live demos: [oim.media](https://oim.media) ·
 | [`@oim-media/remark-oim`](packages/remark-oim/README.md) | Zero-dependency Markdown plugins (`remark` / MDX and `markdown-it` / VitePress) that render `.oim.png` and `.oim` images as `<oim-player>` with `<img>` fallback. |
 | [`@oim-media/react`](packages/react/README.md) | SSR-safe React component (`<OimPlayer />`) for Next.js, React 18/19, and Remix with typed events, `Blob`/`File` support, and `<img>` fallback. |
 | [`@oim-media/svg-studio`](packages/svg-studio/README.md) | SVG editing engine: layers, nodes, lettering and icons as clean paths. The app in [`apps/svg-studio`](apps/svg-studio/README.md) runs at [svg.oim.media](https://svg.oim.media). |
-| [`@oim-media/font-studio`](packages/font-studio/README.md) | Engine to design original fonts, check them against 98 open families and export OTF, WOFF and WOFF2. |
+| [`@oim-media/font-studio`](packages/font-studio/README.md) | Engine to design original fonts, check them against 98 open families and export OTF, WOFF and WOFF2. The app in [`apps/font-studio`](apps/font-studio/README.md) runs at [font.oim.media](https://font.oim.media). |
 | [`@oim-media/viewer-desktop`](apps/viewer-desktop/README.md) | Native desktop viewer (Windows, macOS, Linux) built with Tauri v2, `@oim-media/player-oim`, and `@oim-media/core`. |
 | [`oim_flutter`](sdks/flutter/README.md) | Native Dart/Flutter SDK: reads, verifies offline and renders `.oim` files with the `OimPlayer` widget. |
 | [`oim-media` (Rust)](sdks/rust/README.md) | Rust crate (`oim` library): reads, verifies offline and interprets `.oim` files. No renderer. |

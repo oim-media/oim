@@ -4,6 +4,14 @@
 contract version. The full history, for all packages, is in the repository's
 [CHANGELOG.md](https://github.com/oim-media/oim/blob/main/CHANGELOG.md).
 
+## 1.52.1
+
+- The first version on pub.dev since 1.39.4: it brings every Flutter change listed from 1.40.0 to 1.52.1 in the
+  repository's changelog.
+- A 2.x pattern keeps its `sizes`, `counts`, `dispersions`, `spread`, own `svgs` and `motion`.
+- A pattern's figure is outlined only when it states a `stroke`.
+- A text with no `width` fits its content, and a box number that is none is left out instead of failing the work.
+
 ## 1.33.0
 
 - Version aligned with the 1.33.0 release; no SDK changes (the SDK never read `OIM_Seal`).

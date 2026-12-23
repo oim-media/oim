@@ -1,6 +1,6 @@
 {
   "name": "@oim-media/svg-studio",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "SVG Studio engine: edit vector documents and export clean SVG paths that OIM draws exactly. DOM-free.",
   "author": "Xue Studios LLC",
   "homepage": "https://oim.media",

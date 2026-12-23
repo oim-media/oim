@@ -36,7 +36,7 @@ importers:
         specifier: workspace:1.52.0
         version: link:../../packages/core
       '@oim-media/svg-studio':
-        specifier: workspace:0.1.0
+        specifier: workspace:0.1.2
         version: link:../../packages/svg-studio
       dompurify:
         specifier: ^3.5.1

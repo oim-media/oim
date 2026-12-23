@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Asap", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --ui-bg: #f5f5f5;
+  --ui-surface: #ffffff;
+  --ui-surface-subtle: #fafafa;
+  --ui-surface-muted: #f4f4f5;
+  --ui-hover: #f4f4f5;
+  --ui-hover-strong: #e4e4e7;
+  --ui-border: #e5e5e5;
+  --ui-border-strong: #d4d4d8;
+  --ui-fg: #111111;
+  --ui-fg-secondary: #3f3f46;
+  --ui-fg-muted: #71717a;
+  --ui-accent: #111111;
+  --ui-accent-hover: #27272a;
+  --ui-accent-fg: #ffffff;
+  --ui-active-bg: #ffffff;
+  --ui-pill-track: #f1f1f2;
+  --ui-hand-dot: #2563eb;
+  --ui-warn-border: #e59a38;
+  --ui-warn-bg: #fffaf0;
+  --ui-warn-fg: #7c4a03;
+  --ui-error-border: #dc2626;
+  --ui-error-bg: #fef2f2;
+  --ui-error-fg: #991b1b;
+  --ui-scroll-track: #f4f4f5;
+  --ui-scroll-thumb: #d4d4d8;
+  --ui-scroll-thumb-hover: #a1a1aa;
+}
+
+.dark {
+  color-scheme: dark;
+  --ui-bg: #0f0f0f;
+  --ui-surface: #171717;
+  --ui-surface-subtle: #1c1c1c;
+  --ui-surface-muted: #222222;
+  --ui-hover: #242424;
+  --ui-hover-strong: #2e2e2e;
+  --ui-border: #2a2a2a;
+  --ui-border-strong: #3f3f3f;
+  --ui-fg: #f5f5f5;
+  --ui-fg-secondary: #d4d4d4;
+  --ui-fg-muted: #9a9a9a;
+  --ui-accent: #f5f5f5;
+  --ui-accent-hover: #e5e5e5;
+  --ui-accent-fg: #111111;
+  --ui-active-bg: #292929;
+  --ui-pill-track: #202020;
+  --ui-hand-dot: #3b82f6;
+  --ui-warn-border: #d97706;
+  --ui-warn-bg: #261b0b;
+  --ui-warn-fg: #fcd34d;
+  --ui-error-border: #ef4444;
+  --ui-error-bg: #2a1215;
+  --ui-error-fg: #fca5a5;
+  --ui-scroll-track: #171717;
+  --ui-scroll-thumb: #333333;
+  --ui-scroll-thumb-hover: #4a4a4a;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: var(--ui-bg);
+    color: var(--ui-fg);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: var(--ui-accent);
+    color: var(--ui-accent-fg);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Studio range slider matching mockups: thin dark filled track + crisp circular white thumb */
+.font-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+.font-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--ui-surface);
+  border: 1.5px solid var(--ui-fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+
+.font-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--ui-surface);
+  border: 1.5px solid var(--ui-fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+
+.font-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--ui-hand-dot);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--ui-scroll-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ui-scroll-thumb);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ui-scroll-thumb-hover);
+}

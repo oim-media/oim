@@ -14,7 +14,7 @@ import 'package:oim_flutter/src/ui/interaction.dart';
 import 'package:oim_flutter/src/ui/page_states.dart';
 
 Uint8List _oim(Map<String, dynamic> meta) {
-  final body = [...latin1.encode('OIM_Data'), 0, ...ZLibEncoder(raw: true).convert(utf8.encode(jsonEncode(meta)))];
+  final body = [...latin1.encode('OIM_Data'), 0, ...ZLibEncoder(raw: true).convert(utf8.encode(jsonEncode(meta).replaceAll('"1e999"', '1e999')))];
   final len = ByteData(4)..setUint32(0, body.length);
   return Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10, ...len.buffer.asUint8List(), ...latin1.encode('tEXt'), ...body, 0, 0, 0, 0]);
 }
@@ -436,6 +436,69 @@ void main() {
     await t.pumpAndSettle();
     expect(_rect(t), const Color(0xFF111111));
   });
+
+  testWidgets('a box number that is none is left out, and the rest of the work shows', (t) async {
+    final good = _shape('good', 100, 100, 20, 20);
+    for (final type in ['shape', 'text', 'group']) {
+      for (final key in ['x', 'y', 'width', 'height', 'rotation']) {
+        // "1e999" goes into the file as a bare number, which JSON reads as Infinity.
+        for (final bad in <Object>['abc', '1e999', true, [1]]) {
+          final layer = {
+            ...type == 'text' ? _text('bad', 0, 0, 'hi') : _shape('bad', 0, 0, 1, 1), //
+            'type': type, 'box': {'x': 20, 'y': 20, 'width': 40, 'height': 40, key: bad}, if (type == 'group') 'children': [knob],
+          };
+          await t.pumpWidget(_player(_file([layer, good], _toggle({'bad': {'opacity': 0.5}}))));
+          await t.tapAt(const Offset(80, 80));
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull, reason: '$type $key $bad');
+          expect(find.textContaining('Error loading OIM'), findsNothing, reason: '$type $key $bad');
+          expect(_rect(t), const Color(0xFF111111));
+          await t.pumpWidget(const SizedBox());
+        }
+      }
+    }
+  });
+
+  testWidgets('a text with no width fits its content, up to its maximum and the canvas edge', (t) async {
+    // The test font is square: 20 units a letter, 40 logical px here.
+    Future<Size> size(String words, num x, {num? max}) async {
+      final layer = {
+        'id': 'words', 'type': 'text', 'box': {'x': x, 'y': 20}, 'fills': [{'kind': 'color', 'value': '#000000'}], //
+        'text': {'content': {'*': words}, 'font': {'size': 20}, if (max != null) 'maxWidth': max},
+      };
+      await t.pumpWidget(_player(_file([layer], {})));
+      expect(t.takeException(), isNull);
+      return t.getSize(find.byType(RichText).last);
+    }
+
+    expect((await size('abc', 20)).width, 120);
+    expect((await size('aaaa bbbb cccc dddd eeee', 0)).width, 640);
+    expect((await size('aaaa bbbb cccc', 0, max: 100)).width, 200);
+    expect((await size('aaaa bbbb cccc', 300)).width, 200);
+  });
+
+  testWidgets('a box number written as text counts', (t) async {
+    final seen = <String>[];
+    final layer = {..._shape('knob', 0, 0, 1, 1), 'box': {'x': '200', 'y': '20', 'width': '40', 'height': '40'}};
+    await t.pumpWidget(_player(_file([layer], _toggle({'knob': {'x': 100}})), onState: seen.add));
+    await t.tapAt(const Offset(440, 80));
+    await t.pumpAndSettle();
+    expect(seen, ['on']);
+  });
+
+  for (final (lang, shown) in [('es', true), ('en', false)]) {
+    testWidgets('a group for Spanish only, in $lang', (t) async {
+      final seen = <String>[];
+      Map<String, dynamic> group(String id, List<Object> children, [Map<String, dynamic> more = const {}]) =>
+          {'id': id, 'type': 'group', 'box': {'x': 0, 'y': 0, 'width': 100, 'height': 100}, 'children': children, ...more};
+      final g = group('g', [group('h', [knob])], {'languages': ['es']});
+      await t.pumpWidget(_player(_file([g], _toggle({'g': {'x': 10}})), onState: seen.add, language: lang));
+      expect(find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration), shown ? findsOneWidget : findsNothing);
+      await t.tapAt(const Offset(80, 80));
+      await t.pumpAndSettle();
+      expect(seen, shown ? ['on'] : isEmpty);
+    });
+  }
 }
 
 /// Without a MaterialApp, whose own MediaQuery would hide the reduced-motion one.

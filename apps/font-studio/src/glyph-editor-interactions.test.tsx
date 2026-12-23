@@ -45,6 +45,7 @@ afterEach(() => {
 });
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const tick = () => new Promise((r) => setImmediate(r));
 /** Engine that answers only when flushed, like a busy worker. */
 function gated() {
   const queue: Array<() => void> = [];
@@ -58,6 +59,9 @@ function gated() {
         queue.pop()!();
         await wait(20);
       }
+    },
+    next() {
+      queue.shift()?.();
     },
     async one() {
       queue.shift()?.();
@@ -123,6 +127,30 @@ it('counts every arrow press even when the engine is slower than the keyboard', 
   await g.flush();
   await wait(20);
   expect(num('Punto X')).toBe(x0 - 8);
+});
+
+it('never goes back to an older outline while a newer save is settling', async () => {
+  const { g } = await open('R');
+  const shown = new Set<number>();
+  // Each gap lets React get a little further between one answer of the engine and the next.
+  for (let gap = 0; gap < 12; gap++) {
+    const x0 = num('Punto X');
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    g.next();
+    await tick();
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    g.next();
+    for (let i = 0; i < gap; i++) await tick();
+    g.next();
+    for (let i = 0; i < 40; i++) {
+      await tick();
+      shown.add(num('Punto X') - x0);
+    }
+    await g.flush();
+    await wait(10);
+  }
+  expect([...shown]).toEqual([-3]);
 });
 
 it('keeps both a kerning pair edit and a parameter edit made back to back', async () => {

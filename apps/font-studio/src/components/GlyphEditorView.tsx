@@ -84,22 +84,21 @@ export function GlyphEditorView({
 
   const commandsRef = useRef(commands);
   commandsRef.current = commands;
-  const resolvedContoursRef = useRef(resolvedContours);
-  resolvedContoursRef.current = resolvedContours;
 
-  // Monotonic sequence counters prevent stale worker responses from overwriting newer local edits
+  // Monotonic sequence counters prevent stale worker responses from overwriting newer local edits.
+  // The settled one is state, not a ref: it must reach the effect below in the same render as the
+  // contours it belongs to, or on a slow computer an older outline replaces the last key presses.
   const outlineSeqRef = useRef(0);
-  const settledOutlineSeqRef = useRef(0);
+  const [settledOutlineSeq, setSettledOutlineSeq] = useState(0);
   const syncedGlyphRef = useRef(glyphName);
 
-  // Resync editable commands when glyph changes or external actions finish (undo/redo/reset/paste/detach)
+  // Resync editable commands when the glyph changes, a save settles (a failed one goes back to the
+  // last valid outline) or an external action finishes (undo/redo/reset/paste/detach)
   useEffect(() => {
     const switchedGlyph = syncedGlyphRef.current !== glyphName;
     if (switchedGlyph) {
       syncedGlyphRef.current = glyphName;
-      outlineSeqRef.current = 0;
-      settledOutlineSeqRef.current = 0;
-    } else if (settledOutlineSeqRef.current < outlineSeqRef.current) {
+    } else if (settledOutlineSeq < outlineSeqRef.current) {
       // Newer local outline edits are still in flight; keep local commands untouched
       return;
     }
@@ -111,7 +110,7 @@ export function GlyphEditorView({
         ? prev
         : firstAnchorIndex(next)
     );
-  }, [resolvedContours, glyphName]);
+  }, [resolvedContours, glyphName, settledOutlineSeq]);
 
   const commitCommands = useCallback(
     (nextCmds: EditablePathCommand[]) => {
@@ -123,16 +122,7 @@ export function GlyphEditorView({
           advanceWidth: glyph?.advanceWidth,
           preserveOrder: true,
           coalesceKey: `outline:${targetGlyph}`,
-          onSettled: (ok) => {
-            if (syncedGlyphRef.current !== targetGlyph) return;
-            settledOutlineSeqRef.current = Math.max(settledOutlineSeqRef.current, seq);
-            if (!ok && settledOutlineSeqRef.current >= outlineSeqRef.current) {
-              // Latest outline save failed: revert canvas to last valid project contours
-              const reverted = contoursToEditable(resolvedContoursRef.current);
-              commandsRef.current = reverted;
-              setCommands(reverted);
-            }
-          },
+          onSettled: () => setSettledOutlineSeq((n) => Math.max(n, seq)),
         });
       } catch {
         // Keep local commands stable if serialization hits an invalid intermediate state
@@ -378,23 +368,16 @@ export function GlyphEditorView({
           commitCommands(next);
         }}
         onAutoSpaceGlyph={() => onAutoSpaceGlyph(glyphName)}
-        onPasteSvgContours={(contours, lsb, rsb) => {
-          settledOutlineSeqRef.current = outlineSeqRef.current;
-          return onSaveGlyphContours(glyphName, contours, {
+        onPasteSvgContours={(contours, lsb, rsb) =>
+          onSaveGlyphContours(glyphName, contours, {
             leftSideBearing: lsb,
             rightSideBearing: rsb,
             preserveOrder: false,
-          });
-        }}
-        onResetGlyph={() => {
-          settledOutlineSeqRef.current = outlineSeqRef.current;
-          onResetGlyph(glyphName);
-        }}
+          })
+        }
+        onResetGlyph={() => onResetGlyph(glyphName)}
         onEditBaseGlyph={onSelectGlyph}
-        onDetachFromBase={() => {
-          settledOutlineSeqRef.current = outlineSeqRef.current;
-          onDetachGlyph(glyphName);
-        }}
+        onDetachFromBase={() => onDetachGlyph(glyphName)}
       />
     </div>
   );

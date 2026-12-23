@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import App from './App';
 import { createStudioDocument, type StudioDocument } from './document';
 import { executeEngineRequestAsync } from './engine.worker';
@@ -62,8 +62,7 @@ it('any point can be selected and moved with the keyboard alone', async () => {
   fireEvent.keyDown(node, { key: 'Enter' });
   await wait(50);
   fireEvent.keyDown(document.querySelector('[data-node-index="3"]')!, { key: 'ArrowLeft' });
-  await wait(500);
-  expect((await at()).x).toBe(x - 1);
+  await vi.waitFor(async () => expect((await at()).x).toBe(x - 1), 5000);
 });
 
 it('dropping a slider never says there are no notices while there are some', async () => {

@@ -75,6 +75,10 @@ export function clampParamValue(key: AdjustableParamKey, raw: number): number {
   return Math.round(clamped * factor) / factor;
 }
 
+export const MAX_FAMILY_NAME_LENGTH = 64;
+export const MAX_AUTHOR_LENGTH = 128;
+export const MAX_PROOF_TEXT_LENGTH = 500;
+
 export function sanitizeFamilyName(raw: string): string {
   const cleaned = raw
     .normalize('NFKD')
@@ -82,7 +86,7 @@ export function sanitizeFamilyName(raw: string): string {
     .replace(/[^A-Za-z0-9 ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 64);
+    .slice(0, MAX_FAMILY_NAME_LENGTH);
   return cleaned.length > 0 ? cleaned : 'Orilla Uno';
 }
 
@@ -95,11 +99,30 @@ export function slugifyFontName(family: string): string {
   return stem || 'font';
 }
 
-function makeDocId(): string {
+export function createDocumentId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
   return `font-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * Return `desired` if unused among `existingNames`, otherwise append " 2", " 3", …
+ * while staying within `MAX_FAMILY_NAME_LENGTH`.
+ */
+export function makeUniqueFamilyName(
+  desired: string,
+  existingNames: readonly string[]
+): string {
+  const base = sanitizeFamilyName(desired);
+  const taken = new Set(existingNames.map((n) => n.trim().toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let n = 2; n < 10000; n++) {
+    const suffix = ` ${n}`;
+    const candidate = `${base.slice(0, MAX_FAMILY_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return base;
 }
 
 export interface CreateStudioDocumentOptions {
@@ -126,13 +149,13 @@ export function createStudioDocument(options: CreateStudioDocumentOptions = {}):
 
   return {
     schemaVersion: 1,
-    id: options.id ?? makeDocId(),
+    id: options.id ?? createDocumentId(),
     family,
-    author,
+    author: author.slice(0, MAX_AUTHOR_LENGTH),
     license: null,
     charset,
     weights: { 400: project },
-    proofText: options.proofText ?? DEFAULT_PROOF_TEXT,
+    proofText: (options.proofText ?? DEFAULT_PROOF_TEXT).slice(0, MAX_PROOF_TEXT_LENGTH),
     updatedAt: Date.now(),
   };
 }

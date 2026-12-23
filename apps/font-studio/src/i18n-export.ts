@@ -36,6 +36,7 @@ export interface ExportAndFileStrings {
       protectedName: (matched?: string) => string;
       validationError: (glyph: string | null) => string;
       similarityBlocked: (matched?: string) => string;
+      downloadFailed: string;
       exportFailed: string;
     };
   };
@@ -92,6 +93,8 @@ export const ES_EXPORT_STRINGS: ExportAndFileStrings = {
         matched
           ? `Exportación bloqueada: la fuente es casi igual a «${matched}» del catálogo de referencia.`
           : 'Exportación bloqueada: la fuente es casi igual a una fuente del catálogo de referencia.',
+      downloadFailed:
+        'No se pudieron descargar los datos de exportación. Comprueba tu conexión e inténtalo de nuevo.',
       exportFailed: 'No se pudo completar la exportación.',
     },
   },
@@ -148,6 +151,8 @@ export const EN_EXPORT_STRINGS: ExportAndFileStrings = {
         matched
           ? `Export blocked: this font is near-identical to "${matched}" in the reference catalog.`
           : 'Export blocked: this font is near-identical to a catalog font.',
+      downloadFailed:
+        'Could not download the export resources. Check your connection and try again.',
       exportFailed: 'Could not complete the export.',
     },
   },
@@ -171,6 +176,8 @@ export function translateExportFailure(
       return e.validationError(failure.failingGlyph ?? null);
     case 'similarity-blocked':
       return e.similarityBlocked(failure.matchedName);
+    case 'download-failed':
+      return e.downloadFailed;
     default:
       return e.exportFailed;
   }

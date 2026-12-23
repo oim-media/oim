@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download, FolderOpen, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
-import type { WeightKey } from '../document';
+import { MAX_FAMILY_NAME_LENGTH, type WeightKey } from '../document';
 import type { StudioStrings } from '../i18n';
 import type { DocumentSummary } from '../storage';
 
@@ -157,6 +157,7 @@ export function TopBar({
                 <div className="flex gap-1.5">
                   <input
                     type="text"
+                    maxLength={MAX_FAMILY_NAME_LENGTH}
                     value={draftName}
                     onChange={(e) => setDraftName(e.target.value)}
                     onBlur={commitRename}

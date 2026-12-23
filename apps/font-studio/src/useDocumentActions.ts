@@ -6,6 +6,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { FontProject, LicenseChoice, ValidationReport } from '@oim-media/font-studio';
 import {
+  MAX_AUTHOR_LENGTH,
+  createDocumentId,
+  makeUniqueFamilyName,
   sanitizeFamilyName,
   type StudioDocument,
   type WeightKey,
@@ -53,6 +56,7 @@ export function useDocumentActions({
   cancelDocumentSessions,
   clearDragMetaForDoc,
   activeDocIdRef,
+  historyRef,
   proofTextRef,
   historyVersionRef,
   installDocument,
@@ -218,11 +222,14 @@ export function useDocumentActions({
 
   const onUpdateExportMeta = useCallback(
     (patch: { family?: string; author?: string; license?: LicenseChoice | null }) => {
-      commitDocumentState((prev) => {
-        const cur = prev.present.doc;
+      const prev = historyRef.current;
+      if (!prev) return;
+      const applyMetaToSnap = (snap: HistorySnapshot): HistorySnapshot => {
+        const cur = snap.doc;
         const nextFamily =
           patch.family !== undefined ? sanitizeFamilyName(patch.family) : cur.family;
-        const nextAuthor = patch.author !== undefined ? patch.author : cur.author;
+        const nextAuthor =
+          patch.author !== undefined ? patch.author.slice(0, MAX_AUTHOR_LENGTH) : cur.author;
         const nextLicense = patch.license !== undefined ? patch.license : cur.license;
         const effectiveAuthor = nextAuthor.trim() || cur.weights[400].author;
         const licInfo = nextLicense ? { type: nextLicense } : undefined;
@@ -236,35 +243,58 @@ export function useDocumentActions({
           400: applyWeightMeta(cur.weights[400]),
           ...(cur.weights[700] ? { 700: applyWeightMeta(cur.weights[700]) } : {}),
         };
-        return pushHistory(prev, {
-          ...prev.present,
+        return {
+          ...snap,
           doc: {
             ...cur,
             family: nextFamily,
             author: nextAuthor,
             license: nextLicense,
             weights: nextWeights,
-            proofText: proofTextRef.current,
-            updatedAt: Date.now(),
           },
-        });
-      });
+        };
+      };
+      // Update metadata across all history snapshots WITHOUT pushing a new undo step,
+      // so exporting never activates Undo and later undos never lose author or license.
+      commitDocumentState((curHist) => ({
+        past: curHist.past.map(applyMetaToSnap),
+        present: applyMetaToSnap(curHist.present),
+        future: curHist.future.map(applyMetaToSnap),
+      }));
     },
-    [commitDocumentState, proofTextRef]
+    [commitDocumentState, historyRef]
   );
 
   const onImportProjectBytes = useCallback(
     async (raw: Uint8Array | string): Promise<void> => {
       // Strictly validate untrusted file BEFORE touching the currently open document
       const parsed = parseStudioDocumentFile(raw);
-      const stamped: StudioDocument = { ...parsed, updatedAt: Date.now() };
+      await persistence.flushPendingSave();
+      const existing = await persistence.storage.list();
+      const uniqueFamily = makeUniqueFamilyName(
+        parsed.family,
+        existing.map((e) => e.family)
+      );
+      const nextWeights: StudioDocument['weights'] = {
+        400: { ...parsed.weights[400], familyName: uniqueFamily },
+        ...(parsed.weights[700]
+          ? { 700: { ...parsed.weights[700], familyName: uniqueFamily } }
+          : {}),
+      };
+      const imported: StudioDocument = {
+        ...parsed,
+        id: createDocumentId(),
+        family: uniqueFamily,
+        weights: nextWeights,
+        updatedAt: Date.now(),
+      };
       flushAndDetachCurrentDoc();
-      activeDocIdRef.current = stamped.id;
+      activeDocIdRef.current = imported.id;
       historyVersionRef.current = 0;
-      installDocument(stamped, {});
+      installDocument(imported, {});
       clearError();
-      await persistence.saveNow(stamped);
-      validateInWorker(stamped.id, 400, stamped.weights[400]);
+      await persistence.saveNow(imported);
+      validateInWorker(imported.id, 400, imported.weights[400]);
     },
     [
       flushAndDetachCurrentDoc,

@@ -44,6 +44,7 @@ export type ExportFailureCode =
   | 'protected-name'
   | 'validation-error'
   | 'similarity-blocked'
+  | 'download-failed'
   | 'export-failed';
 
 export interface ExportFamilySuccess {
@@ -66,29 +67,49 @@ export interface ExportFamilyFailure {
 
 export type ExportFamilyResult = ExportFamilySuccess | ExportFamilyFailure;
 
-let cachedCatalogPromise: Promise<ReferenceCatalog> | null = null;
-let cachedWoff2Promise: Promise<(otf: Uint8Array) => Promise<Uint8Array>> | null = null;
-
 /**
- * Lazily load the 3.9 MB 98-font reference catalog ONLY when the user exports.
+ * Cache an async loader only on success; rejected promises clear the cache immediately
+ * so a transient network failure never permanently wedges export until reload.
  */
-async function loadDefaultCatalog(): Promise<ReferenceCatalog> {
-  if (!cachedCatalogPromise) {
-    cachedCatalogPromise = import('@oim-media/font-studio/reference-catalog.json').then((mod) =>
-      JsonReferenceCatalog.fromJSON(mod.default ?? mod)
-    );
-  }
-  return cachedCatalogPromise;
+export function createRetryableLoader<T>(loader: () => Promise<T>): () => Promise<T> {
+  let cached: Promise<T> | null = null;
+  return () => {
+    if (!cached) {
+      cached = loader().catch((err) => {
+        cached = null;
+        throw err;
+      });
+    }
+    return cached;
+  };
 }
 
-/**
- * Lazily load the WOFF2 WASM encoder ONLY when the user exports.
- */
-async function loadDefaultWoff2Encoder(): Promise<(otf: Uint8Array) => Promise<Uint8Array>> {
-  if (!cachedWoff2Promise) {
-    cachedWoff2Promise = import('@oim-media/font-studio/woff2').then((mod) => mod.encodeWoff2);
-  }
-  return cachedWoff2Promise;
+let catalogLoaderImpl: () => Promise<ReferenceCatalog> = createRetryableLoader(() =>
+  import('@oim-media/font-studio/reference-catalog.json').then((mod) =>
+    JsonReferenceCatalog.fromJSON(mod.default ?? mod)
+  )
+);
+
+let woff2LoaderImpl: () => Promise<(otf: Uint8Array) => Promise<Uint8Array>> = createRetryableLoader(
+  () => import('@oim-media/font-studio/woff2').then((mod) => mod.encodeWoff2)
+);
+
+/** Test hook to replace the lazy loaders (always wrapped in retryable caching). */
+export function setExportLoadersForTest(overrides?: {
+  loadCatalog?: () => Promise<ReferenceCatalog>;
+  loadWoff2?: () => Promise<(otf: Uint8Array) => Promise<Uint8Array>>;
+}): void {
+  catalogLoaderImpl = createRetryableLoader(
+    overrides?.loadCatalog ??
+      (() =>
+        import('@oim-media/font-studio/reference-catalog.json').then((mod) =>
+          JsonReferenceCatalog.fromJSON(mod.default ?? mod)
+        ))
+  );
+  woff2LoaderImpl = createRetryableLoader(
+    overrides?.loadWoff2 ??
+      (() => import('@oim-media/font-studio/woff2').then((mod) => mod.encodeWoff2))
+  );
 }
 
 export { slugifyFontName };
@@ -212,12 +233,12 @@ export async function exportFamily(
   // Step 3: Lazy-loaded similarity check against 98 free fonts
   let catalog: ReferenceCatalog;
   try {
-    catalog = options.catalog ?? (await loadDefaultCatalog());
+    catalog = options.catalog ?? (await catalogLoaderImpl());
   } catch (err) {
     return {
       ok: false,
-      code: 'export-failed',
-      message: err instanceof Error ? err.message : 'Failed to load reference catalog',
+      code: 'download-failed',
+      message: err instanceof Error ? err.message : 'Failed to download reference catalog',
     };
   }
 
@@ -246,8 +267,18 @@ export async function exportFamily(
   }
 
   // Step 4: Export OTF + WOFF + WOFF2 + single OFL.txt + per-weight provenance into ZIP
+  let woff2Encoder: (otf: Uint8Array) => Promise<Uint8Array>;
   try {
-    const woff2Encoder = options.woff2Encoder ?? (await loadDefaultWoff2Encoder());
+    woff2Encoder = options.woff2Encoder ?? (await woff2LoaderImpl());
+  } catch (err) {
+    return {
+      ok: false,
+      code: 'download-failed',
+      message: err instanceof Error ? err.message : 'Failed to download WOFF2 encoder',
+    };
+  }
+
+  try {
     const stem = slugifyFontName(trimmedFamily);
     const zipEntries: Record<string, Uint8Array> = {};
     let sharedOflText: string | undefined;

@@ -12,7 +12,7 @@ import {
   type Contour,
   type FontProject,
 } from '@oim-media/font-studio';
-import { SECONDARY_PROOF_TEXT, glyphDisplayChar } from '../document';
+import { MAX_PROOF_TEXT_LENGTH, SECONDARY_PROOF_TEXT, glyphDisplayChar } from '../document';
 import type { StudioStrings } from '../i18n';
 
 export interface ProofPanelProps {
@@ -194,6 +194,7 @@ export function ProofPanel({
         <input
           ref={inputRef}
           type="text"
+          maxLength={MAX_PROOF_TEXT_LENGTH}
           value={proofText}
           onChange={(e) => onProofTextChange(e.target.value)}
           aria-label={strings.proofInputLabel}

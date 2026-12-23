@@ -5,7 +5,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DesignParams, FontProject, ValidationReport } from '@oim-media/font-studio';
-import { INITIAL_PARAMS, type StudioDocument, type WeightKey } from './document';
+import {
+  INITIAL_PARAMS,
+  MAX_PROOF_TEXT_LENGTH,
+  type StudioDocument,
+  type WeightKey,
+} from './document';
 import type { EngineExecutor } from './engine-client';
 import type { ExportFamilyInput, ExportFamilyResult } from './export-pipeline';
 import {
@@ -291,11 +296,12 @@ export function useStudioState({
 
   const onProofTextChange = useCallback(
     (nextText: string) => {
-      proofTextRef.current = nextText;
-      setProofText(nextText);
+      const clamped = nextText.slice(0, MAX_PROOF_TEXT_LENGTH);
+      proofTextRef.current = clamped;
+      setProofText(clamped);
       const h = historyRef.current;
       if (!h) return;
-      persistence.scheduleSave({ ...h.present.doc, proofText: nextText, updatedAt: Date.now() });
+      persistence.scheduleSave({ ...h.present.doc, proofText: clamped, updatedAt: Date.now() });
     },
     [persistence]
   );

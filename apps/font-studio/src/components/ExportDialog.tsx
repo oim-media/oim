@@ -6,7 +6,11 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { LicenseChoice } from '@oim-media/font-studio';
-import type { StudioDocument } from '../document';
+import {
+  MAX_AUTHOR_LENGTH,
+  MAX_FAMILY_NAME_LENGTH,
+  type StudioDocument,
+} from '../document';
 import type { ExportFamilyInput, ExportFamilyResult, ExportReviewNotice } from '../export-pipeline';
 import { translateExportFailure, type StudioStrings } from '../i18n';
 
@@ -140,6 +144,7 @@ export function ExportDialog({
             </span>
             <input
               type="text"
+              maxLength={MAX_FAMILY_NAME_LENGTH}
               aria-label={s.nameLabel}
               value={family}
               disabled={busy}
@@ -163,6 +168,7 @@ export function ExportDialog({
             </span>
             <input
               type="text"
+              maxLength={MAX_AUTHOR_LENGTH}
               aria-label={s.authorLabel}
               placeholder={s.authorPlaceholder}
               value={author}

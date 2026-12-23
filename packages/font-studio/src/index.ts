@@ -29,3 +29,4 @@ export * from './guardrails/raster.js';
 export * from './guardrails/similarity.js';
 export * from './validate/validator.js';
 export * from './preview/render.js';
+export * from './preview/sample-png.js';

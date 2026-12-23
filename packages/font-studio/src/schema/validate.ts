@@ -11,6 +11,7 @@ import {
   type Contour,
   type ContourCommand,
   type FontProject,
+  type GlyphData,
 } from './types.js';
 import { assertNotFontPayload } from '../guardrails/font-sniff.js';
 
@@ -77,6 +78,8 @@ function validateContour(contour: unknown, path: string, issues: SchemaIssue[]):
 
 const MAX_COMPONENTS = 8;
 const MAX_COMPONENT_DEPTH = 3;
+/** A full `latin` font expands to about 3,000. */
+const MAX_EXPANDED_COMMANDS = 100_000;
 
 function validateComponents(g: Record<string, unknown>, glyphs: Record<string, unknown>, path: string, issues: SchemaIssue[]): void {
   if (g.components !== undefined) {
@@ -105,11 +108,26 @@ function validateComponents(g: Record<string, unknown>, glyphs: Record<string, u
   }
 }
 
-/** Each level multiplies the work, so a few nested glyphs could otherwise expand without end. Cycles fail here too. */
-function exceedsComponentDepth(glyphs: Record<string, unknown>, name: string, depth = 0): boolean {
-  if (depth > MAX_COMPONENT_DEPTH) return true;
-  const g = glyphs[name];
-  return isObject(g) && Array.isArray(g.components) && g.components.some((c) => exceedsComponentDepth(glyphs, c.glyph, depth + 1));
+interface ExpandedSize { size: number; levels: number }
+
+/**
+ * Commands a glyph has once its components are expanded (each reference counts too, so empty
+ * ones are not free). Nesting past the limit, which includes any cycle, is Infinity.
+ */
+function expandedSize(glyphs: Record<string, unknown>, name: string, memo: Map<string, ExpandedSize>, depth = 0): ExpandedSize {
+  if (depth > MAX_COMPONENT_DEPTH) return { size: Infinity, levels: 0 };
+  const known = memo.get(name);
+  if (known) return known;
+  const g = glyphs[name] as GlyphData;
+  const result: ExpandedSize = { size: g.contours.reduce((n, c) => n + c.commands.length, 0), levels: 0 };
+  for (const c of g.components ?? []) {
+    const child = expandedSize(glyphs, c.glyph, memo, depth + 1);
+    result.size += 1 + child.size;
+    result.levels = Math.max(result.levels, child.levels + 1);
+  }
+  if (result.levels > MAX_COMPONENT_DEPTH) result.size = Infinity;
+  memo.set(name, result);
+  return result;
 }
 
 export function validateProjectSchema(input: unknown): SchemaValidationResult {
@@ -227,10 +245,12 @@ export function validateProjectSchema(input: unknown): SchemaValidationResult {
       validateComponents(g, glyphs, gp, issues);
     }
     if (issues.length === issuesBefore) {
-      for (const name of Object.keys(glyphs)) {
-        if (exceedsComponentDepth(glyphs, name)) {
-          issues.push({ path: `glyphs.${name}.components`, message: `components may nest at most ${MAX_COMPONENT_DEPTH} levels` });
-        }
+      const memo = new Map<string, ExpandedSize>();
+      const total = Object.keys(glyphs).reduce((n, name) => n + expandedSize(glyphs, name, memo).size, 0);
+      if (total === Infinity) {
+        issues.push({ path: 'glyphs', message: `components may nest at most ${MAX_COMPONENT_DEPTH} levels` });
+      } else if (total > MAX_EXPANDED_COMMANDS) {
+        issues.push({ path: 'glyphs', message: `glyphs expand to ${total} commands, more than ${MAX_EXPANDED_COMMANDS}` });
       }
     }
   }

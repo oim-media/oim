@@ -365,3 +365,17 @@ test('sanitizeSvgForOimPlayer handles self-closing unsupported defs without drop
   assert.equal(res.xml.includes('<defs>'), false);
 });
 
+test('compact path data keeps its shape through every step of an import', async () => {
+  const compact = 'M10 50a40 40 0 0180 0z';
+  const spaced = 'M10 50a40 40 0 0 1 80 0z';
+  assert.equal(roundSvgPathData(compact, 1), roundSvgPathData(spaced, 1));
+  assert.equal(translateSvgPathData(compact, 5, 5, 1), translateSvgPathData(spaced, 5, 5, 1));
+  // Two numbers with no space between them stay two numbers after rounding.
+  assert.equal(roundSvgPathData('M1.04.5L9 9', 1), 'M1 0.5L9 9');
+
+  const svg = (d: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${d}"/></svg>`;
+  assert.deepEqual(countSvgPathNodes(svg(compact)), countSvgPathNodes(svg(spaced)));
+  const imported = await runSvgSecurityPipeline(svg(compact));
+  assert.ok(imported.ok);
+  assert.match(imported.optimizedXml, /a40 40 0 0 1 80 0/i);
+});

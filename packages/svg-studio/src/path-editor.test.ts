@@ -18,6 +18,7 @@ import {
   primitiveShapeToPathCommands,
   computeCommandsBBox,
 } from './path-editor';
+import { exportCleanSvg, hydrateDocumentFromSvg } from './document';
 
 test('parsePathToCommands parses M/L/H/V/C/S/Q/T/A/Z and serializes compactly', () => {
   const cmds = parsePathToCommands('M 10 20 h 30 v 40 C 50 70 70 70 80 60 Q 90 40 100 20 Z');
@@ -118,4 +119,24 @@ test('never drops a drawing command', () => {
   const input = 'M0 0 L1 1 H5 V5 C1 1 2 2 3 3 S4 4 5 5 Q6 6 7 7 T8 8 A1 1 0 0 1 9 9 Z';
   const drawing = input.match(/[MLHVCSQTAZ]/g)!.length;
   assert.ok(parsePathToCommands(input).length >= drawing);
+});
+
+test('arc flags written without separators draw the same arc', () => {
+  const read = (d: string) => serializeCommandsToPath(parsePathToCommands(d), 2);
+  const same: [string, string][] = [
+    ['M10 50a40 40 0 0180 0z', 'M10 50a40 40 0 0 1 80 0z'],
+    ['M10 50a40 40 0 01 80 0z', 'M10 50a40 40 0 0 1 80 0z'],
+    ['M90 50a40 40 0 01-80 0z', 'M90 50a40 40 0 0 1 -80 0z'],
+    ['M0 0A5 5 0 11.5.5', 'M0 0A5 5 0 1 1 .5 .5'],
+    ['M0 0A5 5 0 000.5 8', 'M0 0A5 5 0 0 0 0.5 8'],
+    ['M10 50a40 40 0 0140-40 40 40 0 0140 40z', 'M10 50a40 40 0 0 1 40 -40a40 40 0 0 1 40 40z'],
+  ];
+  for (const [compact, spaced] of same) assert.equal(read(compact), read(spaced));
+  assert.equal(read('M10 50a40 40 0 0180 0z'), 'M10 50C10 27.91 27.91 10 50 10C72.09 10 90 27.91 90 50Z');
+});
+
+test('an SVG with compact arcs keeps its shape when opened and exported', () => {
+  const svg = (d: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#000000" d="${d}"/></svg>`;
+  const exported = (d: string) => exportCleanSvg(hydrateDocumentFromSvg(svg(d))).replace(/id="[^"]*"/g, '');
+  assert.equal(exported('M10 50a40 40 0 0180 0z'), exported('M10 50a40 40 0 0 1 80 0z'));
 });

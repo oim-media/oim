@@ -11,8 +11,6 @@ import { computeContoursBBox, flattenContour } from '../geometry/contours.js';
 export const RASTER_SIZE = 128;
 export const RASTER_PAD = 6;
 export const RASTER_WORDS = (RASTER_SIZE * RASTER_SIZE) / 32; // 512 Uint32 words = 2048 bytes
-export const COARSE_SIZE = 16;
-export const COARSE_WORDS = (COARSE_SIZE * COARSE_SIZE) / 32; // 8 Uint32 words = 32 bytes
 
 const B64_ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const B64_REV = new Int8Array(128).fill(-1);
@@ -60,9 +58,12 @@ export function compressToBase64(bytes: Uint8Array): string {
   return bytesToBase64(zlibSync(bytes, { level: 9 }));
 }
 
-/** Decode base64 and inflate zlib binary payload. */
-export function decompressFromBase64(b64: string): Uint8Array {
-  return unzlibSync(base64ToBytes(b64));
+/** Decode base64 and inflate a zlib payload of exactly `size` bytes; never allocates more. */
+export function decompressFromBase64(b64: string, size: number): Uint8Array {
+  // One spare byte tells an oversized payload from one that fits exactly.
+  const out = unzlibSync(base64ToBytes(b64), { out: new Uint8Array(size + 1) });
+  if (out.length !== size) throw new Error(`Compressed payload is not ${size} bytes`);
+  return out;
 }
 
 /** Pack a `0`/`1` Uint8Array mask into 1-bit-per-pixel Uint32Array (32x faster bitwise IoU). */
@@ -255,30 +256,6 @@ export function rasterizeContours(
   }
 
   return mask;
-}
-
-/**
- * Downsample a `128x128` binary mask into a coarse `16x16` binary mask.
- */
-export function downsampleCoarse16(mask: Uint8Array, size = RASTER_SIZE): Uint8Array {
-  const coarse = new Uint8Array(COARSE_SIZE * COARSE_SIZE);
-  const block = size / COARSE_SIZE;
-  const threshold = block * block * 0.35;
-  for (let cy = 0; cy < COARSE_SIZE; cy++) {
-    for (let cx = 0; cx < COARSE_SIZE; cx++) {
-      let sum = 0;
-      const y0 = cy * block;
-      const x0 = cx * block;
-      for (let dy = 0; dy < block; dy++) {
-        const off = (y0 + dy) * size + x0;
-        for (let dx = 0; dx < block; dx++) {
-          sum += mask[off + dx];
-        }
-      }
-      coarse[cy * COARSE_SIZE + cx] = sum >= threshold ? 1 : 0;
-    }
-  }
-  return coarse;
 }
 
 /**

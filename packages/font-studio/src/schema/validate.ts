@@ -75,6 +75,43 @@ function validateContour(contour: unknown, path: string, issues: SchemaIssue[]):
   }
 }
 
+const MAX_COMPONENTS = 8;
+const MAX_COMPONENT_DEPTH = 3;
+
+function validateComponents(g: Record<string, unknown>, glyphs: Record<string, unknown>, path: string, issues: SchemaIssue[]): void {
+  if (g.components !== undefined) {
+    if (!Array.isArray(g.components) || g.components.length > MAX_COMPONENTS) {
+      issues.push({ path: `${path}.components`, message: `components must be an array of at most ${MAX_COMPONENTS}` });
+    } else {
+      g.components.forEach((c: unknown, i) => {
+        const valid =
+          isObject(c) &&
+          typeof c.glyph === 'string' &&
+          Object.hasOwn(glyphs, c.glyph) &&
+          ['dx', 'dy', 'scaleX', 'scaleY'].every((k) => c[k] === undefined || isFiniteNumber(c[k])) &&
+          (c.anchor === undefined ||
+            (isObject(c.anchor) && typeof c.anchor.base === 'string' && typeof c.anchor.mark === 'string'));
+        if (!valid) {
+          issues.push({ path: `${path}.components[${i}]`, message: 'component must reference an existing glyph with finite offsets and scales' });
+        }
+      });
+    }
+  }
+  if (
+    g.anchors !== undefined &&
+    !(Array.isArray(g.anchors) && g.anchors.every((a) => isObject(a) && typeof a.name === 'string' && isFiniteNumber(a.x) && isFiniteNumber(a.y)))
+  ) {
+    issues.push({ path: `${path}.anchors`, message: 'anchors must have a name and finite x and y' });
+  }
+}
+
+/** Each level multiplies the work, so a few nested glyphs could otherwise expand without end. Cycles fail here too. */
+function exceedsComponentDepth(glyphs: Record<string, unknown>, name: string, depth = 0): boolean {
+  if (depth > MAX_COMPONENT_DEPTH) return true;
+  const g = glyphs[name];
+  return isObject(g) && Array.isArray(g.components) && g.components.some((c) => exceedsComponentDepth(glyphs, c.glyph, depth + 1));
+}
+
 export function validateProjectSchema(input: unknown): SchemaValidationResult {
   const issues: SchemaIssue[] = [];
   if (!isObject(input)) {
@@ -158,7 +195,9 @@ export function validateProjectSchema(input: unknown): SchemaValidationResult {
   if (!isObject(input.glyphs)) {
     issues.push({ path: 'glyphs', message: 'glyphs must be a record' });
   } else {
-    for (const [key, g] of Object.entries(input.glyphs)) {
+    const glyphs = input.glyphs;
+    const issuesBefore = issues.length;
+    for (const [key, g] of Object.entries(glyphs)) {
       const gp = `glyphs.${key}`;
       if (!isObject(g)) {
         issues.push({ path: gp, message: 'Glyph entry must be an object' });
@@ -184,6 +223,14 @@ export function validateProjectSchema(input: unknown): SchemaValidationResult {
       }
       if (typeof g.handEdited !== 'boolean') {
         issues.push({ path: `${gp}.handEdited`, message: 'handEdited must be a boolean' });
+      }
+      validateComponents(g, glyphs, gp, issues);
+    }
+    if (issues.length === issuesBefore) {
+      for (const name of Object.keys(glyphs)) {
+        if (exceedsComponentDepth(glyphs, name)) {
+          issues.push({ path: `glyphs.${name}.components`, message: `components may nest at most ${MAX_COMPONENT_DEPTH} levels` });
+        }
       }
     }
   }

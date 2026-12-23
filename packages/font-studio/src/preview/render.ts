@@ -102,6 +102,14 @@ function layoutLineSvg(
   return { paths, endX: cursorX };
 }
 
+const COLOR = /^(?:#[0-9a-f]{3,8}|[a-z]{1,32}|(?:rgb|hsl)a?\([\d\s.,%/]{1,64}\))$/i;
+
+/** Colors go into the markup: anything else could add attributes, scripts or remote references. */
+function assertColor(value: string): string {
+  if (typeof value !== 'string' || !COLOR.test(value)) throw new Error('Preview colors must be hex, rgb(), hsl() or a color name');
+  return value;
+}
+
 /**
  * Render arbitrary text into a self-contained SVG using only vector `<path>` outlines
  * from the FontProject (zero DOM, zero network, zero external fonts).
@@ -114,8 +122,8 @@ export function renderPreview(
 ): string {
   const pad = options.padding ?? Math.round(size * 0.45);
   const lineRatio = options.lineHeightRatio ?? 1.32;
-  const fill = options.fill ?? '#141413';
-  const background = options.background ?? '#faf9f5';
+  const fill = assertColor(options.fill ?? '#141413');
+  const background = assertColor(options.background ?? '#faf9f5');
   const useKerning = options.kerning ?? true;
 
   const cpMap = buildCodepointMap(project);

@@ -66,6 +66,7 @@ function contoursToOpentypePath(contours: readonly Contour[]): opentype.Path {
 export function exportOtf(project: FontProject, options: ExportOtfOptions = {}): ExportOtfResult {
   assertValidProject(project);
   assertAllowedFontName(project.familyName, options.extraProtectedNames);
+  assertAllowedFontName(`${project.familyName} ${project.styleName}`, options.extraProtectedNames);
   const license = requireExportLicense(project, options.license);
   if (license.reservedFontName) {
     assertAllowedFontName(license.reservedFontName, options.extraProtectedNames);

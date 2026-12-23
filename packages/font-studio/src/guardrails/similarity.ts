@@ -10,17 +10,12 @@ import { assertNotFontPayload } from './font-sniff.js';
 import { resolveGlyphContours } from '../geometry/alphabet.js';
 import { computeContoursBBox, contourSignedArea, flattenContour } from '../geometry/contours.js';
 import {
-  COARSE_SIZE,
-  COARSE_WORDS,
   RASTER_SIZE,
   RASTER_WORDS,
-  base64ToBytes,
-  bytesToBase64,
   compressToBase64,
   decompressFromBase64,
   deslantContours,
   dilateMask,
-  downsampleCoarse16,
   estimateFontSlantDeg,
   packMaskBits,
   packedMaskIoU,
@@ -68,9 +63,6 @@ export const COMPARABLE_GLYPHS: readonly string[] = [
   's',
 ];
 
-/** 8 high-entropy anchor glyphs used for rapid catalog pre-filtering. */
-const PREFILTER_ANCHORS: readonly string[] = ['A', 'B', 'G', 'R', 'S', 'a', 'e', 'g'];
-
 export const MIN_COMPARABLE_GLYPHS = 12;
 const OUTER_RESAMPLE_POINTS = 32;
 const SKELETON_DILATE_RADIUS = 1; // Strict +/-1px tolerance so distinct geometric sans do not saturate at 1.0
@@ -111,14 +103,6 @@ export interface FontSignature {
   refHeight: number;
   /** Ordered list of glyph names stored in `maskBlob`. */
   glyphNames: string[];
-  /** Compact pre-filter summary (~400 bytes) for ultra-fast catalog pruning. */
-  preFilter: {
-    anchorNames: string[];
-    /** Raw 32-byte-per-anchor packed 16x16 bitmasks in base64 (zero decompression needed). */
-    anchorBitsB64: string;
-    aspects: number[];
-    fills: number[];
-  };
   /** Per-glyph structural metadata & outer contour points. */
   glyphs: Record<string, CompactGlyphMeta>;
   /**
@@ -137,6 +121,34 @@ export interface ReferenceCatalog {
   readonly size: number;
   getSignatures(): readonly FontSignature[];
   toJSON(): ReferenceCatalogJson;
+}
+
+/** A signature read from outside must have the exact shape the comparison relies on. */
+function assertValidSignature(sig: FontSignature): void {
+  const names: unknown = sig?.glyphNames;
+  const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  const valid =
+    sig?.schemaVersion === 2 &&
+    typeof sig.id === 'string' &&
+    typeof sig.name === 'string' &&
+    typeof sig.maskBlob === 'string' &&
+    Array.isArray(names) &&
+    new Set(names).size === names.length &&
+    names.every((n) => COMPARABLE_GLYPHS.includes(n)) &&
+    typeof sig.glyphs === 'object' &&
+    sig.glyphs !== null &&
+    Object.keys(sig.glyphs).length === names.length &&
+    sig.glyphNames.every((n) => {
+      const g = Object.hasOwn(sig.glyphs, n) ? sig.glyphs[n] : null;
+      return (
+        g !== null &&
+        [g.aspect, g.fill, g.contourCount, g.lineCount, g.curveCount].every(isNumber) &&
+        Array.isArray(g.outerPts) &&
+        (g.outerPts.length === 0 || g.outerPts.length === OUTER_RESAMPLE_POINTS * 2) &&
+        g.outerPts.every(isNumber)
+      );
+    });
+  if (!valid) throw new Error('Invalid font signature in ReferenceCatalog JSON');
 }
 
 /**
@@ -173,6 +185,7 @@ export class JsonReferenceCatalog implements ReferenceCatalog {
     if (json.schemaVersion !== 2 || !Array.isArray(json.signatures)) {
       throw new Error('Invalid ReferenceCatalog JSON');
     }
+    for (const sig of json.signatures) assertValidSignature(sig);
     return new JsonReferenceCatalog(json.signatures);
   }
 
@@ -203,7 +216,6 @@ export interface SimilarityCandidateScore {
   fontName: string;
   genre?: string;
   comparableGlyphs: number;
-  preFilterScore: number;
   uniformIoU: number;
   anisotropicIoU: number;
   /** Stroke-weight-equalized anisotropic IoU (dilate/erode up to 5 px to match fill). */
@@ -224,8 +236,6 @@ export interface SimilarityCandidateScore {
 }
 
 export interface SimilarityThresholds {
-  /** Minimum coarse 16x16 + aspect pre-filter score before decompressing full 128x128 masks. */
-  preFilterMin: number;
   /** Review thresholds (visual/structural resemblance warranting human review). */
   reviewAnisotropicIoU: number;
   reviewUniformIoU: number;
@@ -245,7 +255,6 @@ export interface SimilarityThresholds {
  * closest distinct calibration pair DM Sans vs Karla sits at 0.0158).
  */
 export const DEFAULT_SIMILARITY_THRESHOLDS: SimilarityThresholds = {
-  preFilterMin: 0.72,
   reviewAnisotropicIoU: 0.86,
   reviewUniformIoU: 0.85,
   reviewEqualizedIoU: 0.88,
@@ -260,7 +269,6 @@ export const DEFAULT_SIMILARITY_THRESHOLDS: SimilarityThresholds = {
 export interface SimilarityReport {
   status: SimilarityStatus;
   catalogSize: number;
-  preFilterPassed: number;
   /** Strictly neutral summary ("No match in checked catalog (N fonts)"). Never claims original/legal. */
   summary: string;
   topMatch?: SimilarityCandidateScore;
@@ -381,11 +389,6 @@ export function buildFontSignatureFromOutlines(input: {
   const glyphsMeta: Record<string, CompactGlyphMeta> = {};
   const perGlyphBytes: Uint8Array[] = [];
 
-  const anchorNames: string[] = [];
-  const anchorWordsList: Uint32Array[] = [];
-  const anchorAspects: number[] = [];
-  const anchorFills: number[] = [];
-
   for (const name of COMPARABLE_GLYPHS) {
     const up = uprightMap[name];
     if (!up || up.length === 0) continue;
@@ -422,24 +425,11 @@ export function buildFontSignatureFromOutlines(input: {
       curveCount: src.curveCount ?? segCounts.curveCount,
       outerPts: resampleOuterContour(up, refHeight, OUTER_RESAMPLE_POINTS),
     };
-
-    if (PREFILTER_ANCHORS.includes(name)) {
-      const coarse = downsampleCoarse16(anisoMask, RASTER_SIZE);
-      anchorNames.push(name);
-      anchorWordsList.push(packMaskBits(coarse));
-      anchorAspects.push(aspect);
-      anchorFills.push(fill);
-    }
   }
 
   const allMasks = new Uint8Array(perGlyphBytes.length * RASTER_WORDS * 4 * 3);
   for (let i = 0; i < perGlyphBytes.length; i++) {
     allMasks.set(perGlyphBytes[i], i * RASTER_WORDS * 4 * 3);
-  }
-
-  const anchorBuf = new Uint8Array(anchorWordsList.length * COARSE_WORDS * 4);
-  for (let i = 0; i < anchorWordsList.length; i++) {
-    anchorBuf.set(new Uint8Array(anchorWordsList[i].buffer), i * COARSE_WORDS * 4);
   }
 
   return {
@@ -450,12 +440,6 @@ export function buildFontSignatureFromOutlines(input: {
     slantDeg,
     refHeight,
     glyphNames,
-    preFilter: {
-      anchorNames,
-      anchorBitsB64: bytesToBase64(anchorBuf),
-      aspects: anchorAspects,
-      fills: anchorFills,
-    },
     glyphs: glyphsMeta,
     maskBlob: compressToBase64(allMasks),
   };
@@ -480,45 +464,6 @@ export function extractProjectSignature(project: FontProject, id?: string): Font
   });
 }
 
-interface DecodedAnchorSet {
-  masks: Map<string, Uint32Array>;
-  aspects: Map<string, number>;
-}
-
-const preFilterCache = new WeakMap<FontSignature, DecodedAnchorSet>();
-
-function getDecodedPreFilter(sig: FontSignature): DecodedAnchorSet {
-  const cached = preFilterCache.get(sig);
-  if (cached) return cached;
-  const raw = base64ToBytes(sig.preFilter.anchorBitsB64);
-  const masks = new Map<string, Uint32Array>();
-  const aspects = new Map<string, number>();
-  for (let i = 0; i < sig.preFilter.anchorNames.length; i++) {
-    const name = sig.preFilter.anchorNames[i];
-    const slice = raw.slice(i * COARSE_WORDS * 4, (i + 1) * COARSE_WORDS * 4);
-    masks.set(name, new Uint32Array(slice.buffer, slice.byteOffset, COARSE_WORDS));
-    aspects.set(name, sig.preFilter.aspects[i] ?? 1);
-  }
-  const result = { masks, aspects };
-  preFilterCache.set(sig, result);
-  return result;
-}
-
-/**
- * Ultra-fast pre-filter score (`0..1`) comparing packed `16x16` anchor masks.
- * Takes < 0.005 ms per reference font (8 Uint32 bitwise ops per anchor).
- */
-function scorePreFilter(cand: DecodedAnchorSet, ref: DecodedAnchorSet): number {
-  const ious: number[] = [];
-  for (const [name, cMask] of cand.masks) {
-    const rMask = ref.masks.get(name);
-    if (!rMask) continue;
-    ious.push(packedMaskIoU(cMask, rMask));
-  }
-  if (ious.length === 0) return 0;
-  return median(ious);
-}
-
 interface DecodedFontMasks {
   aniso: Map<string, Uint32Array>;
   unif: Map<string, Uint32Array>;
@@ -531,8 +476,8 @@ const maskBlobCache = new WeakMap<FontSignature, DecodedFontMasks>();
 function getDecodedMasks(sig: FontSignature): DecodedFontMasks {
   const cached = maskBlobCache.get(sig);
   if (cached) return cached;
-  const raw = decompressFromBase64(sig.maskBlob);
   const stride = RASTER_WORDS * 4 * 3;
+  const raw = decompressFromBase64(sig.maskBlob, sig.glyphNames.length * stride);
   const aniso = new Map<string, Uint32Array>();
   const unif = new Map<string, Uint32Array>();
   const skel = new Map<string, Uint32Array>();
@@ -729,8 +674,7 @@ function fitGlobalAffineAndResiduals(
  */
 export function compareFontSignatures(
   cand: FontSignature,
-  ref: FontSignature,
-  preFilterScore = 1
+  ref: FontSignature
 ): SimilarityCandidateScore | null {
   const common = COMPARABLE_GLYPHS.filter((g) => Boolean(cand.glyphs[g]) && Boolean(ref.glyphs[g]));
   if (common.length < MIN_COMPARABLE_GLYPHS) {
@@ -826,7 +770,6 @@ export function compareFontSignatures(
     fontName: ref.name,
     ...(ref.genre ? { genre: ref.genre } : {}),
     comparableGlyphs: common.length,
-    preFilterScore: Number(preFilterScore.toFixed(4)),
     uniformIoU: medUnif,
     anisotropicIoU: medAniso,
     equalizedIoU: medEq,
@@ -890,7 +833,7 @@ export function classifySimilarity(
 
 /**
  * Check a candidate `FontSignature` against a `ReferenceCatalog`.
- * Uses ultra-fast 16x16 packed anchor pre-filtering before full 128x128 + ICP affine comparison.
+ * Runs the full 128x128 + ICP affine comparison with every reference.
  */
 export function checkSignatureAgainstCatalog(
   cand: FontSignature,
@@ -905,7 +848,6 @@ export function checkSignatureAgainstCatalog(
     return {
       status: 'not-enough-glyphs',
       catalogSize: refs.length,
-      preFilterPassed: 0,
       summary: `Not enough comparable glyphs (${cand.glyphNames.length}/${MIN_COMPARABLE_GLYPHS} minimum required); similarity check could not run against checked catalog (${refs.length} fonts).`,
       matches: [],
       elapsedMs: Number((t1 - t0).toFixed(2)),
@@ -927,25 +869,18 @@ export function checkSignatureAgainstCatalog(
     return {
       status: 'not-enough-glyphs',
       catalogSize: refs.length,
-      preFilterPassed: 0,
       summary: `Not enough shared comparable glyphs (${maxCommonGlyphs}/${MIN_COMPARABLE_GLYPHS} minimum required with any font in checked catalog (${refs.length} fonts)).`,
       matches: [],
       elapsedMs: Number((t1 - t0).toFixed(2)),
     };
   }
 
-  const candPre = getDecodedPreFilter(cand);
-
-  let preFilterPassed = 0;
+  // Every reference gets the full comparison: skipping by a few sampled letters let a copy
+  // through once only those letters were redrawn.
+  // shortcut: ~8 ms per reference, index the catalog when it passes ~1,000 fonts.
   const scored: SimilarityCandidateScore[] = [];
-
   for (const ref of refs) {
-    const refPre = getDecodedPreFilter(ref);
-    const pf = scorePreFilter(candPre, refPre);
-    if (pf < thresholds.preFilterMin) continue;
-    preFilterPassed++;
-
-    const res = compareFontSignatures(cand, ref, pf);
+    const res = compareFontSignatures(cand, ref);
     if (res) scored.push(res);
   }
 
@@ -955,8 +890,10 @@ export function checkSignatureAgainstCatalog(
     return rankB - rankA;
   });
 
-  const topMatch = scored[0];
-  const status: SimilarityStatus = topMatch ? classifySimilarity(topMatch, thresholds) : 'no-match';
+  // The verdict is the worst one found, which is not always the best-ranked reference.
+  const statuses = scored.map((score) => classifySimilarity(score, thresholds));
+  const status = (['near-identical', 'review'] as const).find((s) => statuses.includes(s)) ?? 'no-match';
+  const topMatch = status === 'no-match' ? scored[0] : scored[statuses.indexOf(status)];
 
   let summary: string;
   if (status === 'near-identical' && topMatch) {
@@ -971,7 +908,6 @@ export function checkSignatureAgainstCatalog(
   return {
     status,
     catalogSize: refs.length,
-    preFilterPassed,
     summary,
     ...(topMatch ? { topMatch } : {}),
     matches: scored.slice(0, 5),

@@ -496,7 +496,7 @@ console.log(
   `\nCatalog JSON footprint: ${Buffer.byteLength(catalogJson, 'utf8')} bytes for ${allEntries.length} fonts = ${bytesPerFont} bytes/font (~${((bytesPerFont * 2000) / 1048576).toFixed(2)} MB for 2,000 fonts)`
 );
 
-// Measure query latency & pre-filter pruning rate across 24 fonts, extrapolate to 2,000 fonts
+// Measure query latency across 24 fonts, extrapolate to 2,000 fonts
 const aldaba = createAldabaDisplayProject();
 const { project: gotera } = createExpressiveDripProject();
 
@@ -506,18 +506,15 @@ const goteraRes = checkFontSimilarity(gotera, fullCatalog);
 
 const runs = 5;
 const tQ0 = performance.now();
-let totalPassed = 0;
 for (let r = 0; r < runs; r++) {
   for (const e of evalEntries) {
-    const rep = checkSignatureAgainstCatalog(e.sig, fullCatalog);
-    totalPassed += rep.preFilterPassed;
+    checkSignatureAgainstCatalog(e.sig, fullCatalog);
   }
 }
 const tQ1 = performance.now();
 const avgQuery24Ms = (tQ1 - tQ0) / (runs * evalEntries.length);
-const avgPassRate = totalPassed / (runs * evalEntries.length * allEntries.length);
 console.log(
-  `Query benchmark (24-font catalog): ${avgQuery24Ms.toFixed(2)} ms/query, pre-filter pass rate=${(avgPassRate * 100).toFixed(1)}% -> est. 2,000-font query = ${((avgQuery24Ms / 24) * 2000).toFixed(0)} ms`
+  `Query benchmark (24-font catalog): ${avgQuery24Ms.toFixed(2)} ms/query -> est. 2,000-font query = ${((avgQuery24Ms / 24) * 2000).toFixed(0)} ms`
 );
 
 console.log(

@@ -266,12 +266,15 @@ function sniffFontText(rawText: string, depth: number): FontSniffResult {
 
   for (const text of views) {
     // 1. Check any data: URI (including base64 split across newlines and nested SVG/CSS data URIs)
-    const dataUriRegex = /data:([^,;\s"'()]*)(;[^,\s"'()]*)?,([^"'()<>]+)/gi;
+    // The payload is optional so that a header without one is consumed whole: retrying at each
+    // "data:" inside it would take quadratic time.
+    const dataUriRegex = /data:([^,\s"'()]*)(?:,([^"'()<>]+))?/gi;
     let match: RegExpExecArray | null;
     while ((match = dataUriRegex.exec(text)) !== null) {
-      const mime = (match[1] ?? '').toLowerCase();
-      const params = (match[2] ?? '').toLowerCase();
-      const rawPayload = match[3] ?? '';
+      const rawPayload = match[2];
+      if (rawPayload === undefined) continue;
+      const [mime, ...paramList] = match[1].toLowerCase().split(';');
+      const params = paramList.map((p) => `;${p}`).join('');
       const isBase64 = params.includes(';base64');
 
       // For base64 payloads, allow whitespace/newlines inside the payload (stop before non-base64 delimiters)

@@ -111,7 +111,6 @@ describe('ReferenceCatalog similarity engine (fast unit suite)', () => {
       fontId: 'ref',
       fontName: 'Ref',
       comparableGlyphs: 26,
-      preFilterScore: 0.8,
       uniformIoU: 0.72,
       anisotropicIoU: 0.75,
       equalizedIoU: 0.78,

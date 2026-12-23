@@ -66,7 +66,7 @@ Thresholds in `DEFAULT_SIMILARITY_THRESHOLDS` were frozen strictly from a 12-fon
 - **Insufficient glyphs (`not-enough-glyphs`)**: When fewer than `12` comparable non-simple glyphs overlap between the candidate and catalog (e.g. a 5- or 11-glyph partial font), `checkFontSimilarity` returns `status: 'not-enough-glyphs'` (never `'no-match'`) and persists that status in `provenance.json`.
 - **Blocking (`near-identical`)**: Requires `>= 12` comparable non-simple glyphs AND either `(anisotropicIoU >= 0.93 && globalAffineResidual <= 0.010)`, `(globalAffineResidual <= 0.009 && anisotropicIoU >= 0.88)`, or `(equalizedIoU >= 0.91 && globalAffineResidual <= 0.011)`. Zhang-Suen skeleton is strictly a supporting signal and **never** blocks alone.
 - **Review (`review`)**: `anisotropicIoU >= 0.86`, `uniformIoU >= 0.85`, or `(equalizedIoU >= 0.88 && globalAffineResidual <= 0.022)`.
-- **Catalog footprint & scaling**: `40,358 bytes/font` JSON (~77 MB for 2,000 fonts); `117.25 ms` per 24-font query (`57.6%` pre-filter pass rate, ~9.8 s estimated for 2,000 fonts in single-threaded JS).
+- **Catalog footprint & scaling**: `40,358 bytes/font` JSON (~77 MB for 2,000 fonts); about `190 ms` per 24-font query (~16 s estimated for 2,000 fonts in single-threaded JS). Every reference gets the full comparison: an earlier pre-filter that sampled 8 letters let a copy through when only those were redrawn.
 
 ### Measured Results (Calibration 12 fonts / Held-out Eval 12 fonts vs 24-font catalog)
 

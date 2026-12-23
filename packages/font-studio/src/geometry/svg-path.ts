@@ -86,10 +86,10 @@ export function validateAndNormalizeSvgPath(d: string, limits?: SvgPathLimits): 
   if (typeof d !== 'string') {
     throw new SvgPathParseError('Path data must be a string', 0);
   }
-  assertNotFontPayload(d, 'SVG path data');
   if (d.length > cfg.maxLength) {
     throw new SvgPathParseError(`Path length ${d.length} exceeds limit ${cfg.maxLength}`, cfg.maxLength);
   }
+  assertNotFontPayload(d, 'SVG path data');
 
   let pos = skipWs(d, 0);
   if (pos >= d.length) {

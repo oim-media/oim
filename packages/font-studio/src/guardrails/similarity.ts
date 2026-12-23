@@ -15,14 +15,13 @@ import {
   compressToBase64,
   decompressFromBase64,
   deslantContours,
-  dilateMask,
+  dilatePackedMask,
   estimateFontSlantDeg,
   packMaskBits,
   packedMaskIoU,
   packedSkeletonF1,
   rasterizeContours,
   strokeEqualizedIoU,
-  unpackMaskBits,
   zhangSuenThin,
 } from './raster.js';
 
@@ -475,9 +474,14 @@ interface DecodedFontMasks {
 
 const maskBlobCache = new WeakMap<FontSignature, DecodedFontMasks>();
 
+/** The candidate meets every reference, so it is kept; a decoded reference catalog would hold tens of MB. */
 function getDecodedMasks(sig: FontSignature): DecodedFontMasks {
-  const cached = maskBlobCache.get(sig);
-  if (cached) return cached;
+  let decoded = maskBlobCache.get(sig);
+  if (!decoded) maskBlobCache.set(sig, (decoded = decodeMasks(sig)));
+  return decoded;
+}
+
+function decodeMasks(sig: FontSignature): DecodedFontMasks {
   const stride = RASTER_WORDS * 4 * 3;
   const raw = decompressFromBase64(sig.maskBlob, sig.glyphNames.length * stride);
   const aniso = new Map<string, Uint32Array>();
@@ -488,25 +492,14 @@ function getDecodedMasks(sig: FontSignature): DecodedFontMasks {
   for (let i = 0; i < sig.glyphNames.length; i++) {
     const name = sig.glyphNames[i];
     const base = i * stride;
-    const aBytes = raw.slice(base, base + RASTER_WORDS * 4);
-    const uBytes = raw.slice(base + RASTER_WORDS * 4, base + RASTER_WORDS * 8);
-    const sBytes = raw.slice(base + RASTER_WORDS * 8, base + stride);
-
-    const aWords = new Uint32Array(aBytes.buffer, aBytes.byteOffset, RASTER_WORDS);
-    const uWords = new Uint32Array(uBytes.buffer, uBytes.byteOffset, RASTER_WORDS);
-    const sWords = new Uint32Array(sBytes.buffer, sBytes.byteOffset, RASTER_WORDS);
-
-    aniso.set(name, aWords);
-    unif.set(name, uWords);
-    skel.set(name, sWords);
-
-    const sUnpacked = unpackMaskBits(sWords, RASTER_SIZE * RASTER_SIZE);
-    skelDil.set(name, packMaskBits(dilateMask(sUnpacked, SKELETON_DILATE_RADIUS, RASTER_SIZE)));
+    const words = (part: number) => new Uint32Array(raw.buffer, raw.byteOffset + base + part * RASTER_WORDS * 4, RASTER_WORDS);
+    aniso.set(name, words(0));
+    unif.set(name, words(1));
+    skel.set(name, words(2));
+    skelDil.set(name, dilatePackedMask(words(2), SKELETON_DILATE_RADIUS));
   }
 
-  const decoded = { aniso, unif, skel, skelDil };
-  maskBlobCache.set(sig, decoded);
-  return decoded;
+  return { aniso, unif, skel, skelDil };
 }
 
 function pointToPolyEdgeDistSq(px: number, py: number, polyFlat: readonly number[]): number {
@@ -684,7 +677,7 @@ export function compareFontSignatures(
   }
 
   const cMasks = getDecodedMasks(cand);
-  const rMasks = getDecodedMasks(ref);
+  const rMasks = decodeMasks(ref);
 
   // Fast 128x128 bitwise IoU pass first (~0.15 ms total) before running morphological equalization or ICP.
   const uniformIoUs: number[] = [];

@@ -86,6 +86,31 @@ export function unpackMaskBits(words: Uint32Array, length: number): Uint8Array {
   return out;
 }
 
+/**
+ * Dilate a packed square mask by Chebyshev radius `radius` (1..31); `size` is a multiple of 32.
+ * Works on the bits: unpacking every reference glyph made tens of MB of garbage per check.
+ */
+export function dilatePackedMask(words: Uint32Array, radius: number, size = RASTER_SIZE): Uint32Array {
+  const w = size / 32;
+  const wide = words.slice();
+  for (let i = 0; i < words.length; i++) {
+    const col = i % w;
+    const left = col > 0 ? words[i - 1] : 0;
+    const right = col < w - 1 ? words[i + 1] : 0;
+    for (let r = 1; r <= radius; r++) {
+      wide[i] |= (words[i] << r) | (left >>> (32 - r)) | (words[i] >>> r) | (right << (32 - r));
+    }
+  }
+  const out = wide.slice();
+  for (let i = 0; i < out.length; i++) {
+    for (let r = 1; r <= radius; r++) {
+      if (i - r * w >= 0) out[i] |= wide[i - r * w];
+      if (i + r * w < out.length) out[i] |= wide[i + r * w];
+    }
+  }
+  return out;
+}
+
 function popcount32(x: number): number {
   let n = x - ((x >>> 1) & 0x55555555);
   n = (n & 0x33333333) + ((n >>> 2) & 0x33333333);
@@ -325,37 +350,6 @@ export function zhangSuenThin(mask: Uint8Array, size = RASTER_SIZE, maxIter = 48
   }
 
   return img;
-}
-
-/**
- * Separable morphological dilation by Chebyshev radius `r` pixels.
- */
-export function dilateMask(mask: Uint8Array, radius: number, size = RASTER_SIZE): Uint8Array {
-  if (radius <= 0) return mask.slice();
-  const tmp = new Uint8Array(size * size);
-  const out = new Uint8Array(size * size);
-
-  for (let y = 0; y < size; y++) {
-    const row = y * size;
-    for (let x = 0; x < size; x++) {
-      if (mask[row + x]) {
-        const x0 = Math.max(0, x - radius);
-        const x1 = Math.min(size - 1, x + radius);
-        for (let k = x0; k <= x1; k++) tmp[row + k] = 1;
-      }
-    }
-  }
-  for (let y = 0; y < size; y++) {
-    const y0 = Math.max(0, y - radius);
-    const y1 = Math.min(size - 1, y + radius);
-    const dstRow = y * size;
-    for (let x = 0; x < size; x++) {
-      if (tmp[dstRow + x]) {
-        for (let ky = y0; ky <= y1; ky++) out[ky * size + x] = 1;
-      }
-    }
-  }
-  return out;
 }
 
 /**

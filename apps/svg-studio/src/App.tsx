@@ -151,6 +151,7 @@ import {
   parseOimSvgLoadMessage,
   type BridgeCommandRequest,
 } from './engine/externalBridge';
+import { AboutDialog } from './components/AboutDialog';
 import { TopBar } from './components/TopBar';
 import { LeftStudioPanel } from './components/LeftStudioPanel';
 import { VectorCanvas } from './components/VectorCanvas';
@@ -298,6 +299,7 @@ export default function App() {
   // Export, Vectorizer, New Document, Canvas Size & Context Menu states
   const [exportMeta, setExportMeta] = useState<OimExportMetadata>(DEFAULT_EXPORT_META);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   // Opened on its own, it starts by asking what to create; from the editor, the layer comes instead.
   const [newDocumentModalOpen, setNewDocumentModalOpen] = useState(() => hostWindow(window) === null);
   const [canvasSizePopoverOpen, setCanvasSizePopoverOpen] = useState(false);
@@ -1002,6 +1004,8 @@ export default function App() {
   // Global keyboard shortcuts (New Doc, Undo/Redo, Copy/Paste/Cut/Duplicate, Group, Zoom, Tool switching, Delete)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // Delete with a dialog open would remove the layer behind it.
+      if (document.querySelector('[aria-modal="true"]')) return;
       const target = e.target as HTMLElement | null;
       const inEditable =
         target &&
@@ -2471,6 +2475,7 @@ export default function App() {
         loadedLayerId={loadedLayerId}
         uiTheme={uiTheme}
         onToggleTheme={handleToggleTheme}
+        onOpenAbout={() => setAboutOpen(true)}
         uiLocale={uiLocale}
         onLocaleChange={setUiLocale}
         canUndo={history.past.length > 0}
@@ -2669,6 +2674,8 @@ export default function App() {
           {toastMessage}
         </div>
       )}
+
+      {aboutOpen && <AboutDialog uiLocale={uiLocale} onClose={() => setAboutOpen(false)} />}
 
       <ExportOimModal
         open={exportModalOpen}

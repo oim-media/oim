@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Download, FolderOpen, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Download, FolderOpen, Info, Plus, Trash2 } from 'lucide-react';
 import { MAX_FAMILY_NAME_LENGTH } from '../document';
 import type { StudioStrings } from '../i18n';
 import type { DocumentSummary } from '../storage';
@@ -20,6 +20,7 @@ export interface FamilyMenuProps {
   onDeleteDocument: (id: string) => void;
   onSaveCopy: () => void;
   onOpenProjectFile: (file: File) => void;
+  onOpenAbout: () => void;
 }
 
 /**
@@ -37,6 +38,7 @@ export function FamilyMenu({
   onDeleteDocument,
   onSaveCopy,
   onOpenProjectFile,
+  onOpenAbout,
 }: FamilyMenuProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [draftName, setDraftName] = useState(family);
@@ -208,6 +210,20 @@ export function FamilyMenu({
             >
               <FolderOpen className="h-3.5 w-3.5" />
               <span>{strings.openProject}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                // The dialog gives the focus back to whatever had it when it opened.
+                triggerRef.current?.focus();
+                onOpenAbout();
+              }}
+              className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-fg)] md:hidden"
+            >
+              <Info className="h-3.5 w-3.5" />
+              <span>{strings.about.title}</span>
             </button>
           </div>
         </div>

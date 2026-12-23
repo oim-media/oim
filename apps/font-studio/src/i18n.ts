@@ -23,6 +23,16 @@ export interface StudioStrings extends ExportAndFileStrings {
   undo: string;
   redo: string;
   exportButton: string;
+  about: {
+    title: string;
+    intro: string;
+    yourFonts: string;
+    comparedWith: (n: number) => string;
+    source: string;
+    licenses: string;
+    terms: string;
+    privacy: string;
+  };
   exportSoonTooltip: string;
   savedInBrowser: string;
   saving: string;
@@ -113,6 +123,17 @@ const ES: StudioStrings = {
   undo: 'Deshacer',
   redo: 'Rehacer',
   exportButton: 'Exportar',
+  about: {
+    title: 'Acerca de y licencias',
+    intro: 'Editor de fuentes gratuito de Xue Studios LLC, de código abierto con licencia Apache-2.0.',
+    yourFonts:
+      'Las fuentes que diseñas son tuyas y se guardan en este navegador. Eliges su licencia al exportarlas.',
+    comparedWith: (n) => `Fuentes libres con las que se compara cada fuente antes de exportarla (${n})`,
+    source: 'Código en GitHub',
+    licenses: 'Licencias de terceros',
+    terms: 'Términos',
+    privacy: 'Privacidad',
+  },
   exportSoonTooltip: 'Disponible en el hito 3',
   savedInBrowser: 'Guardado en este navegador',
   saving: 'Guardando…',
@@ -225,6 +246,17 @@ const EN: StudioStrings = {
   undo: 'Undo',
   redo: 'Redo',
   exportButton: 'Export',
+  about: {
+    title: 'About and licences',
+    intro: 'Free font editor by Xue Studios LLC, open source under the Apache-2.0 licence.',
+    yourFonts:
+      'The fonts you design are yours and stay in this browser. You choose their licence when you export them.',
+    comparedWith: (n) => `Open fonts each font is compared with before export (${n})`,
+    source: 'Source on GitHub',
+    licenses: 'Third-party licences',
+    terms: 'Terms',
+    privacy: 'Privacy',
+  },
   exportSoonTooltip: 'Available in milestone 3',
   savedInBrowser: 'Saved in this browser',
   saving: 'Saving…',

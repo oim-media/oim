@@ -13,9 +13,11 @@ import {
   Upload,
   Send,
   FilePlus2,
+  Info,
   Sun,
   Moon,
 } from 'lucide-react';
+import { aboutTitle } from './AboutDialog';
 import type { AuditReport } from '../types/oim';
 import type { UiTheme } from '../engine/theme';
 import { SUPPORTED_UI_LOCALES, UI_COPY, type UiLocale } from '../engine/uiLocale';
@@ -25,6 +27,7 @@ interface TopBarProps {
   loadedLayerId?: string | null;
   uiTheme: UiTheme;
   onToggleTheme: () => void;
+  onOpenAbout: () => void;
   uiLocale: UiLocale;
   onLocaleChange: (locale: UiLocale) => void;
   canUndo: boolean;
@@ -44,6 +47,7 @@ export function TopBar({
   loadedLayerId,
   uiTheme,
   onToggleTheme,
+  onOpenAbout,
   uiLocale,
   onLocaleChange,
   canUndo,
@@ -221,6 +225,15 @@ export function TopBar({
           )}
         </button>
 
+        <button
+          type="button"
+          onClick={onOpenAbout}
+          aria-label={aboutTitle(uiLocale)}
+          title={aboutTitle(uiLocale)}
+          className="p-2 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] hover:bg-[var(--ui-hover)] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)] transition-colors shrink-0 cursor-pointer"
+        >
+          <Info className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
 
         {isPluginMode ? (
           <button

@@ -12,7 +12,7 @@ Published for the Android and Flutter SDKs; the npm packages stay at 1.52.0.
 - Android: a file with no signature, or signed with an unknown or expired key, shows only its PNG, as the specification says; its layers were painted. A host that shows its own files signs them with a key registered through `registerTrustedPublicKey`.
 - Flutter: a box number that is none (a word, a list, an infinite) is left out, as on Android; the player showed an error in place of the whole work.
 - Flutter: a text with no `width` fits its content, up to its `maxWidth` (80 % of the canvas without one) and the canvas edge, as on the web; it failed to lay out.
-- Android: an endless loop shows its copies only inside its layer, and rests when the host turns animations off (`disableAnimations`); a layer smaller than the canvas showed a second copy beside it, and the loop kept moving.
+- Android: an endless loop shows its copies only inside its layer, and rests when the host turns animations off (`disableAnimations`); a layer smaller than the canvas showed a second copy beside it, and the loop kept moving. A turned or flipped layer loops along its own side and inside its turned box, as on the web; its copies ran along the canvas.
 - Android: a group's `hover` holds while the mouse goes from one of its layers to another; it left the group and hovered it again, which flickered.
 - SVG Studio: an SVG whose arcs are written compactly (`a40 40 0 0180 0`, common in minified icons) keeps its shape when opened and exported; the arc was lost or bent. Rounding no longer joins two numbers written without a space (`1.04.5`).
 

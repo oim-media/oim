@@ -31,14 +31,20 @@ import java.io.File
 class LoopBoxTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    /** The colours along the loop, half a lap after it starts: before the layer, its two halves, after it. */
-    private fun along(direction: String, still: Boolean): String {
+    /**
+     * The colours at [points] of the canvas, [ms] after the loop starts (half a lap by default): before the layer,
+     * its two halves, after it. [readDown] reads them from top to bottom, for a layer that [transform] turns.
+     */
+    private fun along(
+        direction: String, still: Boolean, transform: String = "", readDown: Boolean = direction.contains("top"),
+        ms: Long = 1000, points: List<Int> = listOf(75, 125, 175, 225), mirror: Boolean = false
+    ): String {
         val vertical = direction.contains("top")
         val json = """{"oim":"2.0.0","canvas":{"width":300,"height":300,"fills":[{"kind":"color","value":"#ffffff"}]},"languages":["es"],
-            "layers":[{"id":"a","type":"shape","box":{"x":100,"y":100,"width":100,"height":100},"geometry":{"kind":"rect"},
+            "layers":[{"id":"a","type":"shape","box":{"x":100,"y":100,"width":100,"height":100$transform},"geometry":{"kind":"rect"},
             "fills":[{"kind":"gradient","gradient":{"type":"linear","angle":${if (vertical) 180 else 90},"stops":[
             {"color":"#ff0000","position":0},{"color":"#ff0000","position":50},{"color":"#0000ff","position":50},{"color":"#0000ff","position":100}]}}],
-            "motion":{"loop":{"speedPxSec":50,"direction":"$direction","mirror":false}}}]}"""
+            "motion":{"loop":{"speedPxSec":50,"direction":"$direction","mirror":$mirror}}}]}"""
         val signed = OimBinaryCodec.decodeAndVerify(
             File(checkNotNull(System.getProperty("oim.spec.dir")), "vectors-2").listFiles { f -> f.name.endsWith(".oim.png") }!!.minBy { it.length() }.readBytes(), "vector"
         )
@@ -54,11 +60,11 @@ class LoopBoxTest {
             )
         }
         compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeBy(1000)
+        compose.mainClock.advanceTimeBy(ms)
         val image = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
         compose.runOnUiThread { compose.activity.findViewById<android.view.View>(android.R.id.content).draw(android.graphics.Canvas(image)) }
-        return listOf(75, 125, 175, 225).joinToString(" ") { at ->
-            val px = if (vertical) image.getPixel(150, at) else image.getPixel(at, 150)
+        return points.joinToString(" ") { at ->
+            val px = if (readDown) image.getPixel(150, at) else image.getPixel(at, 150)
             when (px and 0xffffff) { 0xffffff -> "white"; 0xff0000 -> "red"; 0x0000ff -> "blue"; else -> "#%06x".format(px and 0xffffff) }
         }
     }
@@ -70,4 +76,21 @@ class LoopBoxTest {
     @Test fun aVerticalLoopRestsWithoutAnimations() = assertEquals("white red blue white", along("top_to_bottom", still = true))
 
     @Test fun aHorizontalLoopRestsWithoutAnimations() = assertEquals("white red blue white", along("right_to_left", still = true))
+
+    // A fifth of a lap forward: the end of the layer has come in at its start.
+    private val fifth = listOf(75, 110, 150, 185, 225)
+
+    @Test fun aLoopRunsForward() = assertEquals("white blue red blue white", along("left_to_right", still = false, ms = 400, points = fifth))
+
+    @Test fun aTurnedLoopRunsAndStaysInItsTurnedBox() =
+        assertEquals("white blue red blue white", along("left_to_right", still = false, transform = ""","rotation":90""", readDown = true, ms = 400, points = fifth))
+
+    @Test fun aTurnedMirroredLoopShowsItsMirroredCopy() =
+        assertEquals("white red red blue white", along("left_to_right", still = false, transform = ""","rotation":90""", readDown = true, ms = 400, points = fifth, mirror = true))
+
+    @Test fun aTurnedLoopDoesNotLeaveItsBoxSideways() =
+        assertEquals("white red red red white", along("left_to_right", still = false, transform = ""","rotation":90""", ms = 400, points = fifth))
+
+    @Test fun aFlippedLoopRunsBackward() =
+        assertEquals("white blue red blue white", along("left_to_right", still = false, transform = ""","flipX":true""", ms = 400, points = fifth.map { 300 - it }))
 }

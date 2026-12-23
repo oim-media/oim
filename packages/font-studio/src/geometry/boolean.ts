@@ -245,6 +245,7 @@ export function checkContourCleanliness(contours: readonly Contour[]): Cleanline
   }
 
   const allSegs: IndexedSeg[] = [];
+  const ENDPOINT_TOL = 1e-3;
 
   for (let ci = 0; ci < contours.length; ci++) {
     const c = contours[ci];
@@ -257,7 +258,8 @@ export function checkContourCleanliness(contours: readonly Contour[]): Cleanline
       const pbSeg = toPathBoolSegment(seg);
       if (pbSeg[0] === 'C') {
         const selfHit = pathCubicSegmentSelfIntersection(pbSeg);
-        if (selfHit !== null) {
+        // A handle resting on its own point is reported as t = [0, 0] or [1, 1]: a stop, not a loop.
+        if (selfHit !== null && Math.abs(selfHit[1] - selfHit[0]) > ENDPOINT_TOL) {
           selfIntersections.push(`contour ${ci} segment ${si} self-intersects`);
         }
       }
@@ -272,7 +274,6 @@ export function checkContourCleanliness(contours: readonly Contour[]): Cleanline
     }
   }
 
-  const ENDPOINT_TOL = 1e-3;
   for (let i = 0; i < allSegs.length; i++) {
     const a = allSegs[i];
     for (let j = i + 1; j < allSegs.length; j++) {

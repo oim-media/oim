@@ -20,6 +20,19 @@ import { getMissingCharacters } from '../schema/charsets.js';
 import { getKerningValue, setKerningPair } from '../spacing/kerning.js';
 
 describe('parametric base alphabet', () => {
+  it('draws every glyph at slider positions that used to report a false self-intersection', () => {
+    const start = { verticalStem: 92, horizontalStem: 54, contrast: 0.28, serif: 0, cornerRadius: 0, slant: 0 };
+    for (const params of [{ verticalStem: 135 }, { verticalStem: 144 }, { cornerRadius: 1 }, { slant: -2 }]) {
+      const project = createFontProject({
+        familyName: 'Test Display',
+        charset: 'spanish',
+        author: 'Xue Studios LLC',
+        params: { ...start, ...params },
+      });
+      expect(checkContourCleanliness(resolveGlyphContours(project, 'J')).ok).toBe(true);
+    }
+  });
+
   it('generates complete basic, spanish, and latin charsets with zero missing characters and clean outlines', () => {
     for (const charset of ['basic', 'spanish', 'latin'] as const) {
       const project = createFontProject({

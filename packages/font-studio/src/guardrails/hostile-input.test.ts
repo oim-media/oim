@@ -97,15 +97,21 @@ describe('hostile projects', () => {
       issuesFor((g) => chain.slice(1).forEach((n, i) => (g[n].components = Array(8).fill({ glyph: chain[i] }))))
     ).toMatch(/nest at most 3/);
     expect(issuesFor((g) => (g.a.components = [{ glyph: 'a' }]))).toMatch(/nest at most 3/);
-    // Within the depth limit, but a heavy glyph repeated 512 times; empty contours weigh too.
-    for (const contours of [[{ commands: Array(1000).fill({ type: 'L', x: 1, y: 1 }) }], Array(1000).fill({ commands: [] })]) {
+    // Within the depth limit, but repeated 512 times; empty contours weigh too.
+    const line = { type: 'L' as const, x: 1, y: 1 };
+    for (const contours of [[{ commands: [line, line] }], [{ commands: [] }]]) {
       expect(
         issuesFor((g) => {
           g.a.contours = contours;
           chain.slice(1, 4).forEach((n, i) => (g[n].components = Array(8).fill({ glyph: chain[i] })));
         })
-      ).toMatch(/expand to \d+ commands/);
+      ).toMatch(/glyph expands to \d+ commands/);
     }
+    // One heavy glyph, then many that each fit.
+    expect(issuesFor((g) => (g.a.contours = [{ commands: Array(500).fill(line) }]))).toMatch(/glyph expands to 501 /);
+    expect(
+      issuesFor((g) => Object.values(g).forEach((glyph) => (glyph.contours = [{ commands: Array(400).fill(line) }])))
+    ).toMatch(/font expands to/);
     expect(issuesFor((g) => (g.a.components = Array(9).fill({ glyph: 'b' })))).toMatch(/at most 8/);
     expect(issuesFor((g) => (g.a.components = [{ glyph: 'constructor' }]))).toMatch(/existing glyph/);
     expect(issuesFor((g) => (g.a.components = [{ glyph: 'b', dx: Number.NaN }]))).toMatch(/finite/);

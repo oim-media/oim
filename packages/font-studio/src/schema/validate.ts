@@ -78,8 +78,12 @@ function validateContour(contour: unknown, path: string, issues: SchemaIssue[]):
 
 const MAX_COMPONENTS = 8;
 const MAX_COMPONENT_DEPTH = 3;
-/** A full `latin` font expands to about 3,000. */
-const MAX_EXPANDED_COMMANDS = 100_000;
+/**
+ * Overlap checks grow with the square of a glyph's size, so each glyph has its own limit.
+ * The most ornate sample glyph has 53, and a full `latin` font about 3,000.
+ */
+const MAX_GLYPH_COMMANDS = 500;
+const MAX_FONT_COMMANDS = 10_000;
 
 function validateComponents(g: Record<string, unknown>, glyphs: Record<string, unknown>, path: string, issues: SchemaIssue[]): void {
   if (g.components !== undefined) {
@@ -246,11 +250,18 @@ export function validateProjectSchema(input: unknown): SchemaValidationResult {
     }
     if (issues.length === issuesBefore) {
       const memo = new Map<string, ExpandedSize>();
-      const total = Object.keys(glyphs).reduce((n, name) => n + expandedSize(glyphs, name, memo).size, 0);
-      if (total === Infinity) {
-        issues.push({ path: 'glyphs', message: `components may nest at most ${MAX_COMPONENT_DEPTH} levels` });
-      } else if (total > MAX_EXPANDED_COMMANDS) {
-        issues.push({ path: 'glyphs', message: `glyphs expand to ${total} commands, more than ${MAX_EXPANDED_COMMANDS}` });
+      let total = 0;
+      for (const name of Object.keys(glyphs)) {
+        const { size } = expandedSize(glyphs, name, memo);
+        total += size;
+        if (size === Infinity) {
+          issues.push({ path: `glyphs.${name}.components`, message: `components may nest at most ${MAX_COMPONENT_DEPTH} levels` });
+        } else if (size > MAX_GLYPH_COMMANDS) {
+          issues.push({ path: `glyphs.${name}`, message: `glyph expands to ${size} commands, more than ${MAX_GLYPH_COMMANDS}` });
+        }
+      }
+      if (Number.isFinite(total) && total > MAX_FONT_COMMANDS) {
+        issues.push({ path: 'glyphs', message: `font expands to ${total} commands, more than ${MAX_FONT_COMMANDS}` });
       }
     }
   }

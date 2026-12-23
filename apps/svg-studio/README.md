@@ -8,7 +8,7 @@ A free vector editor that runs entirely in the browser. Whatever you draw, its o
 - **Import:** an SVG is sanitised first. Anything OIM cannot draw, such as `<text>` or masks, is refused with the reason.
 - **Export:** download or copy, always through `exportCleanSvg`.
 
-Network use: Google Fonts and the `@fontsource` files on jsDelivr, only for lettering. There is no account and no backend.
+Network use: Google Fonts and the `@fontsource` files on jsDelivr, only for lettering. The app has no account and no backend. Our copy at [svg.oim.media](https://svg.oim.media) asks for an OIM account; your own copy does not.
 
 ## With the OIM editor
 
@@ -29,3 +29,5 @@ pnpm --filter @oim-media/svg-studio-app build
 ```
 
 The engine lives in `packages/svg-studio`. Licence: Apache-2.0. The interface fonts (Asap, JetBrains Mono) are under the SIL Open Font License.
+
+Ideas and bug reports go in an [issue](https://github.com/oim-media/oim/issues/new/choose); pull requests to this app are [not accepted](../../CONTRIBUTING.md#the-editors).

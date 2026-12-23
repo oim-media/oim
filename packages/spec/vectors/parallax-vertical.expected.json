@@ -1,0 +1,112 @@
+{
+  "description": "An endless vertical loop (1.51.0) as the editor exports a scene: a band as tall as the canvas going down at 40 px/s and a chip going up at 20, inside a group that clips them. A reader that knows only the two horizontal directions scrolls them sideways. Painted with animations disabled, both show their resting frame.",
+  "canvas": {
+    "natural_height": 600,
+    "natural_width": 800
+  },
+  "signed": true,
+  "key_version": "v1",
+  "reedit": "author_only",
+  "slots": [
+    {
+      "id": "bg",
+      "type": "container",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Background",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "100.0cqw",
+        "height": "75.0cqw",
+        "fillColor": "#f8fafc"
+      }
+    },
+    {
+      "id": "scene",
+      "type": "group",
+      "position": [
+        12.5,
+        0
+      ],
+      "name": "Scene",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "75.0cqw",
+        "height": "75.0cqw",
+        "childIds": [
+          "band",
+          "chip"
+        ]
+      }
+    },
+    {
+      "id": "band",
+      "type": "geo",
+      "position": [
+        12.5,
+        0
+      ],
+      "name": "Band",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "30.0cqw",
+        "height": "75.0cqw",
+        "groupId": "scene",
+        "parallax": {
+          "axis": "y_only",
+          "depth": 1,
+          "enabled": true,
+          "infinite": {
+            "direction": "top_to_bottom",
+            "enabled": true,
+            "pauseOnHover": false,
+            "seamlessTile": false,
+            "speedPxSec": 40
+          },
+          "mode": "infinite_horizontal"
+        },
+        "fillType": "gradient"
+      }
+    },
+    {
+      "id": "chip",
+      "type": "geo",
+      "position": [
+        57.5,
+        33.3333
+      ],
+      "name": "Chip",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "25.0cqw",
+        "height": "20.0cqw",
+        "fillColor": "#f97316",
+        "groupId": "scene",
+        "parallax": {
+          "axis": "y_only",
+          "depth": 0.5,
+          "enabled": true,
+          "infinite": {
+            "direction": "bottom_to_top",
+            "enabled": true,
+            "pauseOnHover": true,
+            "seamlessTile": false,
+            "speedPxSec": 20
+          },
+          "mode": "infinite_horizontal"
+        },
+        "geoShape": "triangle"
+      }
+    }
+  ]
+}

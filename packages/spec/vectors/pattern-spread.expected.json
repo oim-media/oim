@@ -1,0 +1,110 @@
+{
+  "description": "A pattern spread over several tiles (1.52.0): the same two figures, sizes, amounts and dispersions in both boxes, on the 160-unit tile at the left and with fillPatternSpread 4 at the right, where no figure sits on another and nothing repeats inside the box. A reader that ignores spread draws both boxes alike.",
+  "canvas": {
+    "natural_height": 600,
+    "natural_width": 800
+  },
+  "signed": true,
+  "key_version": "v1",
+  "reedit": "author_only",
+  "slots": [
+    {
+      "id": "bg",
+      "type": "container",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Background",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "100.0cqw",
+        "height": "75.0cqw",
+        "fillColor": "#ffffff"
+      }
+    },
+    {
+      "id": "one-tile",
+      "type": "geo",
+      "position": [
+        3.75,
+        5
+      ],
+      "name": "One tile",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "45.0cqw",
+        "height": "67.5cqw",
+        "fillType": "pattern",
+        "fillPatternType": "stars",
+        "fillPatternColor": "#facc15",
+        "fillPatternBgColor": "#0f172a",
+        "fillPatternSvgs": [
+          "stars",
+          "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M12 2 L22 20 L2 20 Z\"/></svg>"
+        ],
+        "fillPatternColors": [
+          "#facc15",
+          "#38bdf8"
+        ],
+        "fillPatternSizes": [
+          1,
+          1.4
+        ],
+        "fillPatternCounts": [
+          5,
+          3
+        ],
+        "fillPatternDispersions": [
+          0.9,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "four-tiles",
+      "type": "geo",
+      "position": [
+        51.25,
+        5
+      ],
+      "name": "Four tiles",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "45.0cqw",
+        "height": "67.5cqw",
+        "fillType": "pattern",
+        "fillPatternType": "stars",
+        "fillPatternColor": "#facc15",
+        "fillPatternBgColor": "#0f172a",
+        "fillPatternSvgs": [
+          "stars",
+          "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M12 2 L22 20 L2 20 Z\"/></svg>"
+        ],
+        "fillPatternColors": [
+          "#facc15",
+          "#38bdf8"
+        ],
+        "fillPatternSizes": [
+          1,
+          1.4
+        ],
+        "fillPatternCounts": [
+          5,
+          3
+        ],
+        "fillPatternDispersions": [
+          0.9,
+          0.5
+        ],
+        "fillPatternSpread": 4
+      }
+    }
+  ]
+}

@@ -81,19 +81,17 @@ export function TopBar({
     <header className="h-12 shrink-0 bg-[var(--ui-surface)] border-b border-[var(--ui-border)] px-3.5 flex items-center justify-between gap-3 overflow-x-auto">
       {/* Zone 1: Brand wordmark */}
       <div className="flex items-center gap-2 shrink-0">
-        <div
-          aria-hidden="true"
-          className="w-6 h-6 rounded-md bg-[var(--ui-accent)] text-[var(--ui-accent-fg)] flex items-center justify-center shrink-0"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-            <polygon
-              points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
+        <svg width="22" height="22" viewBox="0 0 256 256" aria-hidden="true" className="shrink-0 text-[var(--ui-fg)]">
+          <g fill="currentColor">
+            <path
+              fillRule="evenodd"
+              d="M84 15H172A69 69 0 0 1 241 84V172A69 69 0 0 1 172 241H84A69 69 0 0 1 15 172V84A69 69 0 0 1 84 15ZM84 33H172A51 51 0 0 1 223 84V172A51 51 0 0 1 172 223H84A51 51 0 0 1 33 172V84A51 51 0 0 1 84 33Z"
             />
-          </svg>
-        </div>
+            <path fill="none" stroke="currentColor" strokeWidth="18" d="M84 172C84 110 172 146 172 84" />
+            <rect x="64" y="152" width="40" height="40" rx="8" />
+            <rect x="152" y="64" width="40" height="40" rx="8" />
+          </g>
+        </svg>
         <span className="text-[14px] font-bold tracking-tight text-[var(--ui-fg)] whitespace-nowrap">
           OIM SVG Studio
         </span>

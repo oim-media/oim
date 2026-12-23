@@ -173,6 +173,7 @@ import media.oim.sdk.model.OimReveal
 import media.oim.sdk.model.OimSvgPathItem
 import media.oim.sdk.model.OimTextAlign
 import media.oim.sdk.model.OimTextMarkStyle
+import media.oim.sdk.model.pngOnlyDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -202,7 +203,7 @@ private val OimAmberAccent = Color(0xFFF59E0B)
  * - Keyframes & loop animation presets (`pulse`, `float`, `bounce`, `spin`, `glow`, text entrances)
  * - Vector `geoShape` & custom `svgPath` rendering + embedded `data:image/` slots
  * - Pinch-to-zoom, pan, double-tap reset, and optional gyro/touch parallax
- * - Hard `isRefused` security gate blocking tampered files
+ * - Hard `isRefused` security gate blocking tampered files, and the PNG alone without a trusted signature
  */
 @Composable
 fun OimPlayerView(
@@ -235,7 +236,10 @@ fun OimPlayerView(
     onState: (String) -> Unit = {},
     onSelectLayer: (String?) -> Unit = {}
 ) {
-    val doc = asset.document
+    val doc = remember(asset) {
+        if (asset.verification.status.paintsLayers) asset.document
+        else asset.bitmap?.let { pngOnlyDocument(it.width, it.height) }
+    }
     val bitmapAspect = asset.bitmap?.let { bmp ->
         if (bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else null
     }

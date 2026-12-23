@@ -25,13 +25,17 @@ object OimContract {
 /**
  * Security verdict aligned with `@oim-media/player-oim` (`security.ts`).
  */
-enum class SecurityStatus(val isRefused: Boolean) {
+enum class SecurityStatus(
+    val isRefused: Boolean,
+    /** Whether the player paints the layers. False without being refused: only the PNG shows (CANONICAL_SPEC_2 6.4). */
+    val paintsLayers: Boolean = !isRefused
+) {
     VERIFIED_TRUSTED(isRefused = false),
     VERIFIED_SELF_SIGNED(isRefused = false),
     IMAGE_UNSEALED(isRefused = false),
-    UNSIGNED(isRefused = false),
-    UNKNOWN_KEY(isRefused = false),
-    EXPIRED_KEY(isRefused = false),
+    UNSIGNED(isRefused = false, paintsLayers = false),
+    UNKNOWN_KEY(isRefused = false, paintsLayers = false),
+    EXPIRED_KEY(isRefused = false, paintsLayers = false),
     INVALID_SIGNATURE(isRefused = true),
     REFUSED_TAMPERED(isRefused = true)
 }
@@ -562,6 +566,18 @@ data class OimDocument(
     val pngIsBase: Boolean = true,
     /** Experimental `extensions["oim:states"]`; null when absent or invalid. */
     val pageStates: media.oim.sdk.animation.OimPageStates? = null
+)
+
+/** A document with the PNG and nothing the file declares: what a file with no trusted signature shows. */
+internal fun pngOnlyDocument(width: Int, height: Int) = OimDocument(
+    id = "",
+    title = emptyMap(),
+    description = emptyMap(),
+    author = OimAuthor(name = "", handle = "", keyId = ""),
+    canvas = OimCanvasSpec(width, height, backgroundColorHex = "#00000000"),
+    languages = emptyList(),
+    layers = emptyList(),
+    security = OimSecurityBlock(imageHash = "", signature = null, keyId = null)
 )
 
 data class PngChunkRecord(

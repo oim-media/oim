@@ -414,7 +414,9 @@ fun ViewerScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            if (doc.languages.size > 1) {
+                            // Without a trusted signature only the PNG shows: there is no language or palette to pick.
+                            val paintsLayers = asset.verification.status.paintsLayers
+                            if (paintsLayers && doc.languages.size > 1) {
                                 Box {
                                     ViewerSelectorPill(
                                         icon = Icons.Outlined.Language,
@@ -444,7 +446,7 @@ fun ViewerScreen(
                                     }
                                 }
                             }
-                            if (doc.palettes.isNotEmpty()) {
+                            if (paintsLayers && doc.palettes.isNotEmpty()) {
                                 Box {
                                     ViewerSelectorPill(
                                         icon = Icons.Outlined.Palette,

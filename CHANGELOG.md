@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- 1.x to 2.0: an SVG layer's fill paints only the figures that take it (`currentColor`, or no fill of their own); with a palette role it repainted every filled figure, so a drawing with several colours came out in one. A published 2.0 file keeps the colours it was exported with.
+
 ## 1.52.1
 
 Published for the Android and Flutter SDKs; the npm packages stay at 1.52.0.

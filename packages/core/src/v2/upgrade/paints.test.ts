@@ -313,11 +313,20 @@ describe("1.x SVG layers", () => {
     expect(l.geometry.kind).toBe("paths");
     expect(l.strokes?.[0].width).toBe(0);
   });
-  it("fillColor paints the filled figures; fill=none stays unfilled", () => {
+  const fills = (svg: string, style: object) =>
+    (upgrade({ oim: "1.27.9", canvas: { natural_width: 1000, natural_height: 1000 }, slots: [{ id: "a", type: "svg", position: [0, 0], content: { es: `<svg viewBox="0 0 10 10">${svg}</svg>` }, style: { width: 10, height: 10, ...style } }] } as never).document.layers[1] as any).geometry.paths.map((p: any) => p.fill);
+  const TREE = '<path d="M0 0h5v5z" fill="#14324F"/><path d="M1 1h5v5z" fill="#fff"/><path d="M2 2h5v5z" fill="currentColor"/><path d="M5 5h5v5z" fill="none" stroke="#000"/>';
+  it("fillColor paints the figures that ask for it; the drawing's own colours stay", () => {
+    expect(fills(TREE, { fillColor: "#00ff00" })).toEqual(["#14324F", "#fff", "currentColor", undefined]);
+    expect(fills('<path d="M0 0h5v5z"/>', { fillColor: "#00ff00" })).toEqual(["currentColor"]);
     expect(svgLayer({ fillColor: "#00ff00" }).geometry.paths.map((p: any) => p.fill)).toEqual([undefined]);
-    const filled = upgrade({ oim: "1.27.9", canvas: { natural_width: 1000, natural_height: 1000 }, slots: [{ id: "a", type: "svg", position: [0, 0], content: { es: '<svg viewBox="0 0 10 10"><path d="M0 0h5v5z" fill="#f00"/><path d="M5 5h5v5z" fill="none" stroke="#000"/></svg>' }, style: { width: 10, height: 10, fillColor: "#00ff00" } }] } as never).document.layers[1] as any;
-    expect(filled.geometry.paths.map((p: any) => p.fill)).toEqual(["currentColor", undefined]);
     expect(svgLayer({ fillColor: "transparent" }).geometry.paths[0].fill).toBeUndefined();
+  });
+  it("a palette role links only the currentColor figures, even when another has the same colour", () => {
+    expect(fills(TREE, { fillColor: "#14324F", fillColorRole: "secondary" })).toEqual(["#14324F", "#fff", "currentColor", undefined]);
+  });
+  it("a fixed fillColor the editor wrote out on a figure still links it to the layer", () => {
+    expect(fills('<path d="M0 0h5v5z" fill="#0f0"/><path d="M1 1h5v5z" fill="#fff"/>', { fillColor: "#00FF00" })).toEqual(["currentColor", "#fff"]);
   });
   it("a path with its own gradient keeps it instead of the layer fill", () => {
     const svg = '<svg viewBox="0 0 10 10"><defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient></defs><rect width="10" height="10" fill="url(#g)"/><path d="M0 0h5v5z"/></svg>';

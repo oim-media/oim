@@ -20,6 +20,7 @@ import {
 } from './project-file';
 import {
   applyThemeToDocument,
+  crossfade,
   persistTheme,
   prefersReducedMotion,
   readInitialTheme,
@@ -104,7 +105,7 @@ export default function App({
       return;
     }
     setMobileNotice(null);
-    setEditingGlyph(glyphName);
+    crossfade(() => setEditingGlyph(glyphName));
   };
 
   const handleSaveCopy = () => {
@@ -227,7 +228,7 @@ export default function App({
           glyphName={editingGlyph}
           engineError={studio.engineError}
           strings={strings}
-          onClose={() => setEditingGlyph(null)}
+          onClose={() => crossfade(() => setEditingGlyph(null))}
           onSelectGlyph={(name) => setEditingGlyph(name)}
           onSaveGlyphContours={studio.onSaveGlyphContours}
           onSetSidebearings={studio.onSetSidebearings}

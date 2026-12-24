@@ -174,6 +174,45 @@
   outline-offset: 2px;
 }
 
+/* Windows and menus ease in. Menus only fade: their position is measured as they open. */
+@media (prefers-reduced-motion: no-preference) {
+  .fixed.inset-0,
+  [role='menu'],
+  dialog[open]::backdrop {
+    animation: ui-fade 150ms ease-out backwards;
+  }
+
+  .fixed.inset-0 > *,
+  [role='dialog']:not(.fixed),
+  dialog[open] {
+    animation: ui-pop 250ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* Grid to glyph editor and back (crossfade in App.tsx). */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 200ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

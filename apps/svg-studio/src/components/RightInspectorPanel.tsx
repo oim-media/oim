@@ -21,6 +21,9 @@ import {
   Spline,
   Sparkles,
   Maximize,
+  SquaresIntersect,
+  SquaresSubtract,
+  SquaresUnite,
 } from 'lucide-react';
 import type {
   AuditReport,
@@ -29,6 +32,7 @@ import type {
   OimExportMetadata,
   RightPanelTab,
 } from '../types/oim';
+import { combineProblem, type CombineOp } from '@oim-media/svg-studio/boolean';
 import {
   computeLayerBBox,
   extractDefsPathMap,
@@ -82,6 +86,7 @@ interface RightInspectorPanelProps {
   onCenterLayerPivot: (id: string) => void;
   onBakeLayerTransform: (id: string) => void;
   onConvertLayerToPath: (id: string) => void;
+  onCombine: (op: CombineOp) => void;
   onSwitchToNodeEdit: () => void;
   // Audit
   audit: AuditReport;
@@ -132,6 +137,12 @@ const BLEND_MODES = [
   'difference',
 ];
 
+const COMBINE_OPS = [
+  { op: 'unite', label: 'combineUnite', icon: SquaresUnite },
+  { op: 'subtract', label: 'combineSubtract', icon: SquaresSubtract },
+  { op: 'intersect', label: 'combineIntersect', icon: SquaresIntersect },
+] as const;
+
 export function RightInspectorPanel({
   activeTab,
   onTabChange,
@@ -149,6 +160,7 @@ export function RightInspectorPanel({
   onCenterLayerPivot,
   onBakeLayerTransform,
   onConvertLayerToPath,
+  onCombine,
   onSwitchToNodeEdit,
   audit,
   onAutoFixIssue,
@@ -168,6 +180,10 @@ export function RightInspectorPanel({
     if (selectedLayerIds.length !== 1) return null;
     return findLayerById(doc.layers, selectedLayerIds[0]);
   }, [doc.layers, selectedLayerIds]);
+  const combineBlock = useMemo(
+    () => (selectedLayerIds.length > 1 ? combineProblem(doc, selectedLayerIds) : null),
+    [doc, selectedLayerIds]
+  );
 
   const defsPathMap = useMemo(() => extractDefsPathMap(doc.defsXml), [doc.defsXml]);
   const fillGradient = useMemo(() => {
@@ -331,6 +347,30 @@ export function RightInspectorPanel({
 
           <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
             {/* ---------- SCOPE A: GLOBAL <svg> INSPECTOR ---------- */}
+            {selectedLayerIds.length > 1 && (
+              <section className="space-y-2" aria-labelledby="combine-title">
+                <span id="combine-title" className="font-semibold text-[var(--ui-fg-secondary)]">{t.combineTitle}</span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {COMBINE_OPS.map(({ op, label, icon: Icon }) => (
+                    <button
+                      key={op}
+                      type="button"
+                      data-testid={`combine-${op}`}
+                      disabled={combineBlock !== null}
+                      aria-describedby={combineBlock ? 'combine-problem' : undefined}
+                      onClick={() => onCombine(op)}
+                      className="flex flex-col items-center gap-1 py-2 px-1 rounded bg-[var(--ui-surface-muted)] hover:border-[var(--ui-accent)] border border-[var(--ui-border)] text-[11px] text-[var(--ui-fg)] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                    >
+                      <Icon className="w-4 h-4" aria-hidden="true" />
+                      <span>{t[label]}</span>
+                    </button>
+                  ))}
+                </div>
+                {combineBlock && (
+                  <p id="combine-problem" className="text-[11px] text-[var(--ui-fg-muted)]">{t[`combineProblem_${combineBlock}`]}</p>
+                )}
+              </section>
+            )}
             {inspectorScope === 'global' && (
               <>
                 {/* viewBox & Dimensions */}

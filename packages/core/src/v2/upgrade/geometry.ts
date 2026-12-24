@@ -164,16 +164,30 @@ function cornersOf(ctx: UpgradeContext, style: V1Object): number | number[] | un
   return all > 0 ? all : undefined;
 }
 
+const plainColor = (color: string) => color.trim().toLowerCase().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/, "#$1$1$2$2$3$3");
+
+/**
+ * Links to the layer's colour the figures that take it: those filled with `currentColor` and
+ * those with no fill of their own. A drawing's other colours are its own.
+ * With a fixed colour the editor writes that colour out on the figures that take it, so the
+ * figures of that same colour are linked too: it is what a hover colour repaints.
+ */
+function linkFills(paths: PathEntry[], color: unknown): void {
+  // shortcut: normalizeSvg gives "black" for an unset fill, so a written fill="black" is linked too.
+  const taken = new Set(["currentcolor", "black"]);
+  if (typeof color === "string") taken.add(plainColor(color));
+  for (const path of paths) if (path.fill && !path.fillGradient && taken.has(plainColor(path.fill))) path.fill = "currentColor";
+}
+
 export function convertGeometry(ctx: UpgradeContext, slot: V1Slot, layer: DraftLayer): void {
   const { style } = slot;
   const media = layer.type === "text" ? undefined : mediaOf(ctx, slot);
 
   if (layer.type === "shape") layer.geometry = shapeGeometry(ctx, slot, layer.id, media, layer.box);
-  // An SVG layer's fillColor paints the figures its drawing fills (each fill links to the layer).
+  // An SVG layer's fillColor paints the figures that ask for it; the rest keep their own colour.
   const first = layer.fills?.[0];
   if (drawsMarkup(slot) && layer.geometry?.kind === "paths" && first && "kind" in first && first.kind === "color") {
-    // Only figures the drawing fills take the layer colour: fill="none" stays unfilled, a gradient keeps itself.
-    for (const path of layer.geometry.paths) if (path.fill && !path.fillGradient) path.fill = "currentColor";
+    linkFills(layer.geometry.paths, first.value);
   }
   else for (const key of ["geoShape", "geoType", "svgPath", "pathNetwork", "customBlobPath", "svgViewBox", "svgRawXml", "svgLayers"]) ctx.take(style, key);
   // The canvas background repeated its own drawing: it travels as the pattern's tile, on a plain rect.

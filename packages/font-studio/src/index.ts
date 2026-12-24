@@ -11,6 +11,7 @@ export * from './geometry/svg-path.js';
 export * from './geometry/contours.js';
 export * from './geometry/boolean.js';
 export * from './geometry/stroke.js';
+export * from './geometry/grid.js';
 export * from './geometry/glyph-helpers.js';
 export * from './geometry/alphabet.js';
 export * from './spacing/metrics.js';

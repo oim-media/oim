@@ -5,6 +5,11 @@
  */
 import type { AdjustableParamKey } from './document';
 import {
+  EN_GRID_STRINGS,
+  ES_GRID_STRINGS,
+  type EditorGridAndMenuStrings,
+} from './i18n-editor-grid';
+import {
   EN_EXPORT_STRINGS,
   ES_EXPORT_STRINGS,
   translateExportFailure,
@@ -15,7 +20,7 @@ export { translateExportFailure };
 
 export type Locale = 'es' | 'en';
 
-export interface StudioStrings extends ExportAndFileStrings {
+export interface StudioStrings extends ExportAndFileStrings, EditorGridAndMenuStrings {
   appName: string;
   weightGroupLabel: string;
   regular: string;
@@ -116,6 +121,7 @@ export interface StudioStrings extends ExportAndFileStrings {
 
 const ES: StudioStrings = {
   ...ES_EXPORT_STRINGS,
+  ...ES_GRID_STRINGS,
   appName: 'Font Studio',
   weightGroupLabel: 'Peso',
   regular: 'Normal',
@@ -239,6 +245,7 @@ const ES: StudioStrings = {
 
 const EN: StudioStrings = {
   ...EN_EXPORT_STRINGS,
+  ...EN_GRID_STRINGS,
   appName: 'Font Studio',
   weightGroupLabel: 'Weight',
   regular: 'Regular',

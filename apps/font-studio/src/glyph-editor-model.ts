@@ -12,6 +12,7 @@ import {
   type FontProject,
 } from '@oim-media/font-studio';
 import {
+  convertSegmentType,
   deletePathNode,
   findNearestSegment,
   getSegmentStartPoint,
@@ -162,6 +163,62 @@ export function insertGlyphNode(
   const hit = findNearestSegment(cmds, fontX, fontY, maxDist);
   if (!hit) return null;
   return insertNodeOnSegment(cmds, hit.segmentIndex, hit.t);
+}
+
+export function findGlyphSegmentNear(
+  cmds: EditablePathCommand[],
+  fontX: number,
+  fontY: number,
+  maxDist = 24
+): { segmentIndex: number; t: number; segmentType: 'L' | 'C' | 'Q' } | null {
+  const hit = findNearestSegment(cmds, fontX, fontY, maxDist);
+  if (!hit) return null;
+  const seg = cmds[hit.segmentIndex];
+  if (!seg || (seg.type !== 'L' && seg.type !== 'C' && seg.type !== 'Q')) return null;
+  return { segmentIndex: hit.segmentIndex, t: hit.t, segmentType: seg.type };
+}
+
+export function insertGlyphNodeOnSegment(
+  cmds: EditablePathCommand[],
+  segmentIndex: number,
+  t: number
+): { commands: EditablePathCommand[]; insertedIndex: number } {
+  return insertNodeOnSegment(cmds, segmentIndex, t);
+}
+
+export function convertGlyphSegmentType(
+  cmds: EditablePathCommand[],
+  segmentIndex: number,
+  targetType: 'L' | 'C'
+): EditablePathCommand[] {
+  return convertSegmentType(cmds, segmentIndex, targetType);
+}
+
+export function canDeleteGlyphNode(cmds: readonly EditablePathCommand[], index: number): boolean {
+  const target = cmds[index];
+  if (!target || target.type === 'Z') return false;
+  const { start, lastDrawable, welded } = getSubpathInfo(cmds, index);
+  const distinctAnchors = welded ? lastDrawable - start : lastDrawable - start + 1;
+  return distinctAnchors > 3;
+}
+
+/**
+ * Collect all other distinct on-curve anchor positions on the glyph for smart alignment.
+ */
+export function collectReferenceAnchorPoints(
+  cmds: readonly EditablePathCommand[],
+  excludeIndex: number
+): Array<{ x: number; y: number }> {
+  const excl = canonicalAnchorIndex(cmds, excludeIndex);
+  const pts: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < cmds.length; i++) {
+    const c = cmds[i];
+    if (c.type === 'Z' || c.x === undefined || c.y === undefined) continue;
+    if (isWeldedClosingIndex(cmds, i)) continue;
+    if (i === excl) continue;
+    pts.push({ x: c.x, y: c.y });
+  }
+  return pts;
 }
 
 export function toggleGlyphNodeMode(

@@ -3,6 +3,8 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
+import { flushSync } from 'react-dom';
+
 export type UiTheme = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'oim-font-studio-theme';
@@ -61,6 +63,16 @@ export function applyThemeToDocument(
   if (!doc) return;
   doc.documentElement.classList.toggle('dark', theme === 'dark');
   doc.documentElement.dataset.theme = theme;
+}
+
+/** Runs a React update as a crossfade of the page, or plainly where that is unwanted or unsupported. */
+export function crossfade(update: () => void): void {
+  if (prefersReducedMotion() || typeof document.startViewTransition !== 'function') {
+    update();
+    return;
+  }
+  // A skipped transition rejects `ready`: the update still happened.
+  document.startViewTransition(() => flushSync(update)).ready.catch(() => {});
 }
 
 export function prefersReducedMotion(): boolean {

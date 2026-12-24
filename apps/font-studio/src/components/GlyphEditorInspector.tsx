@@ -5,6 +5,13 @@
  */
 import { useEffect, useState } from 'react';
 import {
+  ClipboardPaste,
+  MoveHorizontal,
+  Pencil,
+  RotateCcw,
+  Unlink,
+} from 'lucide-react';
+import {
   computeContoursBBox,
   parseSvgPathToContours,
   resolveGlyphContours,
@@ -172,16 +179,18 @@ export function GlyphEditorInspector({
             <button
               type="button"
               onClick={() => onEditBaseGlyph(baseComponentName)}
-              className="w-full rounded-md bg-[var(--ui-accent)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ui-accent-fg)] hover:opacity-90"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--ui-accent)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ui-accent-fg)] hover:opacity-90"
             >
-              {strings.editor.editBase(baseChar)}
+              <Pencil aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+              <span>{strings.editor.editBase(baseChar)}</span>
             </button>
             <button
               type="button"
               onClick={onDetachFromBase}
-              className="w-full rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
             >
-              {strings.editor.detachFromBase(baseChar)}
+              <Unlink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+              <span>{strings.editor.detachFromBase(baseChar)}</span>
             </button>
           </div>
         </div>
@@ -267,9 +276,10 @@ export function GlyphEditorInspector({
         <button
           type="button"
           onClick={onAutoSpaceGlyph}
-          className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
         >
-          {strings.editor.autoSpace}
+          <MoveHorizontal aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-80" />
+          <span>{strings.editor.autoSpace}</span>
         </button>
         <button
           type="button"
@@ -277,9 +287,10 @@ export function GlyphEditorInspector({
             setPasteOpen((o) => !o);
             setPasteError(null);
           }}
-          className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
         >
-          {strings.editor.pasteSvg}
+          <ClipboardPaste aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-80" />
+          <span>{strings.editor.pasteSvg}</span>
         </button>
 
         {pasteOpen && (
@@ -325,9 +336,10 @@ export function GlyphEditorInspector({
         <button
           type="button"
           onClick={onResetGlyph}
-          className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
         >
-          {strings.editor.resetLetter}
+          <RotateCcw aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-80" />
+          <span>{strings.editor.resetLetter}</span>
         </button>
       </div>
 

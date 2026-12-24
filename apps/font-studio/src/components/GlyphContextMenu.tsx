@@ -4,6 +4,20 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useEffect, useRef } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowUpToLine,
+  Crosshair,
+  Grid3x3,
+  Magnet,
+  Minus,
+  MoveHorizontal,
+  PlusCircle,
+  RotateCcw,
+  Slash,
+  Spline,
+  Trash2,
+} from 'lucide-react';
 import type { FontMetrics, GridKind } from '@oim-media/font-studio';
 import type { StudioStrings } from '../i18n';
 
@@ -91,7 +105,9 @@ export function GlyphContextMenu({
   const top = Math.min(menu.clientY, maxY);
 
   const itemCls =
-    'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-[var(--ui-fg)] hover:bg-[var(--ui-hover)] disabled:cursor-not-allowed disabled:opacity-40';
+    'flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-[var(--ui-fg)] hover:bg-[var(--ui-hover)] disabled:cursor-not-allowed disabled:opacity-40';
+  const labelCls = 'inline-flex items-center gap-2';
+  const iconCls = 'h-3.5 w-3.5 shrink-0 opacity-75';
 
   const run = (fn: () => void) => {
     fn();
@@ -104,7 +120,7 @@ export function GlyphContextMenu({
       role="menu"
       aria-label={cm.ariaLabel}
       style={{ left: `${left}px`, top: `${top}px` }}
-      className="fixed z-50 min-w-[228px] rounded-xl border border-[var(--ui-border-strong)] bg-[var(--ui-surface)] p-1.5 shadow-xl"
+      className="fixed z-50 min-w-[244px] rounded-xl border border-[var(--ui-border-strong)] bg-[var(--ui-surface)] p-1.5 shadow-xl"
     >
       {menu.target.kind === 'node' && !readOnlyComposite && (
         <>
@@ -114,7 +130,10 @@ export function GlyphContextMenu({
             onClick={() => run(() => onToggleNode(menu.target.kind === 'node' ? menu.target.index : 0))}
             className={itemCls}
           >
-            {cm.togglePoint}
+            <span className={labelCls}>
+              <Spline aria-hidden="true" className={iconCls} />
+              <span>{cm.togglePoint}</span>
+            </span>
           </button>
           <button
             type="button"
@@ -123,7 +142,10 @@ export function GlyphContextMenu({
             onClick={() => run(() => onDeleteNode(menu.target.kind === 'node' ? menu.target.index : 0))}
             className={`${itemCls} text-[var(--ui-error-fg)]`}
           >
-            {cm.deletePoint}
+            <span className={labelCls}>
+              <Trash2 aria-hidden="true" className={iconCls} />
+              <span>{cm.deletePoint}</span>
+            </span>
           </button>
           <div className="my-1 border-t border-[var(--ui-border)]" />
           <button
@@ -132,7 +154,10 @@ export function GlyphContextMenu({
             onClick={() => run(() => onAlignNodeY(menu.target.kind === 'node' ? menu.target.index : 0, 0))}
             className={itemCls}
           >
-            <span>{cm.alignToBaseline}</span>
+            <span className={labelCls}>
+              <ArrowDownToLine aria-hidden="true" className={iconCls} />
+              <span>{cm.alignToBaseline}</span>
+            </span>
             <span className="text-[11px] text-[var(--ui-fg-muted)] tabular-nums">0</span>
           </button>
           <button
@@ -143,7 +168,10 @@ export function GlyphContextMenu({
             }
             className={itemCls}
           >
-            <span>{cm.alignToXHeight}</span>
+            <span className={labelCls}>
+              <Minus aria-hidden="true" className={iconCls} />
+              <span>{cm.alignToXHeight}</span>
+            </span>
             <span className="text-[11px] text-[var(--ui-fg-muted)] tabular-nums">{metrics.xHeight}</span>
           </button>
           <button
@@ -154,7 +182,10 @@ export function GlyphContextMenu({
             }
             className={itemCls}
           >
-            <span>{cm.alignToCapHeight}</span>
+            <span className={labelCls}>
+              <ArrowUpToLine aria-hidden="true" className={iconCls} />
+              <span>{cm.alignToCapHeight}</span>
+            </span>
             <span className="text-[11px] text-[var(--ui-fg-muted)] tabular-nums">{metrics.capHeight}</span>
           </button>
           <button
@@ -165,7 +196,10 @@ export function GlyphContextMenu({
             }
             className={itemCls}
           >
-            <span>{cm.alignToDescender}</span>
+            <span className={labelCls}>
+              <ArrowDownToLine aria-hidden="true" className={iconCls} />
+              <span>{cm.alignToDescender}</span>
+            </span>
             <span className="text-[11px] text-[var(--ui-fg-muted)] tabular-nums">{metrics.descender}</span>
           </button>
         </>
@@ -185,7 +219,10 @@ export function GlyphContextMenu({
             }
             className={itemCls}
           >
-            {cm.addPointHere}
+            <span className={labelCls}>
+              <PlusCircle aria-hidden="true" className={iconCls} />
+              <span>{cm.addPointHere}</span>
+            </span>
           </button>
           <button
             type="button"
@@ -202,7 +239,14 @@ export function GlyphContextMenu({
             }
             className={itemCls}
           >
-            {menu.target.segmentType === 'L' ? cm.convertToCurve : cm.convertToLine}
+            <span className={labelCls}>
+              {menu.target.segmentType === 'L' ? (
+                <Spline aria-hidden="true" className={iconCls} />
+              ) : (
+                <Slash aria-hidden="true" className={iconCls} />
+              )}
+              <span>{menu.target.segmentType === 'L' ? cm.convertToCurve : cm.convertToLine}</span>
+            </span>
           </button>
         </>
       )}
@@ -210,7 +254,10 @@ export function GlyphContextMenu({
       {(menu.target.kind === 'canvas' || readOnlyComposite) && (
         <>
           <button type="button" role="menuitem" onClick={() => run(onToggleSnap)} className={itemCls}>
-            {snapEnabled ? cm.toggleSnapOff : cm.toggleSnapOn}
+            <span className={labelCls}>
+              <Magnet aria-hidden="true" className={iconCls} />
+              <span>{snapEnabled ? cm.toggleSnapOff : cm.toggleSnapOn}</span>
+            </span>
           </button>
           {!readOnlyComposite && gridKind !== 'none' && (
             <button
@@ -219,18 +266,30 @@ export function GlyphContextMenu({
               onClick={() => run(onSnapGlyphToGrid)}
               className={itemCls}
             >
-              {cm.snapGlyphToGrid}
+              <span className={labelCls}>
+                <Grid3x3 aria-hidden="true" className={iconCls} />
+                <span>{cm.snapGlyphToGrid}</span>
+              </span>
             </button>
           )}
           <button type="button" role="menuitem" onClick={() => run(onCenterView)} className={itemCls}>
-            {cm.centerView}
+            <span className={labelCls}>
+              <Crosshair aria-hidden="true" className={iconCls} />
+              <span>{cm.centerView}</span>
+            </span>
           </button>
           <div className="my-1 border-t border-[var(--ui-border)]" />
           <button type="button" role="menuitem" onClick={() => run(onAutoSpaceGlyph)} className={itemCls}>
-            {cm.autoSpace}
+            <span className={labelCls}>
+              <MoveHorizontal aria-hidden="true" className={iconCls} />
+              <span>{cm.autoSpace}</span>
+            </span>
           </button>
           <button type="button" role="menuitem" onClick={() => run(onResetGlyph)} className={itemCls}>
-            {cm.resetLetter}
+            <span className={labelCls}>
+              <RotateCcw aria-hidden="true" className={iconCls} />
+              <span>{cm.resetLetter}</span>
+            </span>
           </button>
         </>
       )}

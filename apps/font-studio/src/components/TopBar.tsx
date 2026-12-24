@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Xue Studios LLC
  * SPDX-License-Identifier: Apache-2.0
  */
-import { Info, Moon, Redo2, Sun, Undo2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, Info, Moon, Redo2, Sun, Undo2 } from 'lucide-react';
 import type { WeightKey } from '../document';
 import type { StudioStrings } from '../i18n';
 import type { DocumentSummary } from '../storage';
@@ -234,22 +234,28 @@ export function TopBar({
           type="button"
           onClick={onJumpToWarnings}
           aria-live="polite"
-          className={`hidden h-8 items-center rounded-lg border px-2.5 text-[12.5px] font-medium md:inline-flex ${
+          className={`hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium md:inline-flex ${
             warningCount > 0
               ? 'border-[var(--ui-border)] bg-[var(--ui-surface)] text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]'
               : 'border-[var(--ui-border)] bg-[var(--ui-surface)] text-[var(--ui-fg-muted)]'
           }`}
         >
-          {warningCount > 0 ? strings.warningsCount(warningCount) : strings.noWarnings}
+          {warningCount > 0 ? (
+            <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--ui-warn-fg)]" />
+          ) : (
+            <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-75" />
+          )}
+          <span>{warningCount > 0 ? strings.warningsCount(warningCount) : strings.noWarnings}</span>
         </button>
 
         {/* Export button (44px tall on mobile) */}
         <button
           type="button"
           onClick={onOpenExport}
-          className="inline-flex h-11 items-center rounded-lg bg-[var(--ui-accent)] px-4 text-[13px] font-semibold text-[var(--ui-accent-fg)] hover:opacity-90 md:h-9"
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-[var(--ui-accent)] px-4 text-[13px] font-semibold text-[var(--ui-accent-fg)] hover:opacity-90 md:h-9"
         >
-          {strings.exportButton}
+          <Download aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <span>{strings.exportButton}</span>
         </button>
       </div>
     </header>

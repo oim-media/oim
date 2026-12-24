@@ -97,6 +97,26 @@ describe('Glyph editor context menu, metric readouts, and selectable grids', () 
     });
   });
 
+  it('moves through the menu with the keyboard and gives the focus back to the point', async () => {
+    await openLetter('A');
+    const node = document.querySelector<SVGElement>('[data-node-index="2"]')!;
+    node.focus();
+    fireEvent.contextMenu(node, { clientX: 400, clientY: 300 });
+
+    const items = screen.getAllByRole('menuitem');
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(items[0], { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(items[1], { key: 'End' });
+    expect(document.activeElement).toBe(items.at(-1));
+    fireEvent.keyDown(items.at(-1)!, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items[0]);
+
+    fireEvent.keyDown(items[0], { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(document.activeElement).toBe(node);
+  });
+
   it('opens a segment context menu on right-click to insert a point directly on the contour', async () => {
     await openLetter('H');
     const nodesBefore = document.querySelectorAll('[data-node-index]').length;

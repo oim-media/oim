@@ -99,6 +99,27 @@ export function GlyphContextMenu({
     };
   }, [onClose]);
 
+  useEffect(() => {
+    const previous = document.activeElement;
+    ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    return () => {
+      // A click outside has already put the focus where the user wants it.
+      if (previous?.isConnected && (!document.activeElement || document.activeElement === document.body)) {
+        (previous as HTMLElement | SVGElement).focus();
+      }
+    };
+  }, []);
+
+  const moveFocus = (ev: React.KeyboardEvent) => {
+    if (ev.key === 'Tab') return onClose();
+    const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[ev.key];
+    if (next === undefined) return;
+    ev.preventDefault();
+    items.at(next % items.length)?.focus();
+  };
+
   const maxX = typeof window !== 'undefined' ? Math.max(12, window.innerWidth - 244) : menu.clientX;
   const maxY = typeof window !== 'undefined' ? Math.max(12, window.innerHeight - 280) : menu.clientY;
   const left = Math.min(menu.clientX, maxX);
@@ -119,6 +140,7 @@ export function GlyphContextMenu({
       ref={ref}
       role="menu"
       aria-label={cm.ariaLabel}
+      onKeyDown={moveFocus}
       style={{ left: `${left}px`, top: `${top}px` }}
       className="fixed z-50 min-w-[244px] rounded-xl border border-[var(--ui-border-strong)] bg-[var(--ui-surface)] p-1.5 shadow-xl"
     >

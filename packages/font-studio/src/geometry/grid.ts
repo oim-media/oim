@@ -213,7 +213,8 @@ export function snapPointToGrid(point: Point, options: SnapOptions = {}): SnapRe
     y = locked.y;
   }
 
-  if (!enabled) {
+  // Any snap after the lock would pull the point off the line that Shift holds.
+  if (!enabled || (options.constrainAxis && options.constrainOrigin)) {
     return {
       x: Math.round(x),
       y: Math.round(y),

@@ -86,6 +86,21 @@ describe('typographic grids and snapping', () => {
     expect(Math.abs(angle - 30)).toBeLessThan(0.5);
   });
 
+  it('keeps the Shift line straight although a grid, a metric and another point are within reach', () => {
+    const constrainOrigin = { x: 103, y: 505 };
+    const snapped = snapPointToGrid(
+      { x: 260, y: 508 },
+      {
+        constrainAxis: true,
+        constrainOrigin,
+        grid: { kind: 'rectilinear', step: 50 },
+        metrics: project.metrics,
+        referencePoints: [{ x: 262, y: 503 }],
+      }
+    );
+    expect(snapped).toMatchObject({ x: 260, y: 505, snappedX: false, snappedY: false, guides: [] });
+  });
+
   it('snaps whole contours and emits a complete MCP-friendly typographic grid reference', () => {
     const snapped = snapContoursToGrid(
       [

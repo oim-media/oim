@@ -6,18 +6,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   resolveGlyphContours,
+  snapContoursToGrid,
   type Contour,
   type FontProject,
+  type GridConfig,
+  type GridKind,
 } from '@oim-media/font-studio';
 import type { EditablePathCommand } from '@oim-media/svg-studio';
 import type { EngineFailure } from '../engine-client';
 import {
   contoursToEditable,
+  convertGlyphSegmentType,
   deleteGlyphNode,
   editableToContours,
   firstAnchorIndex,
   getPrimaryComponentBase,
   insertGlyphNode,
+  insertGlyphNodeOnSegment,
   moveGlyphAnchor,
   moveGlyphHandle,
   toggleGlyphNodeMode,
@@ -25,8 +30,10 @@ import {
 } from '../glyph-editor-model';
 import type { StudioStrings } from '../i18n';
 import type { GlyphMutationResult, SaveGlyphOptions } from '../useGlyphActions';
+import { GlyphContextMenu, type GlyphContextMenuState } from './GlyphContextMenu';
 import { GlyphEditorCanvas } from './GlyphEditorCanvas';
 import { GlyphEditorInspector } from './GlyphEditorInspector';
+import { GlyphEditorToolbar } from './GlyphEditorToolbar';
 import { GlyphStrip } from './GlyphStrip';
 
 export interface GlyphEditorViewProps {
@@ -46,8 +53,6 @@ export interface GlyphEditorViewProps {
   onResetGlyph: (glyphName: string) => void;
   onDetachGlyph: (glyphName: string) => void;
 }
-
-const BASE_ZOOM_OPTIONS = [50, 75, 100, 150, 200, 300];
 
 export function GlyphEditorView({
   project,
@@ -81,6 +86,20 @@ export function GlyphEditorView({
   );
   const [tool, setTool] = useState<GlyphTool>('move');
   const [zoomPercent, setZoomPercent] = useState(100);
+  const [snapEnabled, setSnapEnabled] = useState(true);
+  const [gridKind, setGridKind] = useState<GridKind>('none');
+  const [gridStep, setGridStep] = useState(10);
+  const [resetViewSignal, setResetViewSignal] = useState(0);
+  const [contextMenu, setContextMenu] = useState<GlyphContextMenuState | null>(null);
+
+  const gridConfig: GridConfig = useMemo(
+    () => ({
+      kind: gridKind,
+      step: gridStep,
+      slantDeg: Math.abs(project.params.slant) > 0.1 ? project.params.slant : 12,
+    }),
+    [gridKind, gridStep, project.params.slant]
+  );
 
   const commandsRef = useRef(commands);
   commandsRef.current = commands;
@@ -98,6 +117,7 @@ export function GlyphEditorView({
     const switchedGlyph = syncedGlyphRef.current !== glyphName;
     if (switchedGlyph) {
       syncedGlyphRef.current = glyphName;
+      setContextMenu(null);
     } else if (settledOutlineSeq < outlineSeqRef.current) {
       // Newer local outline edits are still in flight; keep local commands untouched
       return;
@@ -162,6 +182,27 @@ export function GlyphEditorView({
     [commitCommands]
   );
 
+  const handleAddPointOnSegment = useCallback(
+    (segmentIndex: number, t: number) => {
+      const res = insertGlyphNodeOnSegment(commandsRef.current, segmentIndex, t);
+      commandsRef.current = res.commands;
+      setCommands(res.commands);
+      setSelectedIndex(res.insertedIndex);
+      commitCommands(res.commands);
+    },
+    [commitCommands]
+  );
+
+  const handleConvertSegment = useCallback(
+    (segmentIndex: number, targetType: 'L' | 'C') => {
+      const next = convertGlyphSegmentType(commandsRef.current, segmentIndex, targetType);
+      commandsRef.current = next;
+      setCommands(next);
+      commitCommands(next);
+    },
+    [commitCommands]
+  );
+
   const handleToggleNode = useCallback(
     (index: number) => {
       const next = toggleGlyphNodeMode(commandsRef.current, index);
@@ -185,16 +226,46 @@ export function GlyphEditorView({
     [commitCommands]
   );
 
+  const handleAlignNodeY = useCallback(
+    (index: number, targetY: number) => {
+      const cur = commandsRef.current[index];
+      if (!cur || cur.type === 'Z' || cur.x === undefined) return;
+      const next = moveGlyphAnchor(commandsRef.current, index, cur.x, targetY);
+      commandsRef.current = next;
+      setCommands(next);
+      setSelectedIndex(index);
+      commitCommands(next);
+    },
+    [commitCommands]
+  );
+
+  const handleSnapGlyphToGrid = useCallback(() => {
+    if (baseComponentName || gridConfig.kind === 'none') return;
+    try {
+      const currentContours = editableToContours(commandsRef.current);
+      const snapped = snapContoursToGrid(
+        currentContours,
+        gridConfig,
+        project.metrics,
+        project.params.overshoot
+      );
+      const nextCmds = contoursToEditable(snapped);
+      commandsRef.current = nextCmds;
+      setCommands(nextCmds);
+      commitCommands(nextCmds);
+    } catch {
+      // Ignore if current path cannot be quantized cleanly
+    }
+  }, [baseComponentName, gridConfig, project.metrics, project.params.overshoot, commitCommands]);
+
   // Keyboard shortcuts: Arrows (1u / Shift 10u), Delete/Backspace, Esc -> back to grid
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
       // An open dialog or menu owns the keyboard.
-      if (ev.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      if (contextMenu || ev.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
       const target = ev.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
-        if (ev.key === 'Escape') {
-          target.blur();
-        }
+        if (ev.key === 'Escape') target.blur();
         return;
       }
 
@@ -241,7 +312,7 @@ export function GlyphEditorView({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [baseComponentName, selectedIndex, onClose, commitCommands, handleDeleteNode]);
+  }, [contextMenu, baseComponentName, selectedIndex, onClose, commitCommands, handleDeleteNode]);
 
   const selectedPoint = useMemo(() => {
     if (selectedIndex === null) return null;
@@ -250,71 +321,23 @@ export function GlyphEditorView({
     return { x: c.x, y: c.y };
   }, [commands, selectedIndex]);
 
-  const zoomOptions = useMemo(() => {
-    if (BASE_ZOOM_OPTIONS.includes(zoomPercent)) return BASE_ZOOM_OPTIONS;
-    return [...BASE_ZOOM_OPTIONS, zoomPercent].sort((a, b) => a - b);
-  }, [zoomPercent]);
-
-  const toolButtons: Array<{ id: GlyphTool; label: string }> = [
-    { id: 'move', label: strings.editor.toolMove },
-    { id: 'add', label: strings.editor.toolAdd },
-    { id: 'toggle', label: strings.editor.toolToggle },
-    { id: 'delete', label: strings.editor.toolDelete },
-  ];
-
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Editor secondary toolbar matching letter.png */}
-        <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 py-1.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="whitespace-nowrap rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1 text-[13px] font-medium text-[var(--ui-fg)] hover:bg-[var(--ui-hover)]"
-          >
-            ← {strings.editor.allLetters}
-          </button>
+        <GlyphEditorToolbar
+          tool={tool}
+          zoomPercent={zoomPercent}
+          snapEnabled={snapEnabled}
+          grid={gridConfig}
+          strings={strings}
+          onClose={onClose}
+          onSelectTool={setTool}
+          onToggleSnap={() => setSnapEnabled((v) => !v)}
+          onChangeGridKind={setGridKind}
+          onChangeGridStep={setGridStep}
+          onChangeZoom={setZoomPercent}
+        />
 
-          <div
-            role="toolbar"
-            aria-label={strings.editor.toolsLabel}
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            {toolButtons.map((tb) => {
-              const active = tool === tb.id;
-              return (
-                <button
-                  key={tb.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setTool(tb.id)}
-                  className={`whitespace-nowrap rounded-lg border px-3 py-1 text-[13px] font-medium transition-colors ${
-                    active
-                      ? 'border-[var(--ui-border-strong)] bg-[var(--ui-hover)] text-[var(--ui-fg)]'
-                      : 'border-[var(--ui-border)] bg-[var(--ui-surface)] text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)]'
-                  }`}
-                >
-                  {tb.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <select
-            aria-label={strings.editor.zoomLabel}
-            value={zoomPercent}
-            onChange={(e) => setZoomPercent(Number(e.target.value))}
-            className="h-8 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 text-[12.5px] font-medium text-[var(--ui-fg)] outline-none"
-          >
-            {zoomOptions.map((z) => (
-              <option key={z} value={z}>
-                {z} %
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Main point canvas */}
         <GlyphEditorCanvas
           project={project}
           glyphName={glyphName}
@@ -322,6 +345,9 @@ export function GlyphEditorView({
           selectedIndex={selectedIndex}
           tool={tool}
           zoomPercent={zoomPercent}
+          snapEnabled={snapEnabled}
+          grid={gridConfig}
+          resetViewSignal={resetViewSignal}
           readOnlyComposite={Boolean(baseComponentName)}
           strings={strings}
           onZoomChange={setZoomPercent}
@@ -332,6 +358,7 @@ export function GlyphEditorView({
           onInsertAtPoint={handleInsertAtPoint}
           onToggleNode={handleToggleNode}
           onDeleteNode={handleDeleteNode}
+          onOpenContextMenu={setContextMenu}
           onSidebearingDragCommit={(side, deltaX) => {
             const curL = Math.round(glyph?.leftSideBearing ?? 0);
             const curR = Math.round(glyph?.rightSideBearing ?? 0);
@@ -343,7 +370,6 @@ export function GlyphEditorView({
           }}
         />
 
-        {/* Bottom scrollable glyph strip matching letter.png */}
         <GlyphStrip
           project={project}
           activeGlyphName={glyphName}
@@ -351,7 +377,6 @@ export function GlyphEditorView({
         />
       </div>
 
-      {/* Right inspector panel matching letter.png */}
       <GlyphEditorInspector
         project={project}
         glyphName={glyphName}
@@ -379,6 +404,34 @@ export function GlyphEditorView({
         onEditBaseGlyph={onSelectGlyph}
         onDetachFromBase={() => onDetachGlyph(glyphName)}
       />
+
+      {contextMenu && (
+        <GlyphContextMenu
+          menu={contextMenu}
+          metrics={project.metrics}
+          snapEnabled={snapEnabled}
+          gridKind={gridKind}
+          readOnlyComposite={Boolean(baseComponentName)}
+          strings={strings}
+          onClose={() => setContextMenu(null)}
+          onToggleNode={handleToggleNode}
+          onDeleteNode={handleDeleteNode}
+          onAlignNodeY={handleAlignNodeY}
+          onAddPointOnSegment={handleAddPointOnSegment}
+          onConvertSegment={handleConvertSegment}
+          onToggleSnap={() => setSnapEnabled((v) => !v)}
+          onSnapGlyphToGrid={handleSnapGlyphToGrid}
+          onCenterView={() => {
+            setZoomPercent(100);
+            setResetViewSignal((n) => n + 1);
+          }}
+          onAutoSpaceGlyph={() => onAutoSpaceGlyph(glyphName)}
+          onResetGlyph={() => {
+            setSettledOutlineSeq(outlineSeqRef.current);
+            onResetGlyph(glyphName);
+          }}
+        />
+      )}
     </div>
   );
 }

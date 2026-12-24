@@ -4,9 +4,25 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GlyphTool } from './glyph-editor-model';
+import {
+  snapPointToGrid,
+  type FontMetrics,
+  type GridConfig,
+  type Point,
+  type SnapGuideLine,
+} from '@oim-media/font-studio';
+import { getSegmentStartPoint, type EditablePathCommand } from '@oim-media/svg-studio';
+import { collectReferenceAnchorPoints, type GlyphTool } from './glyph-editor-model';
 
 const DRAG_THRESHOLD_PX = 3;
+
+export interface DragHudInfo {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  snapLabel: string | null;
+}
 
 export type CanvasDragMode =
   | {
@@ -19,6 +35,7 @@ export type CanvasDragMode =
       startFontY: number;
       originX: number;
       originY: number;
+      refPoints: Point[];
       activated: boolean;
     }
   | {
@@ -32,6 +49,7 @@ export type CanvasDragMode =
       startFontY: number;
       originX: number;
       originY: number;
+      parentAnchor: Point;
       activated: boolean;
     }
   | {
@@ -60,6 +78,13 @@ export interface GlyphCanvasDragDeps {
   tool: GlyphTool;
   zoomPercent: number;
   readOnlyComposite: boolean;
+  snapEnabled: boolean;
+  grid: GridConfig;
+  metrics: FontMetrics;
+  overshoot: number;
+  advanceWidth: number;
+  commands: EditablePathCommand[];
+  resetViewSignal?: number;
   getScaleAndOffsets: () => { s: number; offsetX: number; offsetY: number; height: number };
   clientToFontFloat: (clientX: number, clientY: number) => { x: number; y: number };
   onZoomChange: (nextZoom: number) => void;
@@ -71,8 +96,9 @@ export interface GlyphCanvasDragDeps {
 
 /**
  * Manages pointer drags (anchors, Bezier handles, sidebearings, background pan) with a 3 px
- * movement threshold, grab-offset preservation, pointer capture, global pointer-up release,
- * and wheel pan / Ctrl+wheel zoom.
+ * threshold, grab-offset preservation, precision typographic snapping (metrics, overshoot,
+ * other points, rectilinear/dots/isometric/italic grids), Shift axis locking, Alt bypass,
+ * pointer capture, global pointer-up release, and wheel pan / Ctrl+wheel zoom.
  */
 export function useGlyphCanvasDrag({
   svgRef,
@@ -80,6 +106,13 @@ export function useGlyphCanvasDrag({
   tool,
   zoomPercent,
   readOnlyComposite,
+  snapEnabled,
+  grid,
+  metrics,
+  overshoot,
+  advanceWidth,
+  commands,
+  resetViewSignal = 0,
   getScaleAndOffsets,
   clientToFontFloat,
   onZoomChange,
@@ -95,16 +128,22 @@ export function useGlyphCanvasDrag({
     side: 'left' | 'right';
     deltaX: number;
   } | null>(null);
+  const [snapGuides, setSnapGuides] = useState<SnapGuideLine[]>([]);
+  const [dragHud, setDragHud] = useState<DragHudInfo | null>(null);
 
   useEffect(() => {
     setPan({ x: 0, y: 0 });
     setBearingPreview(null);
-  }, [glyphName]);
+    setSnapGuides([]);
+    setDragHud(null);
+  }, [glyphName, resetViewSignal]);
 
   const finishDrag = useCallback(() => {
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
+    setSnapGuides([]);
+    setDragHud(null);
     try {
       svgRef.current?.releasePointerCapture?.(drag.pointerId);
     } catch {
@@ -164,6 +203,58 @@ export function useGlyphCanvasDrag({
     [svgRef]
   );
 
+  const startAnchorDrag = useCallback(
+    (ev: React.PointerEvent<SVGRectElement>, index: number, originX: number, originY: number) => {
+      const pt = clientToFontFloat(ev.clientX, ev.clientY);
+      startDrag({
+        kind: 'anchor',
+        index,
+        pointerId: ev.pointerId,
+        startClientX: ev.clientX,
+        startClientY: ev.clientY,
+        startFontX: pt.x,
+        startFontY: pt.y,
+        originX,
+        originY,
+        refPoints: collectReferenceAnchorPoints(commands, index),
+        activated: false,
+      });
+    },
+    [clientToFontFloat, startDrag, commands]
+  );
+
+  const startHandleDrag = useCallback(
+    (
+      ev: React.PointerEvent<SVGCircleElement>,
+      index: number,
+      handle: 'cp1' | 'cp2',
+      originX: number,
+      originY: number
+    ) => {
+      const pt = clientToFontFloat(ev.clientX, ev.clientY);
+      const cmd = commands[index];
+      const parentAnchor =
+        handle === 'cp1'
+          ? getSegmentStartPoint(commands, index)
+          : { x: cmd?.x ?? originX, y: cmd?.y ?? originY };
+      startDrag({
+        kind: 'handle',
+        index,
+        handle,
+        pointerId: ev.pointerId,
+        startClientX: ev.clientX,
+        startClientY: ev.clientY,
+        startFontX: pt.x,
+        startFontY: pt.y,
+        originX,
+        originY,
+        parentAnchor,
+        activated: false,
+      });
+    },
+    [clientToFontFloat, startDrag, commands]
+  );
+
   const handleSvgPointerDown = useCallback(
     (ev: React.PointerEvent<SVGSVGElement>) => {
       if (ev.button !== 0 && ev.button !== 1) return;
@@ -195,8 +286,8 @@ export function useGlyphCanvasDrag({
         drag.activated = true;
         if (drag.kind === 'pan') setIsPanning(true);
       }
+      const s = getScaleAndOffsets().s || 1;
       if (drag.kind === 'pan') {
-        const s = getScaleAndOffsets().s || 1;
         setPan({
           x: drag.originPanX - (ev.clientX - drag.startClientX) / s,
           y: drag.originPanY - (ev.clientY - drag.startClientY) / s,
@@ -205,27 +296,92 @@ export function useGlyphCanvasDrag({
       }
       const cur = clientToFontFloat(ev.clientX, ev.clientY);
       if (drag.kind === 'bearing') {
-        const deltaX = Math.round(cur.x - drag.startFontX);
+        let deltaX = Math.round(cur.x - drag.startFontX);
+        if (snapEnabled && !ev.altKey && grid.kind !== 'none') {
+          const step = Math.max(1, grid.step);
+          deltaX = Math.round(deltaX / step) * step;
+        }
         drag.deltaX = deltaX;
         setBearingPreview({ side: drag.side, deltaX });
         return;
       }
-      const newX = Math.round(drag.originX + (cur.x - drag.startFontX));
-      const newY = Math.round(drag.originY + (cur.y - drag.startFontY));
+
+      const rawX = drag.originX + (cur.x - drag.startFontX);
+      const rawY = drag.originY + (cur.y - drag.startFontY);
+      const allowSnap = snapEnabled && !ev.altKey;
+      // Zoom-aware snap tolerance (~7 screen pixels, clamped 4..10 font units)
+      const tol = Math.max(4, Math.min(10, Math.round(7 / s)));
+
       if (drag.kind === 'anchor') {
-        onMoveAnchorLive(drag.index, newX, newY);
+        const res = snapPointToGrid(
+          { x: rawX, y: rawY },
+          {
+            enabled: allowSnap,
+            tolerance: tol,
+            grid,
+            metrics,
+            overshoot,
+            advanceWidth,
+            referencePoints: drag.refPoints,
+            constrainAxis: ev.shiftKey,
+            constrainOrigin: { x: drag.originX, y: drag.originY },
+          }
+        );
+        setSnapGuides(res.guides);
+        setDragHud({
+          x: res.x,
+          y: res.y,
+          dx: Math.round((res.x - drag.originX) * 10) / 10,
+          dy: Math.round((res.y - drag.originY) * 10) / 10,
+          snapLabel: res.snapLabel,
+        });
+        onMoveAnchorLive(drag.index, res.x, res.y);
       } else {
-        onMoveHandleLive(drag.index, drag.handle, newX, newY);
+        const res = snapPointToGrid(
+          { x: rawX, y: rawY },
+          {
+            enabled: allowSnap,
+            tolerance: tol,
+            grid,
+            referencePoints: [drag.parentAnchor],
+            constrainAxis: ev.shiftKey,
+            constrainOrigin: drag.parentAnchor,
+          }
+        );
+        setSnapGuides(res.guides);
+        setDragHud({
+          x: res.x,
+          y: res.y,
+          dx: Math.round((res.x - drag.originX) * 10) / 10,
+          dy: Math.round((res.y - drag.originY) * 10) / 10,
+          snapLabel: res.snapLabel,
+        });
+        onMoveHandleLive(drag.index, drag.handle, res.x, res.y);
       }
     },
-    [finishDrag, getScaleAndOffsets, clientToFontFloat, onMoveAnchorLive, onMoveHandleLive]
+    [
+      finishDrag,
+      getScaleAndOffsets,
+      clientToFontFloat,
+      snapEnabled,
+      grid,
+      metrics,
+      overshoot,
+      advanceWidth,
+      onMoveAnchorLive,
+      onMoveHandleLive,
+    ]
   );
 
   return {
     pan,
     isPanning,
     bearingPreview,
+    snapGuides,
+    dragHud,
     startDrag,
+    startAnchorDrag,
+    startHandleDrag,
     finishDrag,
     handleSvgPointerDown,
     handleSvgPointerMove,

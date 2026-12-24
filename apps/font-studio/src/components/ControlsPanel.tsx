@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useEffect, useRef, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
 import type { DesignParams, FontProject, ValidationReport } from '@oim-media/font-studio';
 
 type FontIssue = ValidationReport['warnings'][number];
@@ -250,9 +251,10 @@ export function ControlsPanel({
           <button
             type="button"
             onClick={onResetParams}
-            className="min-h-11 w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] transition-colors hover:bg-[var(--ui-hover)] focus-visible:outline-2 focus-visible:outline-[var(--ui-hand-dot)] md:min-h-8"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ui-fg)] transition-colors hover:bg-[var(--ui-hover)] focus-visible:outline-2 focus-visible:outline-[var(--ui-hand-dot)] md:min-h-8"
           >
-            {strings.resetParams}
+            <RotateCcw aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-80" />
+            <span>{strings.resetParams}</span>
           </button>
 
           {handEditedCount > 0 && (

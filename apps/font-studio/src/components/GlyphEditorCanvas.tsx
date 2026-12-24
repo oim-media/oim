@@ -9,12 +9,20 @@ import {
   getKerningValue,
   resolveGlyphContours,
   type FontProject,
+  type GridConfig,
 } from '@oim-media/font-studio';
 import { serializeCommandsToPath, type EditablePathCommand } from '@oim-media/svg-studio';
-import { getNeighborGlyphs, type GlyphTool } from '../glyph-editor-model';
+import {
+  canDeleteGlyphNode,
+  findGlyphSegmentNear,
+  getNeighborGlyphs,
+  type GlyphTool,
+} from '../glyph-editor-model';
 import type { StudioStrings } from '../i18n';
 import { useGlyphCanvasDrag } from '../useGlyphCanvasDrag';
+import type { GlyphContextMenuState } from './GlyphContextMenu';
 import { GlyphEditorNodes } from './GlyphEditorNodes';
+import { GlyphGridOverlay } from './GlyphGridOverlay';
 
 export interface GlyphEditorCanvasProps {
   project: FontProject;
@@ -23,6 +31,9 @@ export interface GlyphEditorCanvasProps {
   selectedIndex: number | null;
   tool: GlyphTool;
   zoomPercent: number;
+  snapEnabled: boolean;
+  grid: GridConfig;
+  resetViewSignal: number;
   readOnlyComposite: boolean;
   strings: StudioStrings;
   onZoomChange: (nextZoom: number) => void;
@@ -34,6 +45,7 @@ export interface GlyphEditorCanvasProps {
   onToggleNode: (index: number) => void;
   onDeleteNode: (index: number) => void;
   onSidebearingDragCommit: (side: 'left' | 'right', deltaX: number) => void;
+  onOpenContextMenu: (menu: GlyphContextMenuState) => void;
 }
 
 export function GlyphEditorCanvas({
@@ -43,6 +55,9 @@ export function GlyphEditorCanvas({
   selectedIndex,
   tool,
   zoomPercent,
+  snapEnabled,
+  grid,
+  resetViewSignal,
   readOnlyComposite,
   strings,
   onZoomChange,
@@ -54,6 +69,7 @@ export function GlyphEditorCanvas({
   onToggleNode,
   onDeleteNode,
   onSidebearingDragCommit,
+  onOpenContextMenu,
 }: GlyphEditorCanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -132,7 +148,11 @@ export function GlyphEditorCanvas({
     pan,
     isPanning,
     bearingPreview,
+    snapGuides,
+    dragHud,
     startDrag,
+    startAnchorDrag,
+    startHandleDrag,
     finishDrag,
     handleSvgPointerDown,
     handleSvgPointerMove,
@@ -142,6 +162,13 @@ export function GlyphEditorCanvas({
     tool,
     zoomPercent,
     readOnlyComposite,
+    snapEnabled,
+    grid,
+    metrics: project.metrics,
+    overshoot: project.params.overshoot,
+    advanceWidth: adv,
+    commands,
+    resetViewSignal,
     getScaleAndOffsets,
     clientToFontFloat,
     onZoomChange,
@@ -161,6 +188,34 @@ export function GlyphEditorCanvas({
     onInsertAtPoint(Math.round(pt.x), Math.round(pt.y));
   };
 
+  const handleSvgContextMenu = (ev: React.MouseEvent<SVGSVGElement>) => {
+    ev.preventDefault();
+    const pt = clientToFontFloat(ev.clientX, ev.clientY);
+    const { s } = getScaleAndOffsets();
+    const hitDist = Math.max(12, Math.min(36, Math.round(16 / (s || 1))));
+    if (!readOnlyComposite) {
+      const segHit = findGlyphSegmentNear(commands, pt.x, pt.y, hitDist);
+      if (segHit) {
+        onOpenContextMenu({
+          clientX: ev.clientX,
+          clientY: ev.clientY,
+          target: {
+            kind: 'segment',
+            segmentIndex: segHit.segmentIndex,
+            t: segHit.t,
+            segmentType: segHit.segmentType,
+          },
+        });
+        return;
+      }
+    }
+    onOpenContextMenu({
+      clientX: ev.clientX,
+      clientY: ev.clientY,
+      target: { kind: 'canvas', fontX: Math.round(pt.x), fontY: Math.round(pt.y) },
+    });
+  };
+
   const leftDelta = bearingPreview?.side === 'left' ? bearingPreview.deltaX : 0;
   const rightDelta = bearingPreview?.side === 'right' ? bearingPreview.deltaX : 0;
   const nodeSize = Math.round(13 / scale);
@@ -171,10 +226,10 @@ export function GlyphEditorCanvas({
   const lineMaxX = vbMinX + vbWidth * 3;
 
   const metricGuides = [
-    { y: capHeight, label: strings.editor.metricCap },
-    { y: xHeight, label: strings.editor.metricXHeight },
-    { y: 0, label: strings.editor.metricBaseline },
-    { y: descender, label: strings.editor.metricDescender },
+    { y: capHeight, label: `${strings.editor.metricCap} · ${capHeight}` },
+    { y: xHeight, label: `${strings.editor.metricXHeight} · ${xHeight}` },
+    { y: 0, label: `${strings.editor.metricBaseline} · 0` },
+    { y: descender, label: `${strings.editor.metricDescender} · ${descender}` },
   ];
 
   const viewS = Math.min(viewportSize.width / vbWidth, viewportSize.height / vbHeight);
@@ -191,6 +246,7 @@ export function GlyphEditorCanvas({
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
         onClick={handleCanvasClick}
+        onContextMenu={handleSvgContextMenu}
         className={`h-full w-full ${
           tool === 'add' && !readOnlyComposite
             ? 'cursor-crosshair'
@@ -199,6 +255,19 @@ export function GlyphEditorCanvas({
               : 'cursor-default'
         }`}
       >
+        {/* Selectable geometric grid + optical overshoot + live smart snap guides */}
+        <GlyphGridOverlay
+          grid={grid}
+          metrics={project.metrics}
+          overshoot={project.params.overshoot}
+          zoomPercent={zoomPercent}
+          vbMinX={vbMinX}
+          vbMinY={vbMinY}
+          vbWidth={vbWidth}
+          vbHeight={vbHeight}
+          snapGuides={snapGuides}
+        />
+
         {/* Edge-to-edge horizontal metric guides */}
         {metricGuides.map((m) => (
           <line
@@ -290,23 +359,14 @@ export function GlyphEditorCanvas({
             }}
             onStartHandleDrag={(ev, cmdIndex, handle, anchorToSelect, originX, originY) => {
               onSelectNode(anchorToSelect);
-              const pt = clientToFontFloat(ev.clientX, ev.clientY);
-              startDrag({
-                kind: 'handle',
-                index: cmdIndex,
-                handle,
-                pointerId: ev.pointerId,
-                startClientX: ev.clientX,
-                startClientY: ev.clientY,
-                startFontX: pt.x,
-                startFontY: pt.y,
-                originX,
-                originY,
-                activated: false,
-              });
+              startHandleDrag(ev, cmdIndex, handle, originX, originY);
             }}
             onAnchorPointerDown={(ev, idx, originX, originY) => {
               ev.stopPropagation();
+              if (ev.button === 2) {
+                onSelectNode(idx);
+                return;
+              }
               if (tool === 'delete') {
                 onDeleteNode(idx);
                 return;
@@ -317,26 +377,24 @@ export function GlyphEditorCanvas({
               }
               onSelectNode(idx);
               if (tool === 'move') {
-                const pt = clientToFontFloat(ev.clientX, ev.clientY);
-                startDrag({
-                  kind: 'anchor',
-                  index: idx,
-                  pointerId: ev.pointerId,
-                  startClientX: ev.clientX,
-                  startClientY: ev.clientY,
-                  startFontX: pt.x,
-                  startFontY: pt.y,
-                  originX,
-                  originY,
-                  activated: false,
-                });
+                startAnchorDrag(ev, idx, originX, originY);
               }
+            }}
+            onAnchorContextMenu={(ev, idx) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              onSelectNode(idx);
+              onOpenContextMenu({
+                clientX: ev.clientX,
+                clientY: ev.clientY,
+                target: { kind: 'node', index: idx, canDelete: canDeleteGlyphNode(commands, idx) },
+              });
             }}
           />
         )}
       </svg>
 
-      {/* Fixed 12 px screen-space metric labels along the left edge */}
+      {/* Fixed 12 px screen-space metric labels with exact font unit values */}
       {metricGuides.map((m) => {
         const topPx = viewOffsetY + (-m.y - vbMinY) * viewS - 16;
         if (topPx < 2 || topPx > viewportSize.height - 16) return null;
@@ -344,12 +402,34 @@ export function GlyphEditorCanvas({
           <span
             key={m.label}
             style={{ top: `${Math.round(topPx)}px` }}
-            className="pointer-events-none absolute left-3 text-[12px] leading-none text-[var(--ui-fg-muted)]"
+            className="pointer-events-none absolute left-3 text-[12px] leading-none text-[var(--ui-fg-muted)] tabular-nums"
           >
             {m.label}
           </span>
         );
       })}
+
+      {/* Live drag coordinate & snap HUD */}
+      {dragHud && (
+        <div
+          aria-live="off"
+          data-drag-hud="true"
+          className="pointer-events-none absolute right-3 top-3 flex items-center gap-2 rounded-lg border border-[var(--ui-border-strong)] bg-[var(--ui-surface)]/95 px-2.5 py-1 text-[12px] text-[var(--ui-fg)] shadow-sm tabular-nums"
+        >
+          <span>
+            X {dragHud.x} · Y {dragHud.y}
+          </span>
+          <span className="text-[var(--ui-fg-muted)]">
+            (Δ{dragHud.dx >= 0 ? `+${dragHud.dx}` : dragHud.dx}, Δ
+            {dragHud.dy >= 0 ? `+${dragHud.dy}` : dragHud.dy})
+          </span>
+          {dragHud.snapLabel && (
+            <span className="rounded bg-[var(--ui-hover)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ui-hand-dot)]">
+              {strings.grid.snapLabels[dragHud.snapLabel] ?? dragHud.snapLabel}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

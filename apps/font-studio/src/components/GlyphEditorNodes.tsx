@@ -35,6 +35,7 @@ export interface GlyphEditorNodesProps {
   ) => void;
   nodeLabel: string;
   onActivateNode: (idx: number) => void;
+  onAnchorContextMenu?: (ev: React.MouseEvent<SVGRectElement>, idx: number) => void;
 }
 
 /**
@@ -51,6 +52,7 @@ export function GlyphEditorNodes({
   onAnchorPointerDown,
   nodeLabel,
   onActivateNode,
+  onAnchorContextMenu,
 }: GlyphEditorNodesProps) {
   return (
     <g transform="scale(1,-1)">
@@ -153,6 +155,7 @@ export function GlyphEditorNodes({
               onActivateNode(idx);
             }}
             onPointerDown={(ev) => onAnchorPointerDown(ev, idx, cmd.x!, cmd.y!)}
+            onContextMenu={(ev) => onAnchorContextMenu?.(ev, idx)}
           />
         );
       })}

@@ -15,6 +15,9 @@ import {
   Layers,
   Group,
   Ungroup,
+  SquaresIntersect,
+  SquaresSubtract,
+  SquaresUnite,
   CornerDownRight,
   Sparkles,
   FlipHorizontal2,
@@ -98,6 +101,7 @@ import {
   DEFAULT_TEXTURE_CONFIG,
   injectTextureIntoSvg,
 } from './engine/textureGenerator';
+import { combineLayers, combineProblem, type CombineOp } from '@oim-media/svg-studio/boolean';
 import {
   alignLayersToCanvas,
   bakeLayerTransform,
@@ -169,6 +173,7 @@ import {
 import {
   applyUiLocaleToDocument,
   persistUiLocale,
+  UI_COPY,
   readStoredUiLocale,
   type UiLocale,
 } from './engine/uiLocale';
@@ -1336,6 +1341,20 @@ export default function App() {
     setSelectedLayerIds([]);
   }, [applyDocMutation]);
 
+  const handleCombine = useCallback(
+    (op: CombineOp, ids = latestStateRef.current.selectedLayerIds) => {
+      const res = combineLayers(latestStateRef.current.doc, ids, op);
+      if (!res.ok) {
+        showToast(UI_COPY[uiLocale][`combineProblem_${res.problem}`]);
+        return;
+      }
+      applyDocMutation(() => res.doc, true);
+      setSelectedLayerIds([res.id]);
+      setSelectedNodeIndex(null);
+    },
+    [applyDocMutation, showToast, uiLocale]
+  );
+
   const handleConvertLayerToPath = useCallback(
     (id: string) => {
       applyDocMutation((prev) => {
@@ -2209,6 +2228,22 @@ export default function App() {
                 },
               },
             ]),
+        ...(targetIds.length > 1
+          ? (
+              [
+                ['unite', 'combineUnite', SquaresUnite],
+                ['subtract', 'combineSubtract', SquaresSubtract],
+                ['intersect', 'combineIntersect', SquaresIntersect],
+              ] as const
+            ).map(([op, label, Icon]) => ({
+              type: 'item' as const,
+              id: `ctx-combine-${op}`,
+              label: UI_COPY[uiLocale][label],
+              icon: <Icon className="w-3.5 h-3.5" />,
+              disabled: combineProblem(doc, targetIds) !== null,
+              onSelect: () => handleCombine(op, targetIds),
+            }))
+          : []),
         ...(canConvertToPath
           ? [
               {
@@ -2447,6 +2482,8 @@ export default function App() {
     handleFitViewBoxToContent,
     handleFlipLayers,
     handleGroupSelected,
+    handleCombine,
+    uiLocale,
     handleInsertShapeAt,
     handlePasteClipboard,
     handleReorderLayer,
@@ -2644,6 +2681,7 @@ export default function App() {
           onCenterLayerPivot={handleCenterLayerPivot}
           onBakeLayerTransform={handleBakeLayerTransform}
           onConvertLayerToPath={handleConvertLayerToPath}
+          onCombine={handleCombine}
           onSwitchToNodeEdit={() => {
             setActiveTool('node');
             setSelectedNodeIndex(0);

@@ -853,9 +853,13 @@ export function bakeLayerTransform(
     const piv = layer.pivot ?? { x: box.cx, y: box.cy };
     const baked = transformCommands(cmds, layer.tx, layer.ty, layer.scaleX, layer.scaleY, layer.rotation, piv.x, piv.y);
     const nextBox = computeCommandsBBox(baked);
+    // The transform scaled the outline too, unless it is told not to.
+    const sw = Number(layer.strokeWidth);
+    const scalesStroke = layer.strokeWidth && Number.isFinite(sw) && layer.vectorEffect !== 'non-scaling-stroke';
     return {
       ...layer,
       d: serializeCommandsToPath(baked, precision),
+      strokeWidth: scalesStroke ? String(roundCoord(sw * Math.sqrt(Math.abs(layer.scaleX * layer.scaleY)), 3)) : layer.strokeWidth,
       tx: 0,
       ty: 0,
       scaleX: 1,

@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- SVG Studio: two or more shapes can be united, subtracted or intersected into one editable path (`@oim-media/svg-studio/boolean`). Baking a scaled layer into its nodes scales its outline too; it kept the old width.
+
 ## 1.52.1
 
 Published for the Android and Flutter SDKs; the npm packages stay at 1.52.0.

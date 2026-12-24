@@ -11,6 +11,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./boolean": "./src/boolean.ts",
     "./package.json": "./package.json"
   },
   "files": ["src", "!src/**/*.test.ts", "README.md", "LICENSE", "NOTICE"],
@@ -20,7 +21,8 @@
   },
   "dependencies": {
     "@oim-media/core": "workspace:1.52.1",
-    "opentype.js": "2.0.2"
+    "opentype.js": "2.0.2",
+    "path-bool": "1.0.5"
   },
   "devDependencies": {
     "@types/node": "^25.9.13",

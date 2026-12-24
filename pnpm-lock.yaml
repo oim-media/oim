@@ -499,6 +499,9 @@ importers:
       opentype.js:
         specifier: 2.0.2
         version: 2.0.2
+      path-bool:
+        specifier: 1.0.5
+        version: 1.0.5
     devDependencies:
       '@types/node':
         specifier: ^25.9.13

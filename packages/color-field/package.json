@@ -1,6 +1,6 @@
 {
   "name": "@oim-media/color-field",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The OIM colour picker for React: hex with alpha, eyedropper, swatches, harmonies and dynamic colour roles. Styled with Tailwind v4.",
   "author": "Xue Studios LLC",
   "homepage": "https://oim.media",

@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@fontsource/asap": "^5.3.1",
-    "@oim-media/font-studio": "workspace:0.1.1",
-    "@oim-media/svg-studio": "workspace:0.1.2",
+    "@oim-media/font-studio": "workspace:0.1.2",
+    "@oim-media/svg-studio": "workspace:0.1.3",
     "fflate": "0.8.4",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",

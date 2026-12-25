@@ -1,6 +1,6 @@
 {
   "name": "@oim-media/font-studio",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "OIM Font Studio engine: design, validate, preview, and export original OpenType display fonts. DOM-free.",
   "author": "Xue Studios LLC",
   "homepage": "https://oim.media",
@@ -31,7 +31,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@oim-media/svg-studio": "workspace:0.1.2",
+    "@oim-media/svg-studio": "workspace:0.1.3",
     "fflate": "0.8.4",
     "opentype.js": "2.0.2",
     "path-bool": "1.0.5",

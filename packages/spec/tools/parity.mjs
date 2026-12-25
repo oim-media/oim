@@ -27,8 +27,8 @@ export const runParity = ({
   rendersDir,
   renderer,
   outDir,
-  goldenDir = path.join(HERE, '..', 'vectors', 'golden'),
-  vectorsDir = path.join(HERE, '..', 'vectors'),
+  goldenDir = path.join(HERE, '..', 'vectors-2', 'golden'),
+  vectorsDir = path.join(HERE, '..', 'vectors-2'),
 }) => {
   const failures = [], lines = [];
   const vectors = names(vectorsDir, '.oim.png');
@@ -87,7 +87,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     console.error('usage: parity.mjs <renders-dir> --renderer <name> [--out <diff-dir>] [--golden-dir <dir>] [--vectors-dir <dir>]');
     process.exit(2);
   }
-  // The 2.0 painters are gated by the 2.0 goldens (vectors-2/golden), not by the 1.x ones.
+  // The default is the 2.0 set, the one every painter is gated by; the 1.x goldens are only in the repository.
   const dirs = Object.fromEntries([['goldenDir', flag('--golden-dir')], ['vectorsDir', flag('--vectors-dir')]].filter(([, v]) => v));
   const { failures, lines } = runParity({ rendersDir, renderer, outDir: flag('--out'), ...dirs });
   lines.forEach((l) => console.log(l));

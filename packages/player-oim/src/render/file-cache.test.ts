@@ -51,6 +51,19 @@ describe("file-cache", () => {
     await expect(fileCache.getBlob("/c.oim")).resolves.toBeInstanceOf(Blob);
   });
 
+  it("a file that is not there is asked for once per load, and again later", async () => {
+    global.fetch = vi.fn(() => Promise.resolve({ ok: false, status: 404 } as any));
+    expect(await fileCache.sniff("/gone.oim")).toBeNull();
+    await expect(fileCache.getBlob("/gone.oim")).rejects.toThrow("HTTP 404");
+    expect((global.fetch as any).mock.calls.length).toBe(1);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 2100);
+    servir();
+    await expect(fileCache.getBlob("/gone.oim")).resolves.toBeInstanceOf(Blob);
+    await fileCache.getBlob("/gone.oim");
+    expect((global.fetch as any).mock.calls.length).toBe(1);
+    vi.restoreAllMocks();
+  });
+
   it("a verification that fails (not a rejection) is retried", async () => {
     const mala = vi.fn(async () => { throw new Error("boom"); });
     await expect(fileCache.getVerified("/d.oim", mala)).rejects.toThrow("boom");

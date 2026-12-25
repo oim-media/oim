@@ -36,6 +36,18 @@ file under a 55 KB budget.
 <oim-player src="/art/poster.oim.png" lang="en" fit="cover" placeholder="/art/poster-thumb.jpg"></oim-player>
 ```
 
+Content inside the element shows when the work cannot load, as in `<video>`. Put the
+script with `async`, so that a slow server never holds your page back:
+
+```html
+<script async src="https://cdn.oim.media/player/v1/oim-player.js"></script>
+<oim-player src="/art/poster.oim.png"><img src="/art/poster-thumb.jpg" alt="Summer poster"></oim-player>
+```
+
+An altered file shows its warning instead. Serve the page over `https`: over plain `http`
+browsers cannot check the signature, so the work is not composed and the content inside
+shows (with none, the picture of the work). `localhost` works.
+
 `src` is required. Anything the element reads as an attribute can also be set
 through the JS API below.
 

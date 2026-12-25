@@ -360,6 +360,8 @@ export class ImageEngine extends EngineShell {
           injectStyles(shadow);
           const box = shadow.querySelector('.oim-player-error') as HTMLElement | null;
           if (box) box.textContent = playerString('tampered', self.lang);
+        } else {
+          self._showFallback(shadow);
         }
         host.dispatchEvent(new CustomEvent('error', { detail: err }));
         throw err;
@@ -371,9 +373,17 @@ export class ImageEngine extends EngineShell {
       if (errorDiv) {
         errorDiv.textContent = playerString('loadError', this.lang) + err.message;
       }
+      this._showFallback(shadow);
       host.dispatchEvent(new CustomEvent('error', { detail: err }));
       return false;
     }
+  }
+
+  /** A work that cannot load shows what the page put inside the element, as <video> does. */
+  _showFallback(shadow: ShadowRoot): void {
+    if (this.host.children.length > 0) shadow.innerHTML = '<slot></slot>';
+    // Nothing inside, and nothing to check the signature with: like an unsigned file, only its picture.
+    else if (!canVerify()) this._viewport?.classList.add('oim-viewport--poster');
   }
 
   async _verifyMainThread(blob: Blob): Promise<VerifyResult> {
@@ -438,6 +448,7 @@ export class ImageEngine extends EngineShell {
   }
 
   async _verify(blob: Blob): Promise<VerifyResult> {
+    if (!canVerify()) throw new Error('Signatures can only be checked over https');
     if (typeof Worker === 'undefined') {
       return this._verifyMainThread(blob);
     }
@@ -861,6 +872,9 @@ export default ImageEngine;
 
 /** Longest wait for the base before reading the file anyway. */
 const BASE_WAIT_MS = 8000;
+
+/** Browsers leave `crypto.subtle` out of pages served over plain http (localhost apart). */
+const canVerify = (): boolean => !!globalThis.crypto?.subtle;
 
 export function baseArrived(img: HTMLImageElement | null, src: Blob | string): Promise<void> {
   if (typeof src !== 'string' || !img || img.complete) return Promise.resolve();

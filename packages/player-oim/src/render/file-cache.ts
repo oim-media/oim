@@ -20,10 +20,14 @@ export type VerifyResult = VerifiedFile | RefusedFile;
 interface Entry {
   blob?: Promise<Blob>; verified?: Promise<VerifyResult>;
   bytes: number; lastUsed: number; pending: number;
+  /** When the server last said the file is not there. */
+  missingAt?: number;
 }
 
 const MAX_ENTRIES = 20;
 const MAX_BYTES = 50 * 1024 * 1024;
+// One load asks for the file twice (its type, then its content): a missing file is asked for once.
+const MISSING_MS = 2000;
 
 const byUrl = new Map<string, Entry>();
 const byBlob = new WeakMap<Blob, Entry>();
@@ -75,13 +79,14 @@ export const fileCache = {
   getBlob(src: string | Blob): Promise<Blob> {
     if (typeof src !== "string") return Promise.resolve(src);
     const e = entryFor(src);
+    if (e.missingAt && Date.now() - e.missingAt > MISSING_MS) { delete e.missingAt; delete e.blob; }
     if (!e.blob) {
       fetches++;
       e.pending++;
       evict();
-      e.blob = fetch(src).then((res) => { if (!res.ok) throw new Error("HTTP " + res.status); return res.blob(); })
+      e.blob = fetch(src).then((res) => { if (res.status === 404 || res.status === 410) e.missingAt = Date.now(); if (!res.ok) throw new Error("HTTP " + res.status); return res.blob(); })
         .then((b) => { e.bytes = b.size; e.lastUsed = ++tick; evict(); return b; })
-        .catch((err) => { dropUrl(src, "blob"); throw err; })
+        .catch((err) => { if (!e.missingAt) dropUrl(src, "blob"); throw err; })
         .finally(() => { e.pending--; });
     }
     return e.blob;

@@ -387,7 +387,8 @@ pnpm --filter @oim-media/core test
 
 The metadata vectors cannot see pixels: two renderers can read the same JSON and paint it differently.
 Every vector therefore also has a golden: `vectors/golden/<vector>.web.png`, rendered by the web player,
-which is the reference renderer.
+which is the reference renderer. The 1.x goldens are in the repository, not in the npm package; `tools/parity.mjs`
+compares with the 2.0 ones (`vectors-2/golden`) unless `--golden-dir` and `--vectors-dir` say otherwise.
 
 **Procedure.** 800 px wide; height `round(800 × h / w)` from the vector's PNG header; device pixel ratio 1;
 animations disabled; white background; host font `sans-serif` for text that names no family. Goldens

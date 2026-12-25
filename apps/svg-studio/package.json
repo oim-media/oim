@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@oim-media/core": "workspace:1.52.3",
-    "@oim-media/svg-studio": "workspace:0.1.2",
+    "@oim-media/svg-studio": "workspace:0.1.3",
     "lucide-react": "^1.87.0",
     "opentype.js": "2.0.2",
     "react": "^19.3.1",

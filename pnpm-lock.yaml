@@ -24,10 +24,10 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@oim-media/font-studio':
-        specifier: workspace:0.1.1
+        specifier: workspace:0.1.2
         version: link:../../packages/font-studio
       '@oim-media/svg-studio':
-        specifier: workspace:0.1.2
+        specifier: workspace:0.1.3
         version: link:../../packages/svg-studio
       fflate:
         specifier: 0.8.4
@@ -278,7 +278,7 @@ importers:
   packages/font-studio:
     dependencies:
       '@oim-media/svg-studio':
-        specifier: workspace:0.1.2
+        specifier: workspace:0.1.3
         version: link:../svg-studio
       fflate:
         specifier: 0.8.4

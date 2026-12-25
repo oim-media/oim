@@ -3,7 +3,7 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.52.3
 
 - Player: when a work cannot load, what the page put inside `<oim-player>` shows in its place (an `<img>`, for example), as in `<video>`. It left an empty box. An altered file still shows its warning and nothing else.
 - Player: a page served over plain `http` gives the browser no way to check the signature, and the work came out blank. It shows the content inside the element, or the work's own picture, and the console says that the page needs `https`.

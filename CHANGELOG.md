@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- `@oim-media/svg-studio` 0.1.3: carries the shape operations of 1.52.2 (`./boolean`) and leaves its test font out of the package.
+
 ## 1.52.3
 
 - Player: when a work cannot load, what the page put inside `<oim-player>` shows in its place (an `<img>`, for example), as in `<video>`. It left an empty box. An altered file still shows its warning and nothing else.

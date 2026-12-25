@@ -307,8 +307,9 @@ lists the steps.
 
 ### Visual conformance
 
-Each vector also has a golden rendered by the web player, `vectors/golden/<vector>.web.png`,
-and every other renderer is compared with it pixel by pixel. Procedure, metric and threshold:
+Each vector also has a golden rendered by the web player, `vectors-2/golden/<vector>.web.png`,
+and every other renderer is compared with it pixel by pixel. The goldens of the 1.x vectors
+(`vectors/golden`) are in the repository, not in the npm package. Procedure, metric and threshold:
 [`CANONICAL_SPEC.md`](CANONICAL_SPEC.md) section 9.1.
 
 ```bash
@@ -319,7 +320,7 @@ pnpm --filter @oim-media/spec parity <dir> --renderer flutter --out <diff-dir>
 CI runs it in the `parity` job, on the same runner as `test`. A self-hosted runner
 (`vars.CI_RUNNER`) needs, once, with sudo: `sudo apt install unzip` (Flutter) and
 `pnpm --filter @oim-media/spec exec playwright install-deps chromium` (Chromium's system libraries).
-Known differences live in `vectors/golden/exceptions.json`, one entry per renderer and vector with
+Known differences live in `vectors-2/golden/exceptions.json`, one entry per renderer and vector with
 its reason; remove the entry in the same change that fixes the renderer.
 
 ## Precedent

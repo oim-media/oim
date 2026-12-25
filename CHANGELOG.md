@@ -3,6 +3,14 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Player: when a work cannot load, what the page put inside `<oim-player>` shows in its place (an `<img>`, for example), as in `<video>`. It left an empty box. An altered file still shows its warning and nothing else.
+- Player: a page served over plain `http` gives the browser no way to check the signature, and the work came out blank. It shows the content inside the element, or the work's own picture, and the console says that the page needs `https`.
+- Player: a file that is not there (404) is downloaded once less per load.
+- `@oim-media/spec`: the package no longer carries the 1.x golden images, most of them equal to the 2.0 ones. They stay in the repository. `tools/parity.mjs` compares with the 2.0 goldens by default.
+- `@oim-media/color-field`: its tests are no longer in the published package.
+
 ## 1.52.2
 
 - SVG Studio: two or more shapes can be united, subtracted or intersected into one editable path (`@oim-media/svg-studio/boolean`). Baking a scaled layer into its nodes scales its outline too; it kept the old width.

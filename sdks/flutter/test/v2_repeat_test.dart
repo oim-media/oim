@@ -4,11 +4,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oim_flutter/src/v2/v2_adapter.dart';
 
-Map _anim(Map<String, dynamic> a) => ((normalizeV2Metadata({
+Map _anim(Map<String, dynamic> a) => _anims([a]);
+
+Map _anims(List<Map<String, dynamic>> all) => ((normalizeV2Metadata({
       'oim': '2.0',
       'canvas': {'width': 100, 'height': 100},
       'layers': [
-        {'id': 'a', 'type': 'shape', 'box': {'x': 0, 'y': 0, 'width': 10, 'height': 10}, 'animations': [a]},
+        {'id': 'a', 'type': 'shape', 'box': {'x': 0, 'y': 0, 'width': 10, 'height': 10}, 'animations': all},
       ],
     })['slots'] as List).first['style'] as Map)['animation'] as Map;
 
@@ -21,6 +23,22 @@ void main() {
     expect(_anim({'on': 'load', 'duration': 1000, 'tracks': _spin})['repeat'], 'once');
     expect(_anim({'on': 'load', 'repeat': 'forever', 'duration': 1000, 'tracks': _spin})['repeat'], 'forever');
     expect(_anim({'on': 'loop', 'duration': 1000, 'tracks': _spin})['repeat'], 'forever');
+  });
+
+  test('a loop behind an entrance keeps both, and a wait is read', () {
+    const slide = [
+      {'property': 'y', 'keyframes': [{'t': 0, 'v': 40}, {'t': 1, 'v': 0}]},
+    ];
+    final enter = {'on': 'load', 'repeat': 'once', 'duration': 1000, 'tracks': slide};
+    final loop = {'on': 'load', 'repeat': 'forever', 'duration': 2000, 'delay': 1000, 'tracks': _spin};
+    final both = _anims([enter, loop]);
+    expect([both['repeat'], both['duration']], ['once', 1.0]);
+    expect([both['then']['repeat'], both['then']['duration'], both['then']['delay']], ['forever', 2.0, 1.0]);
+    expect(_anim(loop)['delay'], 1.0);
+    // Any other mix: the last one, as before.
+    final pressed = _anims([enter, loop, {...enter, 'on': 'press'}]);
+    expect([pressed['then'], pressed['trigger']], [null, 'action']);
+    expect(_anims([loop, enter])['then'], null);
   });
 
   test('press waits for a tap on the layer itself', () {

@@ -42,9 +42,23 @@ List<Map<String, dynamic>>? loopPresetKeyframes(String name, double d) {
 
 const _loopDefaults = {'pulse': 2.0, 'float': 3.0, 'bounce': 1.2, 'spin': 4.0};
 
+/// A controller's value as the seconds since it started.
+class _Clock extends Simulation {
+  @override
+  double x(double time) => time;
+  @override
+  double dx(double time) => 1;
+  @override
+  bool isDone(double time) => false;
+}
+
 class OimMotion extends StatefulWidget {
   final Map<String, dynamic> animation;
   final bool disableAnimations;
+
+  /// Logical pixels per design pixel: keyframes move and blur in the design's.
+  final double unit;
+
   /// Bumped by each `play` action aimed at the layer: the animation runs once from its start.
   final int playCount;
   final Widget child;
@@ -52,6 +66,7 @@ class OimMotion extends StatefulWidget {
     super.key,
     required this.animation,
     required this.disableAnimations,
+    this.unit = 1,
     this.playCount = 0,
     required this.child,
   });
@@ -60,11 +75,14 @@ class OimMotion extends StatefulWidget {
   State<OimMotion> createState() => _OimMotionState();
 }
 
-class _OimMotionState extends State<OimMotion> with SingleTickerProviderStateMixin {
+class _OimMotionState extends State<OimMotion> with TickerProviderStateMixin {
   AnimationController? _controller;
   List<Map<String, dynamic>> _frames = const [];
   double _duration = 0;
   double _delay = 0;
+
+  /// The loop that starts behind the entrance. With it, one clock times both, so they cannot drift.
+  Map<String, dynamic>? _then;
   bool _hovered = false;
   Timer? _delayTimer;
 
@@ -89,7 +107,8 @@ class _OimMotionState extends State<OimMotion> with SingleTickerProviderStateMix
 
   /// A `play` action: the keyframes once from the start (web `_playTimeline`).
   void _play() {
-    if (widget.disableAnimations || _frames.isEmpty || _duration <= 0) return;
+    // An entrance with a loop behind it starts on its own; nothing plays it again, as on the web.
+    if (widget.disableAnimations || _frames.isEmpty || _duration <= 0 || _then != null) return;
     _delayTimer?.cancel();
     final c = _controller ??= AnimationController(vsync: this, duration: Duration(microseconds: (_duration * 1e6).round()));
     // As the web's toggle: once runs forward then back; forever loops, then eases back to rest.
@@ -113,6 +132,7 @@ class _OimMotionState extends State<OimMotion> with SingleTickerProviderStateMix
 
   void _setup() {
     _frames = const [];
+    _then = null;
     if (widget.disableAnimations) return;
     final anim = widget.animation;
     final kfs = anim['keyframes'];
@@ -124,6 +144,12 @@ class _OimMotionState extends State<OimMotion> with SingleTickerProviderStateMix
       _frames = kfs.cast<Map<String, dynamic>>();
       // `trigger: "action"` rests on the first keyframe until a play action.
       if (anim['trigger'] == 'action') return;
+      _delay = (anim['delay'] as num?)?.toDouble() ?? 0;
+      _then = anim['then'] as Map<String, dynamic>?;
+      if (_then != null) {
+        _controller = AnimationController.unbounded(vsync: this)..animateWith(_Clock());
+        return;
+      }
     } else {
       final loop = anim['loop'];
       if (loop is! String || !_loopDefaults.containsKey(loop)) return;
@@ -154,17 +180,27 @@ class _OimMotionState extends State<OimMotion> with SingleTickerProviderStateMix
     super.dispose();
   }
 
-  double get _time => (_controller?.value ?? 0) * _duration;
+  KeyframeState get _state {
+    final at = _controller?.value ?? 0;
+    final then = _then;
+    if (then == null) return sampleKeyframes(_frames, _duration, at * _duration);
+    final entrance = sampleKeyframes(_frames, _duration, at - _delay);
+    final since = at - (then['delay'] as double);
+    final turn = then['duration'] as double;
+    return since < 0 || turn <= 0 ? entrance : overlayKeyframes(entrance, then['keyframes'] as List<Map<String, dynamic>>, turn, since % turn);
+  }
 
   Widget _paint(KeyframeState s, Widget child) {
+    // The named loops move in screen pixels, like the web's CSS ones.
+    final unit = widget.animation['keyframes'] is List ? widget.unit : 1.0;
     var w = s.ts == null && s.te == null ? child : OimTrimScope(start: s.ts, end: s.te, child: child);
     if (s.b > 0) {
-      w = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: s.b, sigmaY: s.b, tileMode: TileMode.decal), child: w);
+      w = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: s.b * unit, sigmaY: s.b * unit, tileMode: TileMode.decal), child: w);
     }
     final o = s.o.clamp(0.0, 1.0);
     if (o < 1) w = Opacity(opacity: o, child: w);
     final m = Matrix4.identity()
-      ..translateByDouble(s.x, s.y, 0, 1)
+      ..translateByDouble(s.x * unit, s.y * unit, 0, 1)
       ..rotateZ(s.r * math.pi / 180)
       ..scaleByDouble(s.s, s.s, 1, 1);
     return Transform(alignment: Alignment.center, transform: m, child: w);
@@ -203,7 +239,7 @@ class _OimMotionState extends State<OimMotion> with SingleTickerProviderStateMix
       final c = _controller;
       w = c == null
           ? _paint(sampleKeyframes(_frames, _duration, 0), w)
-          : AnimatedBuilder(animation: c, child: w, builder: (_, child) => _paint(sampleKeyframes(_frames, _duration, _time), child!));
+          : AnimatedBuilder(animation: c, child: w, builder: (_, child) => _paint(_state, child!));
     }
     return _hover(w);
   }

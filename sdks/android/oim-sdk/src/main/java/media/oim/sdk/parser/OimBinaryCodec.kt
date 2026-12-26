@@ -1550,6 +1550,14 @@ object OimBinaryCodec {
                     repeat = if (isLoop) "forever" else "once",
                     press = on == "press"
                 )
+                // shortcut: one entrance and one loop play together; of any other mix one stays, until a file needs more.
+                val behindEntrance = isLoop && candidate.trigger == "load" && keyframes.isNotEmpty() &&
+                    !primarySpec.loop && primarySpec.trigger == "load" && primarySpec.keyframes.isNotEmpty()
+                if (primarySpec.then != null) continue
+                if (behindEntrance) {
+                    primarySpec = primarySpec.copy(then = candidate)
+                    continue
+                }
                 if (!hasTrackOrLoopSpec || (isLoop && !primarySpec.loop) || (keyframes.isNotEmpty() && primarySpec.keyframes.isEmpty())) {
                     primarySpec = candidate
                     hasTrackOrLoopSpec = true

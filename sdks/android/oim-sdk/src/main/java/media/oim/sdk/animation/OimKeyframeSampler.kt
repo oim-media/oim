@@ -5,6 +5,7 @@
  */
 package media.oim.sdk.animation
 
+import media.oim.sdk.model.OimAnimationSpec
 import media.oim.sdk.model.OimKeyframe
 import kotlin.math.max
 import kotlin.math.min
@@ -136,6 +137,29 @@ object OimKeyframeSampler {
             b = bVal.toFloat(),
             ts = tsFrames.takeIf { it.isNotEmpty() }?.let { sampleChannel(it, doubleArrayOf(0.0), p)[0].toFloat() },
             te = teFrames.takeIf { it.isNotEmpty() }?.let { sampleChannel(it, doubleArrayOf(1.0), p)[0].toFloat() }
+        )
+    }
+
+    /**
+     * [under] with the loop behind an entrance on top, [elapsedSec] after both were due to start. As in
+     * WAAPI, it takes over the properties its frames state and leaves the rest alone; while it waits, nothing.
+     */
+    fun overlayLoop(under: KeyframeState, loop: OimAnimationSpec, elapsedSec: Double): KeyframeState {
+        val sinceSec = elapsedSec - loop.delayMs / 1000.0
+        val turnSec = loop.durationMs / 1000.0
+        if (sinceSec < 0.0 || turnSec <= 0.0) return under
+        val top = sampleKeyframes(loop.keyframes, turnSec, sinceSec % turnSec)
+        fun states(pick: (OimKeyframe) -> Double?) = loop.keyframes.any { pick(it) != null }
+        val moves = states { it.x } || states { it.y }
+        return KeyframeState(
+            x = if (moves) top.x else under.x,
+            y = if (moves) top.y else under.y,
+            r = if (states { it.r }) top.r else under.r,
+            s = if (states { it.s }) top.s else under.s,
+            o = if (states { it.o }) top.o else under.o,
+            b = if (states { it.b }) top.b else under.b,
+            ts = top.ts ?: under.ts,
+            te = top.te ?: under.te
         )
     }
 }

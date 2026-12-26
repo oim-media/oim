@@ -105,3 +105,21 @@ KeyframeState sampleKeyframes(List<Map<String, dynamic>> keyframes, double durat
     te: track('te', 1),
   );
 }
+
+/// [under] with a later animation at [time] on top: as in WAAPI, it takes over the
+/// properties its frames state and leaves the rest alone.
+KeyframeState overlayKeyframes(KeyframeState under, List<Map<String, dynamic>> keyframes, double duration, double time) {
+  final top = sampleKeyframes(keyframes, duration, time);
+  bool states(String key) => keyframes.any((kf) => kf[key] is num);
+  final moves = states('x') || states('y');
+  return KeyframeState(
+    x: moves ? top.x : under.x,
+    y: moves ? top.y : under.y,
+    r: states('r') ? top.r : under.r,
+    s: states('s') ? top.s : under.s,
+    o: states('o') ? top.o : under.o,
+    b: states('b') ? top.b : under.b,
+    ts: top.ts ?? under.ts,
+    te: top.te ?? under.te,
+  );
+}

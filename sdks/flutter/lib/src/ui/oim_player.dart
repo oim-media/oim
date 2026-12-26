@@ -869,7 +869,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     var w = child;
     final anim = style['animation'];
     if (anim is Map<String, dynamic>) {
-      w = OimMotion(animation: anim, disableAnimations: widget.disableAnimations, playCount: _plays[id] ?? 0, child: w);
+      w = OimMotion(animation: anim, disableAnimations: widget.disableAnimations, unit: _unit, playCount: _plays[id] ?? 0, child: w);
       // `on: "press"`: a tap on the layer itself plays it, a second one undoes it.
       if (anim['press'] == true && widget.isInteractive) {
         w = GestureDetector(
@@ -1197,8 +1197,9 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
 
     // Default rectangle. A dashed, dotted or trimmed stroke is drawn as a path (a Border cannot be cut);
     // a trim track makes it one even while untrimmed at rest, as the web prepares the outline.
-    final tracksTrim = style['animation'] is Map &&
-        ((style['animation'] as Map)['keyframes'] as List?)?.any((k) => k is Map && (k['ts'] != null || k['te'] != null)) == true;
+    final motion = style['animation'] is Map ? style['animation'] as Map : const {};
+    final tracksTrim = [motion, motion['then']].any((m) =>
+        m is Map && (m['keyframes'] as List?)?.any((k) => k is Map && (k['ts'] != null || k['te'] != null)) == true);
     final dashed = isDashed || isDotted || trimStart > 0 || trimEnd < 1 || tracksTrim;
     final outline = dashed && borderWidth > 0 && borderColor != null
         ? Builder(builder: (context) {

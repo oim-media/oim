@@ -353,7 +353,7 @@ export class ImageEngine extends EngineShell {
           OIMRegistry.requestRender(self, blob, src, resolve2, reject2);
         });
       }).catch((err) => {
-        console.error('[OimPlayer::ImageEngine]', err);
+        console.error('[OimPlayer]', err);
         if (String(err && err.message).indexOf(ALTERED_FILE_ERROR) === 0) {
           // An altered file is not shown. The base image was painted before
           // verification, for fast progressive loading, so it has to go now.
@@ -368,7 +368,7 @@ export class ImageEngine extends EngineShell {
         throw err;
       });
     } catch (err: any) {
-      console.error('[OimPlayer::ImageEngine]', err);
+      console.error('[OimPlayer]', err);
       shadow.innerHTML = '<div class="oim-player-error" part="error"></div>';
       const errorDiv = shadow.querySelector('.oim-player-error') as HTMLElement;
       if (errorDiv) {
@@ -555,7 +555,7 @@ export class ImageEngine extends EngineShell {
       }
       return this._applyVerified(v);
     } catch (err) {
-      console.error('[OimPlayer::ImageEngine]', err);
+      console.error('[OimPlayer]', err);
       throw err;
     }
   }

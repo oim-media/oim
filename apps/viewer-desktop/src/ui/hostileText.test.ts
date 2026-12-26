@@ -42,8 +42,9 @@ describe("text from a file or the server is never markup", () => {
 
   it("in the library, which shows the loading veil on the card alone", async () => {
     const item = { id: HOSTILE, title: HOSTILE, media_url: `https://x/${HOSTILE}`, thumbnail_url: "", aspect_ratio: HOSTILE, type: "image", created_at: "2026-11-06T12:00:00Z" };
-    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
-      String(url).includes("showcase") ? Response.json({ items: [item, { ...item, id: "b" }], next_cursor: null }) : new Promise(() => {})));
+    const fetched = vi.fn(async (url: string) =>
+      String(url).includes("showcase") ? Response.json({ items: [item, { ...item, id: "b" }], next_cursor: null }) : new Promise(() => {}));
+    vi.stubGlobal("fetch", fetched);
     const container = document.createElement("div");
     await new LibraryModal(container, { onSelectItem: () => {} }, "en").open();
     const cards = container.querySelectorAll<HTMLElement>(".library-card");
@@ -53,5 +54,7 @@ describe("text from a file or the server is never markup", () => {
     cards[0].click();
     expect(container.querySelectorAll(".card-loading").length).toBe(1);
     expect(container.querySelector(".library-card")).toBe(cards[0]);
+    // The download starts after the click returns; the test must not end before it takes the stub.
+    await vi.waitFor(() => expect(fetched.mock.lastCall?.[0]).toBe(item.media_url));
   });
 });

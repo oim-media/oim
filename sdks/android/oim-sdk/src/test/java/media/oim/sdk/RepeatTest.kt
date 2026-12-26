@@ -43,8 +43,9 @@ class RepeatTest {
         assertEquals(40.0, both.keyframes.first().y!!, 0.0)
         assertTrue(both.then!!.loop)
         assertEquals(listOf(2000, 1000), listOf(both.then!!.durationMs, both.then!!.delayMs))
+        // Whichever comes first in the file.
+        assertEquals(both, anim("$loop,$enter"))
         // Any other mix keeps one, as before.
-        assertNull(anim("$loop,$enter").then)
         assertNull(anim("$enter,$enter").then)
         assertFalse(anim("$enter,$loop,${loop.replace("load", "press")}").press)
     }

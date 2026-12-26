@@ -868,7 +868,9 @@ object OimBinaryCodec {
      */
     private fun rotateGroupChildren(
         out: MutableList<OimLayer>, from: Int, box: JSONObject?,
-        groupX: Double, groupY: Double, canvasWidth: Int, canvasHeight: Int
+        groupX: Double, groupY: Double, canvasWidth: Int, canvasHeight: Int,
+        /** The groups from this depth on sit inside this one: their centres turn with it. */
+        depth: Int
     ) {
         val deg = box?.optDouble("rotation", 0.0)?.takeIf { !it.isNaN() } ?: 0.0
         if (deg % 360.0 == 0.0 || from >= out.size) return
@@ -890,7 +892,13 @@ object OimBinaryCodec {
             out[i] = l.copy(
                 x = (nx - w / 2.0 + l.anchorX * w) / cw * 100.0,
                 y = (ny - h / 2.0 + l.anchorY * h) / ch * 100.0,
-                rotationDeg = l.rotationDeg + deg
+                rotationDeg = l.rotationDeg + deg,
+                groups = l.groups.mapIndexed { g, ref ->
+                    if (g < depth) ref else ref.copy(
+                        centerX = gcx + (ref.centerX - gcx) * cos - (ref.centerY - gcy) * sin,
+                        centerY = gcy + (ref.centerX - gcx) * sin + (ref.centerY - gcy) * cos
+                    )
+                }
             )
         }
     }
@@ -960,6 +968,7 @@ object OimBinaryCodec {
             }
             val children = lObj.optJSONArray("children")
             if (children != null) {
+                val groupAnimation = parseV2AnimationsList(ownAnimations, canvasWidth).animSpec
                 for (i in 0 until children.length()) {
                     val child = children.optJSONObject(i) ?: continue
                     parseV2LayerJson(
@@ -969,19 +978,23 @@ object OimBinaryCodec {
                         resources = resources,
                         varDefaults = varDefaults,
                         outLayers = outLayers,
-                        inheritedAnimations = combinedAnimations,
+                        // How a group shows is how each child shows; the rest of its movement is the group's (OimGroupRef.animation).
+                        inheritedAnimations = combinedAnimations.filter { it.optString("on") == "enter" },
                         inheritedOpacity = effectiveOpacity,
                         groups = groups + media.oim.sdk.model.OimGroupRef(
                             id, name, visible,
                             rotationDeg = box?.optDouble("rotation", 0.0) ?: 0.0,
                             opacity = lObj.optDouble("opacity", 1.0),
-                            languages = slotLangs
+                            languages = slotLangs,
+                            animation = groupAnimation,
+                            centerX = absX + (box?.optDouble("width", 0.0) ?: 0.0) / 2.0,
+                            centerY = absY + (box?.optDouble("height", 0.0) ?: 0.0) / 2.0
                         ),
                         stated = stated
                     )
                 }
             }
-            rotateGroupChildren(outLayers, firstChild, box, absX, absY, canvasWidth, canvasHeight)
+            rotateGroupChildren(outLayers, firstChild, box, absX, absY, canvasWidth, canvasHeight, groups.size + 1)
             return
         }
 
@@ -1303,7 +1316,7 @@ object OimBinaryCodec {
             OimSlotStates(active = OimInteractiveState(actions = pressActions))
         } else null
 
-        val parsedV2Anims = parseV2AnimationsList(rawType, combinedAnimations)
+        val parsedV2Anims = parseV2AnimationsList(combinedAnimations, canvasWidth)
         val animSpec = parsedV2Anims.animSpec
 
         val textColorHex = if (kind == OimLayerKind.TEXT || kind == OimLayerKind.ARTISTIC_TEXT) {
@@ -1383,6 +1396,8 @@ object OimBinaryCodec {
                     textAnimationType = parsedV2Anims.textAnimationType,
                     textAnimationSpeed = parsedV2Anims.textAnimationSpeed,
                     textAnimationDelay = parsedV2Anims.textAnimationDelay,
+                    textAnimationIntensity = parsedV2Anims.textAnimationIntensity,
+                    typewriterCursor = parsedV2Anims.typewriterCursor,
                     shadowEnabled = shadowEnabled,
                     shadowColorHex = shadowColorHex,
                     shadowColorRole = shadowColorRole,
@@ -1428,7 +1443,9 @@ object OimBinaryCodec {
         val reveal: OimReveal?,
         val textAnimationType: String?,
         val textAnimationSpeed: Double?,
-        val textAnimationDelay: Double?
+        val textAnimationDelay: Double?,
+        val textAnimationIntensity: Double?,
+        val typewriterCursor: Boolean
     )
 
     private fun parseV2DurationMs(rawVal: Double, defaultMs: Int): Int {
@@ -1460,59 +1477,82 @@ object OimBinaryCodec {
         return null to null
     }
 
-    private fun parseV2AnimationsList(rawType: String, animations: List<JSONObject>): ParsedV2Animations {
-        if (animations.isEmpty()) {
-            return ParsedV2Animations(OimAnimationSpec(), null, null, null, null)
+    /** The frames of a reveal preset, hidden to shown (core `revealFrames`); empty for another name. */
+    private fun revealKeyframes(preset: String, durationSec: Double, canvasWidth: Int): List<OimKeyframe> {
+        val step = canvasWidth * 0.04
+        val from = when (preset) {
+            "fade", "fade-in" -> OimKeyframe(t = 0.0, o = 0.0)
+            "slide-up" -> OimKeyframe(t = 0.0, o = 0.0, y = step)
+            "slide-down" -> OimKeyframe(t = 0.0, o = 0.0, y = -step)
+            "slide-left" -> OimKeyframe(t = 0.0, o = 0.0, x = step)
+            "slide-right" -> OimKeyframe(t = 0.0, o = 0.0, x = -step)
+            "scale", "zoom-in" -> OimKeyframe(t = 0.0, o = 0.0, s = 0.92)
+            else -> return emptyList()
         }
-        val textPresets = setOf(
-            "fade-chars", "slide-up", "bounce-chars", "reveal-mask", "scale-in", "rise-words",
-            "typewriter", "wave-chars", "glitch-cyberpunk", "glitch-slice"
-        )
-        val revealPresets = setOf("fade", "fade-in", "slide-up", "slide-down", "slide-left", "slide-right", "scale", "zoom-in")
+        return listOf(from, OimKeyframe(t = durationSec, o = 1.0, x = from.x?.let { 0.0 }, y = from.y?.let { 0.0 }, s = from.s?.let { 1.0 }))
+    }
 
+    /**
+     * The frames of a named loop (core `LOOPS`); a move is in screen pixels, as on the web.
+     * `glow` animates a text shadow there: it is not played here yet.
+     */
+    private fun loopKeyframes(kind: OimAnimationKind, durationSec: Double): List<OimKeyframe> {
+        fun there(rest: OimKeyframe, far: OimKeyframe) = listOf(rest, far.copy(t = durationSec / 2), rest.copy(t = durationSec))
+        return when (kind) {
+            OimAnimationKind.PULSE -> there(OimKeyframe(t = 0.0, s = 1.0, o = 1.0), OimKeyframe(t = 0.0, s = 0.95, o = 0.8))
+            OimAnimationKind.FLOAT -> there(OimKeyframe(t = 0.0, y = 0.0), OimKeyframe(t = 0.0, y = -6.0))
+            OimAnimationKind.BOUNCE -> there(OimKeyframe(t = 0.0, y = 0.0), OimKeyframe(t = 0.0, y = -8.0))
+            OimAnimationKind.SPIN -> listOf(OimKeyframe(t = 0.0, r = 0.0), OimKeyframe(t = durationSec, r = 360.0))
+            else -> emptyList()
+        }
+    }
+
+    private fun parseV2AnimationsList(animations: List<JSONObject>, canvasWidth: Int): ParsedV2Animations {
         var primarySpec = OimAnimationSpec()
-        var hasTrackOrLoopSpec = false
+        var onAction: OimAnimationSpec? = null
         var hoverKind: String? = null
         var reveal: OimReveal? = null
         var textAnimationType: String? = null
         var textAnimationSpeed: Double? = null
         var textAnimationDelay: Double? = null
+        var textAnimationIntensity: Double? = null
+        var typewriterCursor = true
 
         for (animObj in animations) {
             val on = animObj.optString("on", "load").lowercase().trim()
+            // `loop` is the older spelling of a load that repeats forever (core `animationCycle`).
+            val trigger = if (on == "loop") "load" else on
             val target = animObj.optString("target", "").lowercase().trim()
             val presetLower = animObj.optString("preset", "").lowercase().trim()
-            val presetUpper = presetLower.uppercase()
             val params = animObj.optJSONObject("params")
             val tracksArr = animObj.optJSONArray("tracks")
             val delayMs = parseV2DelayMs(animObj.optDouble("delay", Double.NaN))
             val durationMs = parseV2DurationMs(animObj.optDouble("duration", Double.NaN), defaultV2PresetDurationMs(presetLower))
             val (topEasingKw, topBezier) = parseEasingPair(animObj.opt("easing"))
 
-            val isTextTarget = target == "chars" || target == "words" || target == "lines"
-            if ((isTextTarget || (rawType == "text" && presetLower in textPresets && on != "hover")) && on != "hover") {
-                if (textAnimationType == null) {
-                    textAnimationType = presetLower.ifBlank { "fade-chars" }
-                    val paramSpeed = params?.optDouble("speed", Double.NaN)?.takeIf { !it.isNaN() }
-                        ?: params?.optDouble("stagger", Double.NaN)?.takeIf { !it.isNaN() }
-                    val rawStagger = animObj.optDouble("stagger", Double.NaN).takeIf { !it.isNaN() }
-                        ?.let { if (it >= 10.0) it / 1000.0 else it }
-                    textAnimationSpeed = paramSpeed ?: rawStagger
-                    textAnimationDelay = delayMs / 1000.0
-                }
+            // Only a target makes it a text's: on the layer, or on another trigger, `slide-up` moves the whole layer.
+            if (target == "chars" || target == "words" || target == "lines") {
+                if (trigger != "load" || textAnimationType != null) continue
+                fun param(key: String) = params?.optDouble(key, Double.NaN)?.takeIf { it.isFinite() }
+                textAnimationType = presetLower.ifBlank { "fade-chars" }
+                // `stagger` is milliseconds and wins; `params.speed` is the same gap in seconds (chars a second for a typewriter).
+                val stagger = animObj.optDouble("stagger", Double.NaN)
+                    .takeIf { it.isFinite() && media.oim.sdk.animation.OimTextAnimator.isEntranceEffect(textAnimationType) }
+                textAnimationSpeed = stagger?.div(1000.0) ?: param("speed")
+                textAnimationDelay = delayMs / 1000.0
+                textAnimationIntensity = param("intensity")
+                typewriterCursor = params?.optBoolean("cursor", true) ?: true
                 continue
             }
 
             if (on == "hover") {
-                if (hoverKind == null && presetLower.isNotBlank()) {
-                    hoverKind = presetLower
-                }
+                if (hoverKind == null && presetLower.isNotBlank()) hoverKind = presetLower
                 continue
             }
 
-            val hasTracks = tracksArr != null && tracksArr.length() > 0
-            if ((on == "enter" || (on == "load" && !hasTracks && presetLower in revealPresets)) && reveal == null) {
-                reveal = OimReveal(
+            // `enter` is how an action shows the layer: it does not play on load.
+            if (on == "enter") {
+                if (reveal == null) reveal = OimReveal(
                     effect = when (presetLower) {
                         "fade-in" -> "fade"
                         "zoom-in" -> "scale"
@@ -1524,10 +1564,13 @@ object OimBinaryCodec {
                     easingKeyword = topEasingKw,
                     cubicBezier = topBezier
                 )
-                if (!hasTracks) continue
+                continue
             }
 
-            val kind = when (presetUpper) {
+            val hasTracks = tracksArr != null && tracksArr.length() > 0
+            val repeat = animObj.optString("repeat", "").ifBlank { if (on == "loop") "forever" else "once" }
+            val isLoop = repeat == "forever" || animObj.optBoolean("loop", false)
+            val kind = if (hasTracks || !isLoop || trigger != "load") OimAnimationKind.NONE else when (presetLower.uppercase()) {
                 "PULSE", "PULSE_GLOW" -> OimAnimationKind.PULSE
                 "FLOAT", "FLOAT_BREATHE" -> OimAnimationKind.FLOAT
                 "BOUNCE" -> OimAnimationKind.BOUNCE
@@ -1535,45 +1578,47 @@ object OimBinaryCodec {
                 "GLOW" -> OimAnimationKind.GLOW
                 else -> OimAnimationKind.NONE
             }
-            val repeat = animObj.optString("repeat", "").ifBlank { if (on == "loop") "forever" else "once" }
-            val isLoop = repeat == "forever" || animObj.optBoolean("loop", false)
-            val keyframes = parseV2AnimationTracks(if (isLoop) seamlessTracks(tracksArr) else tracksArr, durationMs / 1000.0, topEasingKw, topBezier)
-            if (hasTracks || isLoop || kind != OimAnimationKind.NONE) {
-                val candidate = OimAnimationSpec(
-                    kind = kind,
-                    hoverKind = hoverKind,
-                    durationMs = durationMs,
-                    delayMs = delayMs,
-                    loop = isLoop,
-                    keyframes = keyframes,
-                    trigger = if (on == "action" || on == "press") "action" else "load",
-                    repeat = if (isLoop) "forever" else "once",
-                    press = on == "press"
-                )
-                // shortcut: one entrance and one loop play together; of any other mix one stays, until a file needs more.
-                val behindEntrance = isLoop && candidate.trigger == "load" && keyframes.isNotEmpty() &&
-                    !primarySpec.loop && primarySpec.trigger == "load" && primarySpec.keyframes.isNotEmpty()
-                if (primarySpec.then != null) continue
-                if (behindEntrance) {
-                    primarySpec = primarySpec.copy(then = candidate)
-                    continue
-                }
-                if (!hasTrackOrLoopSpec || (isLoop && !primarySpec.loop) || (keyframes.isNotEmpty() && primarySpec.keyframes.isEmpty())) {
-                    primarySpec = candidate
-                    hasTrackOrLoopSpec = true
-                }
+            val durationSec = durationMs / 1000.0
+            val keyframes = when {
+                hasTracks -> parseV2AnimationTracks(if (isLoop) seamlessTracks(tracksArr) else tracksArr, durationSec)
+                kind != OimAnimationKind.NONE -> loopKeyframes(kind, durationSec)
+                else -> revealKeyframes(presetLower, durationSec, canvasWidth)
+            }
+            if (keyframes.isEmpty()) continue
+            val acts = trigger == "action" || trigger == "press"
+            val candidate = OimAnimationSpec(
+                kind = kind,
+                durationMs = durationMs,
+                delayMs = delayMs,
+                loop = isLoop,
+                keyframes = keyframes,
+                trigger = if (acts) "action" else "load",
+                repeat = if (isLoop) "forever" else "once",
+                press = trigger == "press",
+                easingKeyword = topEasingKw ?: if (topBezier != null) null else when {
+                    hasTracks || kind == OimAnimationKind.SPIN -> "linear"
+                    kind != OimAnimationKind.NONE -> "ease-in-out"
+                    else -> "ease-out"
+                },
+                cubicBezier = topBezier
+            )
+            // shortcut: one entrance, one loop and one action play together; of any other mix one stays, until a file needs more.
+            when {
+                acts -> onAction = onAction ?: candidate
+                primarySpec.keyframes.isEmpty() -> primarySpec = candidate
+                !isLoop && primarySpec.loop -> primarySpec = candidate.copy(then = primarySpec)
+                isLoop && !primarySpec.loop && primarySpec.then == null -> primarySpec = primarySpec.copy(then = candidate)
             }
         }
-
-        if (hoverKind != null && primarySpec.hoverKind == null) {
-            primarySpec = primarySpec.copy(hoverKind = hoverKind)
-        }
+        primarySpec = if (primarySpec.keyframes.isEmpty()) onAction ?: primarySpec else primarySpec.copy(onAction = onAction)
         return ParsedV2Animations(
-            animSpec = primarySpec,
+            animSpec = primarySpec.copy(hoverKind = hoverKind),
             reveal = reveal,
             textAnimationType = textAnimationType,
             textAnimationSpeed = textAnimationSpeed,
-            textAnimationDelay = textAnimationDelay
+            textAnimationDelay = textAnimationDelay,
+            textAnimationIntensity = textAnimationIntensity,
+            typewriterCursor = typewriterCursor
         )
     }
 
@@ -1605,12 +1650,7 @@ object OimBinaryCodec {
         return out
     }
 
-    private fun parseV2AnimationTracks(
-        tracksArr: JSONArray?,
-        durationSec: Double = 1.0,
-        defaultEasingKw: String? = null,
-        defaultCubicBezier: List<Double>? = null
-    ): List<OimKeyframe> {
+    private fun parseV2AnimationTracks(tracksArr: JSONArray?, durationSec: Double): List<OimKeyframe> {
         if (tracksArr == null || tracksArr.length() == 0) return emptyList()
         val safeDurationSec = durationSec.coerceAtLeast(0.05)
         data class TrackPoint(
@@ -1695,8 +1735,8 @@ object OimBinaryCodec {
                 b = blur,
                 ts = trimS,
                 te = trimE,
-                easingKeyword = easingKw ?: defaultEasingKw,
-                cubicBezier = cubicBezier ?: defaultCubicBezier
+                easingKeyword = easingKw,
+                cubicBezier = cubicBezier
             )
         }
     }

@@ -267,7 +267,7 @@ class GeoShapePainter extends CustomPainter {
   final bool isDashed;
   final bool isDotted;
   /// SVG `stroke-linejoin`: an icon's `round` keeps its points from growing miter spikes.
-  final StrokeJoin strokeJoin;
+  final StrokeJoin? strokeJoin;
   /// `strokeCap`; unset keeps round dots and butt ends.
   final StrokeCap? strokeCap;
   /// `strokeDash` of a dashed stroke as dash and gap in px; unset uses the default rhythm.
@@ -276,6 +276,11 @@ class GeoShapePainter extends CustomPainter {
   final double blurSigma;
   /// The share of the outline the stroke draws (`geometry.trim`).
   final double trimStart, trimEnd;
+  /// A 2.0 catalogue figure (core `presetPath`): drawn half its stroke inside the box, so the stroke stays in it,
+  /// with round caps and joins and dashes of 6,4 (2,3 dotted) canvas px unless the stroke says otherwise.
+  final bool inside;
+  /// One canvas px on screen.
+  final double unit;
 
   const GeoShapePainter({
     this.drawing,
@@ -286,25 +291,28 @@ class GeoShapePainter extends CustomPainter {
     this.borderWidth = 0.0,
     this.isDashed = false,
     this.isDotted = false,
-    this.strokeJoin = StrokeJoin.miter,
+    this.strokeJoin,
     this.strokeCap,
     this.dash,
     this.blurSigma = 0,
     this.trimStart = 0,
     this.trimEnd = 1,
+    this.inside = false,
+    this.unit = 1,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    // The web draws the shape in an <svg> the size of its box, which clips what sticks out (stroke points);
-    // a blurred shape keeps its halo, which the web paints outside the box.
-    if (blurSigma == 0) canvas.clipRect(Offset.zero & size);
+    // A 1.x figure is cut by its box (stroke points); a blurred one keeps its halo.
+    if (blurSigma == 0 && !inside) canvas.clipRect(Offset.zero & size);
+    final strokes = borderWidth > 0 && borderColor != null && borderColor != const Color(0x00000000);
+    final inset = inside && strokes ? math.min(borderWidth / 2, size.shortestSide / 4) : 0.0;
     final path = buildShapePath(
       drawing: drawing,
       svgPath: svgPath,
-      size: size,
+      size: Size(size.width - 2 * inset, size.height - 2 * inset),
       viewBox: viewBox,
-    );
+    ).shift(Offset(inset, inset));
 
     final fillable = drawing is PathDrawing ? (drawing as PathDrawing).fillable : true;
 
@@ -318,13 +326,13 @@ class GeoShapePainter extends CustomPainter {
     }
 
     // 2. Stroke
-    if (borderWidth > 0 && borderColor != null && borderColor != const Color(0x00000000)) {
+    if (strokes) {
       final strokePaint = Paint()
         ..color = borderColor!
         ..style = PaintingStyle.stroke
         ..strokeWidth = borderWidth
-        ..strokeCap = strokeCap ?? (isDotted ? StrokeCap.round : StrokeCap.butt)
-        ..strokeJoin = strokeJoin;
+        ..strokeCap = strokeCap ?? (inside || isDotted ? StrokeCap.round : StrokeCap.butt)
+        ..strokeJoin = strokeJoin ?? (inside ? StrokeJoin.round : StrokeJoin.miter);
       if (blurSigma > 0) strokePaint.maskFilter = MaskFilter.blur(BlurStyle.normal, blurSigma);
 
       final dashed = isDashed || isDotted;
@@ -334,8 +342,8 @@ class GeoShapePainter extends CustomPainter {
         for (final piece in strokePieces(path,
             start: trimStart,
             end: trimEnd,
-            dash: !dashed ? null : isDashed && dash != null ? dash![0] : (isDotted ? borderWidth : borderWidth * 3),
-            gap: isDashed && dash != null ? dash![1] : borderWidth * 2)) {
+            dash: !dashed ? null : dash?[0] ?? (inside ? (isDotted ? 2 : 6) * unit : (isDotted ? borderWidth : borderWidth * 3)),
+            gap: dash?[1] ?? (inside ? (isDotted ? 3 : 4) * unit : borderWidth * 2))) {
           canvas.drawPath(piece, strokePaint);
         }
       }
@@ -355,6 +363,8 @@ class GeoShapePainter extends CustomPainter {
       oldDelegate.borderWidth != borderWidth ||
       oldDelegate.isDashed != isDashed ||
       oldDelegate.isDotted != isDotted ||
+      oldDelegate.inside != inside ||
+      oldDelegate.unit != unit ||
       oldDelegate.trimStart != trimStart ||
       oldDelegate.trimEnd != trimEnd;
 }

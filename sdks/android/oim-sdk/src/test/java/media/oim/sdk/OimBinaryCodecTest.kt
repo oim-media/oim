@@ -781,16 +781,21 @@ class OimBinaryCodecTest {
         val chevron = doc.layers[0]
         assertEquals("chevron_1", chevron.id)
         assertEquals(0.45, chevron.opacity, 0.001)
-        assertEquals(2000, chevron.animation.durationMs)
-        assertEquals(100, chevron.animation.delayMs)
-        assertTrue(chevron.animation.loop)
-        assertEquals(3, chevron.animation.keyframes.size)
-        assertEquals(0.0, chevron.animation.keyframes[0].t, 0.001)
-        assertEquals(1.0, chevron.animation.keyframes[1].t, 0.001)
-        assertEquals(2.0, chevron.animation.keyframes[2].t, 0.001)
-        assertEquals(listOf(0.16, 1.0, 0.3, 1.0), chevron.animation.keyframes[0].cubicBezier)
+        // The group moves its children as one: the animation is its own, around its centre.
+        assertTrue(chevron.animation.keyframes.isEmpty())
+        val motion = chevron.groups.single().animation
+        assertEquals(540.0, chevron.groups.single().centerX, 0.001)
+        assertEquals(1592.0, chevron.groups.single().centerY, 0.001)
+        assertEquals(2000, motion.durationMs)
+        assertEquals(100, motion.delayMs)
+        assertTrue(motion.loop)
+        assertEquals(3, motion.keyframes.size)
+        assertEquals(0.0, motion.keyframes[0].t, 0.001)
+        assertEquals(1.0, motion.keyframes[1].t, 0.001)
+        assertEquals(2.0, motion.keyframes[2].t, 0.001)
+        assertEquals(listOf(0.16, 1.0, 0.3, 1.0), motion.keyframes[0].cubicBezier)
 
-        val sampledMid = OimKeyframeSampler.sampleKeyframes(chevron.animation.keyframes, 2.0, 1.0)
+        val sampledMid = OimKeyframeSampler.sampleKeyframes(motion.keyframes, 2.0, 1.0)
         assertEquals(1.0f, sampledMid.o, 0.02f)
         assertTrue("Expected eased y translation at t=1.0s to have moved significantly from 35 toward 0, got ${sampledMid.y}", sampledMid.y < 20f)
     }
@@ -870,12 +875,9 @@ class OimBinaryCodecTest {
         assertEquals("#00FFFF", activeGlitch.copies[0].colorHex)
         assertEquals("#FF00FF", activeGlitch.copies[1].colorHex)
 
-        // Speed multiplier normalization vs explicit speeds
-        assertEquals(0.05, OimTextAnimator.resolveEntranceStaggerSec(null), 0.001)
-        assertEquals(0.10, OimTextAnimator.resolveEntranceStaggerSec(0.10), 0.001)
-        assertEquals(0.05 / 1.25, OimTextAnimator.resolveEntranceStaggerSec(1.25), 0.001)
-        assertEquals(15.0, OimTextAnimator.resolveTypewriterCharsPerSec(15.0), 0.001)
-        assertEquals(26.0, OimTextAnimator.resolveTypewriterCharsPerSec(1.3), 0.001)
+        // Speeds are literal, as on the web: seconds between units, characters a second.
+        assertEquals(0f, OimTextAnimator.entranceFrameAt("fade-words", timeSec = 1.2, index = 1, stagger = 1.25).opacity, 0.001f)
+        assertEquals(1, OimTextAnimator.typewriterVisibleCount(10, timeSec = 1.0, speed = 1.3))
     }
 
     @Test

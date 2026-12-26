@@ -81,6 +81,9 @@ class OimMotion extends StatefulWidget {
 
   /// Bumped by each `play` action aimed at the layer: the animation runs once from its start.
   final int playCount;
+
+  /// A group's own centre, when its widget fills the canvas: it turns and grows around it, and only its layers feel the pointer.
+  final Alignment? pivot;
   final Widget child;
   const OimMotion({
     super.key,
@@ -88,6 +91,7 @@ class OimMotion extends StatefulWidget {
     required this.disableAnimations,
     this.unit = 1,
     this.playCount = 0,
+    this.pivot,
     required this.child,
   });
 
@@ -211,7 +215,7 @@ class _OimMotionState extends State<OimMotion> with TickerProviderStateMixin {
       ..translateByDouble(s.x * unit, s.y * unit, 0, 1)
       ..rotateZ(s.r * math.pi / 180)
       ..scaleByDouble(s.s, s.s, 1, 1);
-    return Transform(alignment: Alignment.center, transform: m, child: w);
+    return Transform(alignment: widget.pivot ?? Alignment.center, transform: m, child: w);
   }
 
   /// `on: "hover"` with keyframes: they play as the pointer arrives and back as it leaves.
@@ -219,9 +223,10 @@ class _OimMotionState extends State<OimMotion> with TickerProviderStateMixin {
     final cycle = widget.animation['hoverCycle'];
     if (widget.disableAnimations || cycle is! Map<String, dynamic>) return child;
     return MouseRegion(
+      hitTestBehavior: widget.pivot == null ? null : HitTestBehavior.deferToChild,
       onEnter: (_) => setState(() => _hoverPlays++),
       onExit: (_) => setState(() => _hoverPlays++),
-      child: OimMotion(animation: cycle, disableAnimations: false, unit: widget.unit, playCount: _hoverPlays, child: child),
+      child: OimMotion(animation: cycle, disableAnimations: false, unit: widget.unit, playCount: _hoverPlays, pivot: widget.pivot, child: child),
     );
   }
 
@@ -229,6 +234,7 @@ class _OimMotionState extends State<OimMotion> with TickerProviderStateMixin {
     final kind = widget.animation['hover'];
     if (widget.disableAnimations || kind is! String || !const {'grow', 'shrink', 'lift'}.contains(kind)) return child;
     return MouseRegion(
+      hitTestBehavior: widget.pivot == null ? null : HitTestBehavior.deferToChild,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: TweenAnimationBuilder<double>(
@@ -240,7 +246,7 @@ class _OimMotionState extends State<OimMotion> with TickerProviderStateMixin {
           final scale = kind == 'grow' ? 1 + 0.08 * k : (kind == 'shrink' ? 1 - 0.08 * k : 1.0);
           final dy = kind == 'lift' ? -6 * k : 0.0;
           return Transform(
-            alignment: Alignment.center,
+            alignment: widget.pivot ?? Alignment.center,
             transform: Matrix4.identity()
               ..translateByDouble(0.0, dy, 0, 1)
               ..scaleByDouble(scale, scale, 1, 1),

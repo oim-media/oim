@@ -70,42 +70,20 @@ object OimTextAnimator {
         type.equals("glitch-cyberpunk", ignoreCase = true) ||
             type.equals("glitch-slice", ignoreCase = true)
 
-    fun resolveEntranceStaggerSec(rawSpeed: Double?): Double {
-        if (rawSpeed == null || rawSpeed.isNaN() || rawSpeed <= 0.0) return DEFAULT_ENTRANCE_STAGGER
-        // Explicit stagger values live in 0.01..0.35s; showcase presets sometimes encode relative multipliers (1.1x..1.3x).
-        return if (rawSpeed <= 0.35) {
-            rawSpeed.coerceAtLeast(0.01)
-        } else {
-            (DEFAULT_ENTRANCE_STAGGER / rawSpeed.coerceIn(0.5, 4.0)).coerceIn(0.015, 0.25)
+    /** Where each unit sits in the text: the words with their spaces apart, or the characters (code points). */
+    fun unitRanges(text: String, effect: String): List<IntRange> {
+        if (effect.lowercase() in WORD_EFFECTS) return WORD_OR_SPACE_REGEX.findAll(text).map { it.range }.toList()
+        return buildList {
+            var i = 0
+            while (i < text.length) {
+                val end = i + Character.charCount(text.codePointAt(i))
+                add(i until end)
+                i = end
+            }
         }
     }
 
-    fun resolveTypewriterCharsPerSec(rawSpeed: Double?): Double {
-        if (rawSpeed == null || rawSpeed.isNaN() || rawSpeed <= 0.0) return DEFAULT_TYPEWRITER_SPEED
-        // Explicit typewriter speeds are chars/sec (>= 4.5); values like 1.1..1.5 in showcase presets mean multiplier * 20 chars/sec.
-        return if (rawSpeed < 4.5) {
-            DEFAULT_TYPEWRITER_SPEED * rawSpeed.coerceIn(0.25, 4.0)
-        } else {
-            rawSpeed
-        }
-    }
-
-    fun resolveWaveLagSec(rawSpeed: Double?): Double {
-        if (rawSpeed == null || rawSpeed.isNaN() || rawSpeed <= 0.0) return 0.05
-        return if (rawSpeed <= 0.35) {
-            rawSpeed.coerceAtLeast(0.005)
-        } else {
-            (0.05 / rawSpeed.coerceIn(0.5, 4.0)).coerceIn(0.015, 0.15)
-        }
-    }
-
-    fun entranceUnits(text: String, effect: String): List<String> {
-        if (text.isEmpty()) return emptyList()
-        if (effect.lowercase() in WORD_EFFECTS) {
-            return WORD_OR_SPACE_REGEX.findAll(text).map { it.value }.toList()
-        }
-        return text.map { it.toString() }
-    }
+    fun entranceUnits(text: String, effect: String): List<String> = unitRanges(text, effect).map { text.substring(it) }
 
     fun entranceStartSec(
         index: Int,
@@ -196,15 +174,19 @@ object OimTextAnimator {
         return min(totalLength, floor(elapsed * max(0.1, speed) + 1e-9).toInt())
     }
 
-    fun waveUnitBaselineShift(
-        timeSec: Double,
-        charIndex: Int,
-        speed: Double = 0.05,
-        delay: Double = 0.0
-    ): Float {
-        val phase = WAVE_ANGULAR_FREQUENCY * (timeSec - delay - charIndex * speed)
-        // Maps -1..1 sine oscillation to -0.16..+0.16 baseline multiplier (~5px on ~32px display text)
-        return (sin(phase) * 0.16).toFloat()
+    /** The typewriter's `|` blinks for ever, 0.4 s on and 0.4 s off. */
+    fun typewriterCursorVisible(timeSec: Double): Boolean = timeSec % 0.8 < 0.4
+
+    /**
+     * How far down character [index] of a wave is, in canvas px (up when negative).
+     * shortcut: the web interpolates 9 samples linearly; the exact sine differs by under 0.4 px.
+     */
+    fun waveOffsetPx(index: Int, timeSec: Double, speed: Double = 0.05, delay: Double = 0.0): Float {
+        val period = 2 * PI / WAVE_ANGULAR_FREQUENCY
+        // The CSS animation-delay of the character: never later than `delay`.
+        val lag = (index * speed).mod(period)
+        val since = timeSec - (delay - (period - lag).mod(period))
+        return if (since < 0) 0f else (sin(2 * PI * (since / period).mod(1.0)) * 5).toFloat()
     }
 
     private fun hashSeed(seed: Double): Double {

@@ -87,10 +87,12 @@ object OimKeyframeSampler {
         for (i in 0 until list.size - 1) {
             val a = list[i]
             val b = list[i + 1]
-            if (p <= b.offset) {
+            if (p <= b.offset || i == list.size - 2) {
                 val span = b.offset - a.offset
                 val local = if (span > 0.0) (p - a.offset) / span else 1.0
-                val k = easeProgress(a.easingKeyword, a.cubicBezier, local.coerceIn(0.0, 1.0).toFloat()).toDouble()
+                // A lap easing that overshoots goes past its ends, straight on, as in WAAPI.
+                val straight = a.cubicBezier == null && (a.easingKeyword == null || a.easingKeyword == "linear")
+                val k = if (straight) local else easeProgress(a.easingKeyword, a.cubicBezier, local.coerceIn(0.0, 1.0).toFloat()).toDouble()
                 return DoubleArray(a.values.size) { j -> a.values[j] + (b.values[j] - a.values[j]) * k }
             }
         }
@@ -101,9 +103,19 @@ object OimKeyframeSampler {
     fun restTime(keyframes: List<OimKeyframe>): Double =
         keyframes.filter { it.o != null }.sortedBy { it.t }.minByOrNull { kotlin.math.abs(1 - it.o!!) }?.t ?: 0.0
 
-    fun sampleKeyframes(keyframes: List<OimKeyframe>, durationSec: Double, timeSec: Double): KeyframeState {
+    /** [spec]'s look at [timeSec] of a lap, with the easing of the whole lap. */
+    fun sample(spec: OimAnimationSpec, timeSec: Double): KeyframeState {
+        val turnSec = spec.durationMs / 1000.0
+        if (turnSec <= 0.0) return sampleKeyframes(spec.keyframes, 1.0, 1.0)
+        val p = easeProgress(spec.easingKeyword, spec.cubicBezier, (timeSec / turnSec).toFloat()).toDouble()
+        return sampleAt(spec.keyframes, turnSec, p)
+    }
+
+    fun sampleKeyframes(keyframes: List<OimKeyframe>, durationSec: Double, timeSec: Double): KeyframeState =
+        sampleAt(keyframes, durationSec, if (durationSec > 0.0) max(0.0, min(1.0, timeSec / durationSec)) else 1.0)
+
+    private fun sampleAt(keyframes: List<OimKeyframe>, durationSec: Double, p: Double): KeyframeState {
         if (keyframes.isEmpty()) return KeyframeState(0f, 0f, 0f, 1f, 1f, 0f)
-        val p = if (durationSec > 0.0) max(0.0, min(1.0, timeSec / durationSec)) else 1.0
         fun offset(kf: OimKeyframe): Double = if (durationSec > 0.0) (kf.t / durationSec).coerceIn(0.0, 1.0) else 1.0
 
         val sorted = keyframes.sortedBy { it.t }
@@ -138,7 +150,7 @@ object OimKeyframeSampler {
             r = tVals[2].toFloat(),
             s = tVals[3].toFloat(),
             o = oVal.toFloat(),
-            b = bVal.toFloat(),
+            b = max(0.0, bVal).toFloat(),
             ts = tsFrames.takeIf { it.isNotEmpty() }?.let { sampleChannel(it, doubleArrayOf(0.0), p)[0].toFloat() },
             te = teFrames.takeIf { it.isNotEmpty() }?.let { sampleChannel(it, doubleArrayOf(1.0), p)[0].toFloat() }
         )
@@ -152,7 +164,7 @@ object OimKeyframeSampler {
         val sinceSec = elapsedSec - loop.delayMs / 1000.0
         val turnSec = loop.durationMs / 1000.0
         if (sinceSec < 0.0 || turnSec <= 0.0) return under
-        val top = sampleKeyframes(loop.keyframes, turnSec, sinceSec % turnSec)
+        val top = sample(loop, sinceSec % turnSec)
         fun states(pick: (OimKeyframe) -> Double?) = loop.keyframes.any { pick(it) != null }
         val moves = states { it.x } || states { it.y }
         return KeyframeState(

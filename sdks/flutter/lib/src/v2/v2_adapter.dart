@@ -468,6 +468,7 @@ void _setPresetPath(String name, Map<String, dynamic> style, {bool isMask = fals
   if (d != null) {
     style['svgPath'] = d;
     style['svgViewBox'] = '0 0 100 100';
+    if (!isMask) style['strokeInside'] = true;
   } else {
     style['geoShape'] = name;
   }
@@ -924,8 +925,13 @@ void _applyAnimations(List animations, Map<String, dynamic> style, double canvas
         motion['then'] = cycle;
         continue;
       }
+      // The other way round in the file: the loop goes behind the entrance.
+      final loopFirst = repeat != 'forever' && loads && motion['trigger'] == null && motion['then'] == null &&
+          (motion['loop'] != null || motion['repeat'] == 'forever');
+      final loop = loopFirst ? {for (final k in const ['loop', 'duration', 'delay', 'repeat', 'easing', 'keyframes']) if (motion.containsKey(k)) k: motion.remove(k)} : null;
       motion.remove('then');
       motion.addAll(cycle);
+      if (loop != null) motion['then'] = loop;
       if (on == 'action' || on == 'press') motion['trigger'] = 'action';
       if (on == 'press') motion['press'] = true;
     } else if (loads && repeat == 'forever' && preset != null) {

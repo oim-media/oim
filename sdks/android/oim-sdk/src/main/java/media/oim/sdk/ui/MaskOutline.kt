@@ -88,18 +88,21 @@ private val PRESET_UNIT = mapOf(
  * drawing fitted to its own bounds. Null for the rectangle and names the catalogue lacks.
  * shortcut: the bubble's corner radius scales with the box instead of staying round; draw it per size if a frame shows it.
  */
-/** Round shapes are CSS borders on the web (the centred stroke spills past the box); only the svg presets clip. */
-internal fun presetStrokeClipsToBox(name: String?): Boolean = name?.lowercase() !in setOf("circle", "pill")
-
-internal fun presetSilhouette(name: String?, w: Float, h: Float): Path? {
+internal fun presetSilhouette(name: String?, width: Float, height: Float, inset: Float = 0f): Path? {
+    // Half the stroke, so a centred stroke stays in the box; at most a quarter of the short side.
+    val i = inset.coerceIn(0f, minOf(width, height).coerceAtLeast(0f) / 4f)
+    val w = width - 2 * i
+    val h = height - 2 * i
     val rect = Rect(0f, 0f, w, h)
     fun rounded(top: Float, bottom: Float) = Path().apply {
         addRoundRect(androidx.compose.ui.geometry.RoundRect(rect,
             androidx.compose.ui.geometry.CornerRadius(top), androidx.compose.ui.geometry.CornerRadius(top),
             androidx.compose.ui.geometry.CornerRadius(bottom), androidx.compose.ui.geometry.CornerRadius(bottom)))
     }
-    return when (name) {
-        "circle" -> Path().apply { addOval(rect) }
+    val path = when (name) {
+        // From the left, clockwise: where a trim starts on the web.
+        "circle" -> Path().apply { arcTo(rect, 180f, 180f, true); arcTo(rect, 0f, 180f, false); close() }
+        "line" -> Path().apply { moveTo(0f, h / 2f); lineTo(w, h / 2f) }
         "arch" -> rounded(minOf(w / 2f, h), 0f)
         "pill" -> rounded(minOf(w, h) / 2f, minOf(w, h) / 2f)
         else -> PRESET_UNIT[name]?.let { d ->
@@ -108,4 +111,6 @@ internal fun presetSilhouette(name: String?, w: Float, h: Float): Path? {
             }
         }
     }
+    if (i > 0f) path?.translate(androidx.compose.ui.geometry.Offset(i, i))
+    return path
 }

@@ -880,11 +880,13 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     var w = child;
     final anim = style['animation'];
     if (anim is Map<String, dynamic>) {
-      w = OimMotion(animation: anim, disableAnimations: widget.disableAnimations, unit: _unit, playCount: _plays[id] ?? 0, child: w);
+      final center = style['rotationPivot'];
+      final pivot = center is List ? Alignment((center[0] as double) / 50 - 1, (center[1] as double) / 50 - 1) : null;
+      w = OimMotion(animation: anim, disableAnimations: widget.disableAnimations, unit: _unit, playCount: _plays[id] ?? 0, pivot: pivot, child: w);
       // `on: "press"`: a tap on the layer itself plays it, a second one undoes it.
       if (anim['press'] == true && widget.isInteractive) {
         w = GestureDetector(
-          behavior: HitTestBehavior.opaque,
+          behavior: pivot == null ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
           onTap: () => setState(() => _plays[id] = (_plays[id] ?? 0) + 1),
           child: MouseRegion(cursor: SystemMouseCursors.click, child: w),
         );
@@ -1167,9 +1169,11 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
             borderWidth: borderWidth,
             isDashed: isDashed,
             isDotted: isDotted,
-            strokeJoin: style['strokeJoin'] == 'round' ? StrokeJoin.round : style['strokeJoin'] == 'bevel' ? StrokeJoin.bevel : StrokeJoin.miter,
+            strokeJoin: switch (style['strokeJoin']) { 'round' => StrokeJoin.round, 'bevel' => StrokeJoin.bevel, 'miter' => StrokeJoin.miter, _ => null },
             strokeCap: switch (style['strokeCap']) { 'round' => StrokeCap.round, 'square' => StrokeCap.square, 'butt' => StrokeCap.butt, _ => null },
-            dash: strokeDashOf(style, _unit),
+            dash: isDotted ? null : strokeDashOf(style, _unit),
+            inside: style['strokeInside'] == true,
+            unit: _unit,
             blurSigma: _blurInPaint(style) ? effectsBlur(style) * _unit : 0,
             trimStart: animated?.start ?? trimStart,
             trimEnd: animated?.end ?? trimEnd,
@@ -1193,6 +1197,8 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
             borderWidth: borderWidth,
             isDashed: isDashed,
             isDotted: isDotted,
+            inside: style['strokeInside'] == true,
+            unit: _unit,
           ),
         );
         if (shadow.blurRadius > 0) {
@@ -1630,7 +1636,7 @@ class _OutlinePainter extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = width
-      ..strokeCap = dotted ? StrokeCap.round : StrokeCap.butt;
+      ..strokeCap = dotted || !dashed ? StrokeCap.round : StrokeCap.butt;
     for (final piece in strokePieces(path, start: start, end: end, dash: dashed ? (dotted ? width : width * 3) : null, gap: width * 2)) {
       canvas.drawPath(piece, paint);
     }

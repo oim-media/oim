@@ -427,6 +427,10 @@ data class OimLayerStyle(
     val textAnimationType: String? = null,
     val textAnimationSpeed: Double? = null,
     val textAnimationDelay: Double? = null,
+    /** A glitch's strength, 1..100 (50 when absent). */
+    val textAnimationIntensity: Double? = null,
+    /** Whether a typewriter shows its blinking `|`. */
+    val typewriterCursor: Boolean = true,
     val shadowEnabled: Boolean = false,
     val shadowColorHex: String? = null,
     val shadowColorRole: String? = null,
@@ -467,7 +471,12 @@ data class OimAnimationSpec(
     /** `on: "press"`: a tap on the layer itself plays it. */
     val press: Boolean = false,
     /** The loop that starts behind this entrance, at its own [delayMs]. */
-    val then: OimAnimationSpec? = null
+    val then: OimAnimationSpec? = null,
+    /** Eases the whole lap; each keyframe's own easing shapes its stretch. */
+    val easingKeyword: String? = null,
+    val cubicBezier: List<Double>? = null,
+    /** What a tap or a play action runs, when the layer also comes in or loops on its own. */
+    val onAction: OimAnimationSpec? = null
 )
 
 /**
@@ -492,7 +501,11 @@ data class OimGroupRef(
     val rotationDeg: Double = 0.0,
     val opacity: Double = 1.0,
     /** The group's own languages: its children show only in these too. */
-    val languages: List<String> = listOf("*")
+    val languages: List<String> = listOf("*"),
+    /** The group's own movement, around [centerX], [centerY] (canvas px): its children turn and grow with it as one. */
+    val animation: OimAnimationSpec = OimAnimationSpec(),
+    val centerX: Double = 0.0,
+    val centerY: Double = 0.0
 )
 
 data class OimLayer(

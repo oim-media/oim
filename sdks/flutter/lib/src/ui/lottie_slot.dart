@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'picture.dart';
 
 /// Renders embedded vector Lottie animations for slots with `type: "lottie"`.
 ///
@@ -177,8 +178,12 @@ class LottieSlot extends StatelessWidget {
     final shouldAnimate = !disableAnimations && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     final bytes = Uint8List.fromList(utf8.encode(forwardPolystars(lottieString)));
 
-    return Lottie.memory(
+    return Awaited(builder: (context, done) => Lottie.memory(
       bytes,
+      frameBuilder: (_, child, composition) {
+        if (composition != null) done();
+        return child;
+      },
       // Still, it rests on the middle frame like the web: frame 0 is empty in most Lotties.
       // shortcut: progress 0.5 can be one frame past the web's floor((total-1)/2); exact needs the composition.
       controller: shouldAnimate ? null : const AlwaysStoppedAnimation(0.5),
@@ -186,12 +191,13 @@ class LottieSlot extends StatelessWidget {
       repeat: shouldAnimate,
       fit: fit,
       errorBuilder: (context, error, stackTrace) {
+        done();
         if (kDebugMode) {
           print('[OimPlayer] Error decoding Lottie animation: $error');
         }
         return const SizedBox.shrink();
       },
-    );
+    ));
   }
 }
 

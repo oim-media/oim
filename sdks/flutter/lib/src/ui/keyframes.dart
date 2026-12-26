@@ -46,8 +46,14 @@ double _cubicBezier(double x1, double y1, double x2, double y2, double x) {
 double easeProgress(Object? e, double p) {
   if (e == null || e == 'linear') return p;
   if (e == 'steps(1, end)') return p >= 1 ? 1 : 0;
-  final b = e is List ? e.map((v) => (v as num).toDouble()).toList() : _named[e];
-  return b == null || b.length != 4 ? p : _cubicBezier(b[0], b[1], b[2], b[3], p);
+  if (e is List) {
+    // A crafted file: a curve that is not four finite numbers is no curve.
+    if (e.length != 4 || !e.every((v) => v is num && v.isFinite)) return p;
+    double y(Object? v) => (v as num).toDouble().clamp(-10.0, 10.0);
+    return _cubicBezier((e[0] as num).toDouble().clamp(0.0, 1.0), y(e[1]), (e[2] as num).toDouble().clamp(0.0, 1.0), y(e[3]), p);
+  }
+  final b = _named[e];
+  return b == null ? p : _cubicBezier(b[0], b[1], b[2], b[3], p);
 }
 
 class _Frame {

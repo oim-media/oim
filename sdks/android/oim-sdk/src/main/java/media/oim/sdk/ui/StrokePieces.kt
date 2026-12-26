@@ -22,12 +22,14 @@ internal fun isStyledStroke(start: Float, end: Float, style: String?): Boolean =
 
 /**
  * The pieces of [path] a stroke draws: the share [start]..[end] of its total length (SVG `pathLength` 1,
- * as the web trims), cut into [dash]/[gap] dashes when given. Dashes restart on each contour (Flutter strokePieces).
+ * as the web trims), cut into [dashed]/[gap] dashes when given. Dashes restart on each contour (Flutter strokePieces).
  */
-internal fun strokePieces(path: AndroidPath, start: Float, end: Float, dash: Float?, gap: Float): List<AndroidPath> {
+internal fun strokePieces(path: AndroidPath, start: Float, end: Float, dashed: Float?, gap: Float): List<AndroidPath> {
     val lengths = mutableListOf<Float>()
     PathMeasure(path, false).let { m -> do lengths += m.length while (m.nextContour()) }
     val total = lengths.sum()
+    // Dashes so short that the path would need over 10000 are drawn solid (as Flutter): a crafted file must not stall the painter.
+    val dash = dashed?.takeIf { (it + gap).isFinite() && it + gap > 0f && total / (it + gap) <= 10000f }
     val from = start.coerceIn(0f, 1f) * total
     val to = end.coerceIn(0f, 1f) * total
     val pieces = mutableListOf<AndroidPath>()

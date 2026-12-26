@@ -95,6 +95,11 @@ void main() {
     expect(sampleKeyframes(keys, 1, 0.5).x, closeTo(50, 0.01));
     expect(sampleKeyframes(keys, 1, 0.5, 'ease-in').x, closeTo(31.5, 1));
     expect(sampleKeyframes(keys, 1, 0.7, [0.34, 1.56, 0.64, 1]).x, greaterThan(100));
+    // A crafted curve is no curve, or is kept within reason.
+    for (final bad in [[0, double.infinity, 1, 1], [0, 'a', 1, 1], [0, 1]]) {
+      expect(sampleKeyframes(keys, 1, 0.5, bad).x, closeTo(50, 0.01));
+    }
+    expect(sampleKeyframes(keys, 1, 0.5, [-3, 1e300, 7, -1e300]).x.abs(), lessThan(1001));
   });
 
   testWidgets('`enter` is how an action shows the layer: it does not play on load', (t) async {

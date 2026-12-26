@@ -1470,7 +1470,8 @@ object OimBinaryCodec {
     private fun parseEasingPair(raw: Any?): Pair<String?, List<Double>?> {
         if (raw is JSONArray && raw.length() >= 4) {
             val b = listOf(raw.optDouble(0, 0.0), raw.optDouble(1, 0.0), raw.optDouble(2, 1.0), raw.optDouble(3, 1.0))
-            if (b.none { it.isNaN() }) return null to b
+            // A crafted file: a curve that is not finite would reach the layer's transform, which throws.
+            if (b.all { it.isFinite() }) return null to b.mapIndexed { i, v -> if (i % 2 == 0) v.coerceIn(0.0, 1.0) else v.coerceIn(-10.0, 10.0) }
         } else if (raw is String && raw.isNotBlank()) {
             return raw.trim() to null
         }

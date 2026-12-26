@@ -27,6 +27,7 @@ import media.oim.sdk.model.SecurityStatus
 import media.oim.sdk.parser.OimBinaryCodec
 import media.oim.sdk.ui.OimPlayerView
 import media.oim.sdk.ui.presetSilhouette
+import media.oim.sdk.ui.strokePieces
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,6 +112,19 @@ class MotionTest {
         assertEquals(50f, OimKeyframeSampler.sample(linear, 0.5).x, 0.1f)
         assertEquals(31.5f, OimKeyframeSampler.sample(linear.copy(easingKeyword = "ease-in"), 0.5).x, 1f)
         assertTrue(OimKeyframeSampler.sample(linear.copy(easingKeyword = null, cubicBezier = listOf(0.34, 1.56, 0.64, 1.0)), 0.7).x > 100f)
+    }
+
+    @Test fun aCurveThatIsNotFiniteIsNoCurve() {
+        fun curve(e: String) = layer(red(anims("""{"on":"load","preset":"fade","duration":500,"easing":[$e]}"""))).animation.cubicBezier
+        assertNull(curve("0,\"1e999\",1,1"))
+        assertEquals(listOf(0.0, 10.0, 1.0, -10.0), curve("-3,1e300,7,-1e300"))
+    }
+
+    @Test fun aStrokeNeverNeedsTooManyDashes() {
+        val line = android.graphics.Path().apply { lineTo(1000f, 0f) }
+        assertEquals("too short: solid", 1, strokePieces(line, 0f, 1f, 0.001f, 0.001f).size)
+        assertEquals("too short dots: solid", 1, strokePieces(line, 0f, 1f, 0f, 0.001f).size)
+        assertEquals(100, strokePieces(line, 0f, 1f, 6f, 4f).size)
     }
 
     @Test fun withoutATargetATextComesInWhole() {

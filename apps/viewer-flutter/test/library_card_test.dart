@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:oim_flutter/oim_flutter.dart';
 import 'package:oim_viewer_flutter/library/library_card.dart';
 import 'package:oim_viewer_flutter/library/library_client.dart';
+import 'package:oim_viewer_flutter/ui/i18n.dart';
 
 final _vector = File('../../packages/spec/vectors/basic-text.oim.png').readAsBytesSync();
 
@@ -16,9 +17,9 @@ var _downloads = 0;
 
 Future<void> _pumpCard(WidgetTester t, Uint8List bytes) async {
   _downloads = 0;
-  final client = LibraryClient(fetch: (u, h) async {
+  final client = LibraryClient(work: (u) async {
     _downloads++;
-    return bytes;
+    return OimFile.read(bytes);
   });
   await t.pumpWidget(MaterialApp(
     home: Center(
@@ -60,6 +61,27 @@ Future<void> hoverCard(WidgetTester t) async {
     expect(_downloads, 1);
     expect(t.widget<OimPlayer>(find.byType(OimPlayer)).disableAnimations, isFalse);
     expect(find.byIcon(Icons.lock_outline), findsNothing);
+  });
+
+  testWidgets('a click opens the file already read, and says so when it cannot be fetched', (t) async {
+    uiSpanish = false;
+    OimFile? opened;
+    var offline = true;
+    final client = LibraryClient(work: (u) async => offline ? throw const SocketException('offline') : OimFile.read(_vector));
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: LibraryCard(
+                item: const LibraryItem(id: '1', title: 'Obra', mediaUrl: 'https://x/1.oim.png'),
+                client: client,
+                onOpen: (_, f) => opened = f))));
+    await t.tap(find.byType(LibraryCard));
+    await t.pump();
+    expect(find.textContaining('Could not open the work'), findsOneWidget);
+    expect(opened, isNull);
+    offline = false;
+    await t.tap(find.byType(LibraryCard));
+    await t.pump();
+    expect(opened?.bytes, _vector);
   });
 
   testWidgets('an altered file shows a lock and never its layers', (t) async {

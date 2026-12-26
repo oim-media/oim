@@ -5,11 +5,10 @@
 // (apps/viewer-desktop/src/library/libraryClient.ts). No CORS natively, so the
 // files are fetched directly.
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'lru.dart';
+import 'package:oim_flutter/oim_flutter.dart';
 
 typedef Fetch = Future<Uint8List> Function(Uri url, Map<String, String> headers);
 
@@ -81,23 +80,22 @@ class LibraryClient {
   // Public, paginated and edge-cached: the viewers never talk to the database.
   static const showcaseApi = 'https://library.oim.media/v1/showcase';
   static const pageSize = 48;
-  static const maxInFlight = 4;
 
   final Fetch _fetch;
   final DateTime Function() _now;
-  final LruBytes cache;
+
+  /// A work read and verified away from the interface, from memory, disk or the network.
+  final Future<OimFile> Function(String url) work;
   List<LibraryItem>? _items;
   DateTime? _itemsAt;
   String? _nextCursor;
   String _category = 'all';
   String _query = '';
-  int _inFlight = 0;
-  final _waiting = <Completer<void>>[];
 
-  LibraryClient({Fetch? fetch, DateTime Function()? now, int maxBytes = 50 * 1024 * 1024})
+  LibraryClient({Fetch? fetch, DateTime Function()? now, Future<OimFile> Function(String url)? work})
       : _fetch = fetch ?? _httpFetch,
         _now = now ?? DateTime.now,
-        cache = LruBytes(maxBytes);
+        work = work ?? OimCache.instance.network;
 
   /// Whether the gallery has more pages to load.
   bool get hasMore => _nextCursor != null;
@@ -148,25 +146,5 @@ class LibraryClient {
     if (cursor == null) return _items ?? const [];
     _items = [...?_items, ...await _page(cursor)];
     return _items!;
-  }
-
-  /// The work's bytes, from the cache or the network, with at most four downloads at once.
-  Future<Uint8List> fetchBytes(String url) async {
-    final hit = cache.get(url);
-    if (hit != null) return hit;
-    while (_inFlight >= maxInFlight) {
-      final c = Completer<void>();
-      _waiting.add(c);
-      await c.future;
-    }
-    _inFlight++;
-    try {
-      final bytes = await _fetch(Uri.parse(url), const {});
-      cache.put(url, bytes);
-      return bytes;
-    } finally {
-      _inFlight--;
-      if (_waiting.isNotEmpty) _waiting.removeAt(0).complete();
-    }
   }
 }

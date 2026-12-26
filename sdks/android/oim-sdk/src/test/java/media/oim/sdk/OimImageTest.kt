@@ -7,6 +7,13 @@ package media.oim.sdk
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.Layout
+import media.oim.sdk.ui.PictureMeasurePolicy
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -15,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -114,11 +122,13 @@ class OimImageTest {
     fun aPosterNobodyPaintsIsNotDecoded() {
         val read = media.oim.sdk.parser.OimBinaryCodec.decodeAndVerify(signed, "w")
         assertTrue(read.paintsPicture)
-        val asset = read.copy(document = read.document!!.copy(pngIsBase = false), picture = lazy { read.bitmap })
+        val asset = read.copy(document = read.document!!.copy(pngIsBase = false), picture = media.oim.sdk.model.Unheld { read.bitmap })
         assertFalse(asset.paintsPicture)
         val before = asset.heldBytes
         assertTrue(asset.bitmap!!.width > 0)
-        assertTrue(asset.heldBytes > before)
+        // Nor does the cache end up holding more than it counted.
+        assertEquals(before, asset.heldBytes)
+        assertTrue(read.heldBytes > before)
     }
 
     @Test
@@ -151,10 +161,24 @@ class OimImageTest {
         assertEquals(300 / ratio, work().height.value, 1f)
         compose.runOnUiThread { scale = ContentScale.FillBounds }
         compose.waitForIdle()
-        // The stretch is a layer's: only the bounds on screen carry it.
-        val drawn = compose.onNodeWithTag("oim_player_canvas", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertEquals(300f, drawn.width, 1f)
-        assertEquals(100f, drawn.height, 1f)
+        // The stretch is a layer's: its corner on screen carries it, and unlike its bounds is not clipped.
+        val drawn = compose.onNodeWithTag("oim_player_canvas", useUnmergedTree = true).fetchSemanticsNode().layoutInfo.coordinates
+        val corner = drawn.localToRoot(Offset(drawn.size.width.toFloat(), drawn.size.height.toFloat()))
+        assertEquals(300f, corner.x, 1f)
+        assertEquals(100f, corner.y, 1f)
+    }
+
+    @Test
+    fun absurdProportionsDoNotCrash() {
+        compose.setContent {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for (scale in listOf(ContentScale.Crop, ContentScale.FillBounds, ContentScale.Fit)) for (natural in listOf(Size(1f, 32_000f), Size(32_000f, 1f))) {
+                    Layout({ Box(Modifier) }, Modifier.size(300.dp, 100.dp), PictureMeasurePolicy(natural, scale, Alignment.Center))
+                    Layout({ Box(Modifier) }, Modifier.width(300.dp), PictureMeasurePolicy(natural, scale, Alignment.Center))
+                }
+            }
+        }
+        compose.waitForIdle()
     }
 
     @Test

@@ -655,6 +655,14 @@ data class OimVerificationReport(
     val reason: String
 )
 
+/** A picture nobody holds here: decoded when read, and again if it was let go since. */
+internal class Unheld<T : Any>(private val decode: () -> T?) : Lazy<T?> {
+    private var last = java.lang.ref.WeakReference<T>(null)
+
+    override val value: T? get() = synchronized(this) { last.get() ?: decode()?.also { last = java.lang.ref.WeakReference(it) } }
+    override fun isInitialized() = false
+}
+
 data class OimLoadedAsset(
     val sourceLabel: String,
     val rawBytes: ByteArray,
@@ -677,8 +685,8 @@ data class OimLoadedAsset(
     ) : this(sourceLabel, rawBytes, lazyOf(bitmap), document, rawJson, chunks, verification, telemetry)
 
     /**
-     * The PNG, or null in a refused file. Loading decodes it only when the player paints it; otherwise it is
-     * decoded the first time it is read: do that away from the main thread.
+     * The PNG, or null in a refused file. When the player does not paint it, it is decoded as it is read and not
+     * kept: read it once, away from the main thread.
      */
     val bitmap: Bitmap? get() = picture.value
 

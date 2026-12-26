@@ -117,7 +117,7 @@ fun OimImage(
 
     val png = if (asset.paintsPicture) asset.bitmap else null
     val canvas = if (asset.verification.status.paintsLayers) asset.document?.canvas else null
-    val natural = Size((canvas?.width ?: png?.width ?: 4).toFloat(), (canvas?.height ?: png?.height ?: 3).toFloat())
+    val natural = Size((canvas?.width ?: png?.width ?: 4).coerceIn(1, MAX_SIDE).toFloat(), (canvas?.height ?: png?.height ?: 3).coerceIn(1, MAX_SIDE).toFloat())
     Layout(
         content = {
             if (interactive) Work(asset, shownLanguage, palette, still = false)
@@ -145,7 +145,7 @@ private fun requestOf(context: Context, model: Any): OimRequest {
         is Uri -> if (model.scheme == "http" || model.scheme == "https") requestOf(context, model.toString()) else uri(model)
         // Its date too: a file written again is another one.
         is File -> local("file:${model.path}:${model.lastModified()}:${model.length()}", model.name) { model.readBytes() }
-        is ByteArray -> local("bytes:${model.size}:${model.contentHashCode()}", "memory.oim.png") { model }
+        is ByteArray -> local(OimSdk.bytesKey(model), "memory.oim.png") { model }
         is Int -> local("resource:$model", "resource.oim.png") { context.resources.openRawResource(model).use { it.readBytes() } }
         else -> throw IllegalArgumentException("OimImage cannot open a ${model::class.java.name}: give it an address, a Uri, a File, bytes or a raw resource")
     }
@@ -167,8 +167,11 @@ private fun Work(asset: OimLoadedAsset, language: String, palette: String?, stil
     )
 }
 
+// The file says its proportions, and Compose throws on a side it cannot pack into its constraints.
+private const val MAX_SIDE = 32_000
+
 /** Sizes the work as [Image] sizes a picture of [natural] dp. */
-private class PictureMeasurePolicy(val natural: Size, val scale: ContentScale, val alignment: Alignment) : MeasurePolicy {
+internal class PictureMeasurePolicy(val natural: Size, val scale: ContentScale, val alignment: Alignment) : MeasurePolicy {
     private val ratio = natural.width / natural.height
 
     private fun MeasureScope.box(c: Constraints): IntSize {
@@ -182,21 +185,21 @@ private class PictureMeasurePolicy(val natural: Size, val scale: ContentScale, v
             c.hasFixedHeight -> c.constrainWidthTo(c.maxHeight * ratio)
             else -> c.constrainWidthTo(w * fit)
         }
-        val height = if (c.hasFixedHeight) c.maxHeight else (width / ratio).roundToInt().coerceIn(c.minHeight, c.maxHeight)
+        val height = if (c.hasFixedHeight) c.maxHeight else (width / ratio).roundToInt().coerceIn(c.minHeight, c.maxHeight.coerceAtMost(maxOf(MAX_SIDE, c.minHeight)))
         return IntSize(width, height)
     }
 
-    private fun Constraints.constrainWidthTo(w: Float) = w.roundToInt().coerceIn(minWidth, maxWidth)
+    private fun Constraints.constrainWidthTo(w: Float) = w.roundToInt().coerceIn(minWidth, maxWidth.coerceAtMost(maxOf(MAX_SIDE, minWidth)))
 
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val box = box(constraints)
         if (box.width == 0 || box.height == 0) return layout(box.width, box.height) {}
         val own = Size(natural.width.dp.toPx(), natural.height.dp.toPx())
         val factor = scale.computeScaleFactor(own, Size(box.width.toFloat(), box.height.toFloat()))
-        val width = (own.width * factor.scaleX).roundToInt().coerceAtLeast(1)
-        val height = (own.height * factor.scaleY).roundToInt().coerceAtLeast(1)
+        val width = (own.width * factor.scaleX).roundToInt().coerceIn(1, MAX_SIDE)
+        val height = (own.height * factor.scaleY).roundToInt().coerceIn(1, MAX_SIDE)
         // Stretched is the one that is not a scale of the whole work.
-        val even = if (factor.scaleX == factor.scaleY) height else (width / ratio).roundToInt().coerceAtLeast(1)
+        val even = if (factor.scaleX == factor.scaleY) height else (width / ratio).roundToInt().coerceIn(1, MAX_SIDE)
         val work = measurables.first().measure(Constraints.fixed(width, even))
         val at = alignment.align(IntSize(width, height), box, layoutDirection)
         return layout(box.width, box.height) {
@@ -215,10 +218,10 @@ private class PictureMeasurePolicy(val natural: Size, val scale: ContentScale, v
     override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = heightFor(width)
 
     private fun IntrinsicMeasureScope.widthFor(height: Int) =
-        if (height == Constraints.Infinity) natural.width.dp.roundToPx() else (height * ratio).roundToInt()
+        if (height == Constraints.Infinity) natural.width.dp.roundToPx() else (height * ratio).roundToInt().coerceAtMost(MAX_SIDE)
 
     private fun IntrinsicMeasureScope.heightFor(width: Int) =
-        if (width == Constraints.Infinity) natural.height.dp.roundToPx() else (width / ratio).roundToInt()
+        if (width == Constraints.Infinity) natural.height.dp.roundToPx() else (width / ratio).roundToInt().coerceAtMost(MAX_SIDE)
 }
 
 /** A work on its way to being a picture: it is one when nothing in it is still arriving. */

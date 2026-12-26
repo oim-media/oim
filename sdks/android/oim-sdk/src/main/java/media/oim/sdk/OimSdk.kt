@@ -92,6 +92,10 @@ class OimSdk(
     }
 
     companion object {
+        /** By digest: files from elsewhere must not be able to pass for one another. */
+        internal fun bytesKey(bytes: ByteArray) =
+            "bytes:" + java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
         @Volatile
         private var sharedInstance: OimSdk? = null
 
@@ -144,7 +148,7 @@ class OimSdk(
     fun loadFromBytes(
         bytes: ByteArray,
         label: String = "memory.oim.png",
-        cacheKey: String = "bytes:${bytes.size}:${bytes.contentHashCode()}",
+        cacheKey: String = bytesKey(bytes),
         priority: OimCachePriority = OimCachePriority.NORMAL
     ): Flow<OimLoadState> = load(
         OimRequest(

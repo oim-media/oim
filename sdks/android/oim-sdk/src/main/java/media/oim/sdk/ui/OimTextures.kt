@@ -83,6 +83,17 @@ object OimTextures {
             0.7154f * fractal(x, y, size, fx, fy, octaves, seed + 101) +
             0.0721f * fractal(x, y, size, fx, fy, octaves, seed + 202)
 
+    /** The film grain of a generated background: colour noise with its own alpha. SVG reads the noise as light. */
+    internal val colorNoise: Bitmap by lazy {
+        val n = 128
+        fun noise(i: Int, ch: Int) = fractal(i % n, i / n, n, 0.8f, 0.8f, 3, 53 + ch * 101)
+        fun light(i: Int, ch: Int) = (linearToSrgb(noise(i, ch).toDouble()) * 255).roundToInt()
+        val pixels = IntArray(n * n) { i ->
+            ((noise(i, 3) * 255).roundToInt() shl 24) or (light(i, 0) shl 16) or (light(i, 1) shl 8) or light(i, 2)
+        }
+        Bitmap.createBitmap(pixels, n, n, Bitmap.Config.ARGB_8888)
+    }
+
     private fun grain(size: Int, fx: Float, fy: Float, octaves: Int, seed: Int): () -> FloatArray = {
         FloatArray(size * size) { i -> lumNoise(i % size, i / size, size, fx, fy, octaves, seed) }
     }

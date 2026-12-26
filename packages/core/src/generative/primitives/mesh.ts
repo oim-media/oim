@@ -23,7 +23,8 @@ export const renderMesh: Primitive = (rawParams, ctx) => {
   const height = ctx.height;
 
   const cols = resolution;
-  const rows = Math.max(3, Math.round(cols * (height / width)));
+  // Capped: a very tall, very thin box would ask for millions of cells.
+  const rows = Math.min(400, Math.max(3, Math.round(cols * (height / width))));
 
   const stepX = width / cols;
   const stepY = height / rows;

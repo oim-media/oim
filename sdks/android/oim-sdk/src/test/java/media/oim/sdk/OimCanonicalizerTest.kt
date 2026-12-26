@@ -121,6 +121,16 @@ class OimCanonicalizerTest {
     }
 
     @Test
+    fun restTime_isTheFirstKeyframeAtFullOpacity() {
+        fun rest(vararg o: Double) = OimKeyframeSampler.restTime(o.mapIndexed { i, v -> OimKeyframe(t = i.toDouble(), o = v) })
+        assertEquals(1.0, rest(0.0, 1.0, 1.0, 0.0), 0.0)
+        // An elastic entrance passes 1 before it settles there.
+        assertEquals(3.0, rest(0.0, 1.3, 0.9, 1.0), 0.0)
+        assertEquals(0.0, rest(1.0, 0.8, 1.0), 0.0)
+        assertEquals(0.0, OimKeyframeSampler.restTime(listOf(OimKeyframe(t = 0.0, x = 5.0), OimKeyframe(t = 1.0, x = 9.0))), 0.0)
+    }
+
+    @Test
     fun sampleKeyframes_interpolatesTransformAndOpacity() {
         val frames = listOf(
             OimKeyframe(t = 0.0, o = 0.0, x = 0.0, s = 0.8),

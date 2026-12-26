@@ -6,6 +6,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 ## 1.52.5
 
 - Player: a text that comes in letter by letter, or waves, keeps its words whole. A line could break between any two letters («gift / s, wrapped i / n light»).
+- Player: with animations off, a title with an elastic loop rests at its own size. It stopped at its largest moment, cut by the edge.
+- Android: with animations off, a layer whose loop fades in stays visible, as on the web. It rested on its first, invisible frame.
 - Android, Flutter: a layer comes in and then loops, as on the web. Android played only the loop, and Flutter only the last animation of the list.
 - Flutter: a keyframed loop waits for its `delay`, and keyframes move and blur at the scale the work is shown at. They moved in screen pixels, too far in a small view.
 

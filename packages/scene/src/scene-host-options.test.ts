@@ -95,6 +95,11 @@ describe("what the host decides", () => {
     const loop = shape({ id: "a", animations: [{ on: "loop", tracks: [{ property: "opacity", keyframes }], duration: 8000, iterations: Infinity }] } as unknown as Partial<Layer>);
     mount(document.createElement("div"), doc([loop]), { disableAnimations: true });
     expect(runs[0].currentTime).toBe(2000);
+    // An elastic entrance passes 1 before it settles there: it rests settled.
+    runs.length = 0;
+    const elastic = [{ t: 0, v: 0 }, { t: 0.1, v: 1.3 }, { t: 0.2, v: 0.9 }, { t: 0.5, v: 1 }];
+    mount(document.createElement("div"), doc([{ ...loop, animations: [{ on: "loop", tracks: [{ property: "opacity", keyframes: elastic }], duration: 8000 }] } as unknown as Layer]), { disableAnimations: true });
+    expect(runs[0].currentTime).toBe(4000);
     // Paused only to wait for the viewport, the same loop still starts from its beginning.
     runs.length = 0;
     mount(document.createElement("div"), doc([loop]), { paused: true });

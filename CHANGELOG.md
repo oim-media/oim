@@ -3,7 +3,7 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.52.4
 
 - Player: a layer can come in and then loop. With both on the same property (a slide, then a float), the loop held its first frame while it waited and the slide was not seen.
 - Player: a layer that is pressed through states is a real button for the keyboard and screen readers: Tab reaches it, its focus is visible, and pressing it keeps the focus. The browser warned that the focus was inside a hidden area.

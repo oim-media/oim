@@ -284,7 +284,13 @@ data class OimEmbeddedFont(
     val style: String = "normal",
     val format: String = "woff",
     val dataBase64: String? = null
-)
+) {
+    /** Tells this font from any other. Worked out once: it digests the whole file. */
+    internal val cacheKey: String by lazy {
+        java.security.MessageDigest.getInstance("SHA-256").digest("sfnt2|$family|$weight|$style|$dataBase64".toByteArray())
+            .joinToString("") { "%02x".format(it) }.take(24)
+    }
+}
 
 data class OimSvgPathItem(
     val d: String,
@@ -652,13 +658,38 @@ data class OimVerificationReport(
 data class OimLoadedAsset(
     val sourceLabel: String,
     val rawBytes: ByteArray,
-    val bitmap: Bitmap?,
+    private val picture: Lazy<Bitmap?>,
     val document: OimDocument?,
     val rawJson: String?,
     val chunks: List<PngChunkRecord>,
     val verification: OimVerificationReport,
     val telemetry: OimDecodeTelemetry
-)
+) {
+    constructor(
+        sourceLabel: String,
+        rawBytes: ByteArray,
+        bitmap: Bitmap?,
+        document: OimDocument?,
+        rawJson: String?,
+        chunks: List<PngChunkRecord>,
+        verification: OimVerificationReport,
+        telemetry: OimDecodeTelemetry
+    ) : this(sourceLabel, rawBytes, lazyOf(bitmap), document, rawJson, chunks, verification, telemetry)
+
+    /**
+     * The PNG, or null in a refused file. Loading decodes it only when the player paints it; otherwise it is
+     * decoded the first time it is read: do that away from the main thread.
+     */
+    val bitmap: Bitmap? get() = picture.value
+
+    /** Whether the player paints the PNG: under the layers, or alone when the signature earns no layers. */
+    internal val paintsPicture: Boolean get() = !verification.status.paintsLayers || document?.pngIsBase != false
+
+    /** About the bytes it holds in memory. The document's text is counted as another copy of the JSON. */
+    internal val heldBytes: Long
+        get() = rawBytes.size + 2L * (rawJson?.length ?: 0) + verification.canonicalJson.length +
+            (if (picture.isInitialized()) runCatching { bitmap?.allocationByteCount }.getOrNull() ?: 0 else 0)
+}
 
 sealed class OimError(message: String) : Exception(message) {
     class InvalidPngSignature : OimError("The file does not start with the PNG signature (89 50 4E 47).")

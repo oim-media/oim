@@ -5,8 +5,11 @@
  */
 package media.oim.sdk
 
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.net.Uri
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
 import media.oim.sdk.cache.OimCacheManager
 import media.oim.sdk.cache.OimCachePriority
 import media.oim.sdk.cache.OimCacheSource
@@ -22,14 +25,22 @@ import media.oim.sdk.network.OimNetworkResponse
 import media.oim.sdk.network.OimRequest
 import media.oim.sdk.network.OimServiceClient
 import media.oim.sdk.parser.OimBinaryCodec
+import media.oim.sdk.ui.OimFontLoader
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Primary public entry point for `:oim-sdk` (Native Android OIM Framework).
@@ -47,6 +58,39 @@ class OimSdk(
     val serviceClient: OimServiceClient,
     val keysClient: OimKeysClient = OimKeysClient()
 ) {
+    /** Where the fonts of a file are unpacked while it loads. Null: the player does it as it opens. */
+    private var fontDir: File? = null
+
+    /** The finished pictures of still works (OimImage), by what they show. */
+    internal val pictures = object : LruCache<Any, ImageBitmap>(config.maxPictureCacheBytes.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()) {
+        override fun sizeOf(key: Any, value: ImageBitmap) = value.width * value.height * 4
+    }
+
+    private class Shared(val result: Deferred<OimLoadState>, var waiting: Int = 0)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val running = HashMap<String, Shared>()
+
+    // A list that opens thirty works does not take every core.
+    private val reading = Semaphore(2)
+
+    /** How [load] ends. Whoever asks for the same key meanwhile shares it, and it stops when nobody waits for it. */
+    internal suspend fun result(request: OimRequest): OimLoadState {
+        val shared = synchronized(running) {
+            running.getOrPut(request.key) { Shared(scope.async { load(request).last() }) }.also { it.waiting++ }
+        }
+        try {
+            return shared.result.await()
+        } finally {
+            synchronized(running) {
+                if (--shared.waiting == 0) {
+                    if (running[request.key] === shared) running.remove(request.key)
+                    shared.result.cancel()
+                }
+            }
+        }
+    }
+
     companion object {
         @Volatile
         private var sharedInstance: OimSdk? = null
@@ -70,7 +114,10 @@ class OimSdk(
                         maxPayloadBytes = config.maxRemotePayloadBytes
                     ),
                     keysClient = OimKeysClient(context = appCtx)
-                ).also { sharedInstance = it }
+                ).also {
+                    it.fontDir = OimFontLoader.fontDir(appCtx)
+                    sharedInstance = it
+                }
             }
         }
     }
@@ -200,7 +247,7 @@ class OimSdk(
                         asset = decoded.asset,
                         priority = request.priority,
                         ttlMs = request.ttlMs,
-                        writeToDisk = !decoded.asset.verification.isRefused
+                        writeToDisk = request.storeOnDisk && !decoded.asset.verification.isRefused
                     )
                     emit(OimLoadState.Success(decoded.asset, OimCacheSource.LOCAL_STREAM))
                 }
@@ -271,7 +318,7 @@ class OimSdk(
                             eTag = networkResult.eTag,
                             lastModified = networkResult.lastModified,
                             ttlMs = request.ttlMs,
-                            writeToDisk = !asset.verification.isRefused
+                            writeToDisk = request.storeOnDisk && !asset.verification.isRefused
                         )
                         emit(
                             OimLoadState.Success(
@@ -288,7 +335,9 @@ class OimSdk(
             }
 
             is OimNetworkResponse.Failed -> {
-                if (config.allowStaleCacheOnNetworkError) {
+                // Gone, or no longer ours to see: the copy goes too. Only a failure that may pass falls back on it.
+                if ((networkResult.error as? OimLoadError.HttpFailure)?.canRetry == false) cacheManager.invalidate(request.key)
+                else if (config.allowStaleCacheOnNetworkError) {
                     val staleFallback = resolveStaleFallbackAsset(request.key)
                     if (staleFallback != null) {
                         emit(
@@ -326,9 +375,16 @@ class OimSdk(
 
     fun purgeExpired(): Int = cacheManager.purgeExpired()
 
-    fun trimMemory(level: Int) = cacheManager.onTrimMemory(level)
+    fun trimMemory(level: Int) {
+        @Suppress("DEPRECATION")
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) pictures.evictAll()
+        cacheManager.onTrimMemory(level)
+    }
 
-    fun clearAllCaches() = cacheManager.clearAll()
+    fun clearAllCaches() {
+        pictures.evictAll()
+        cacheManager.clearAll()
+    }
 
     fun getCacheStats(): OimCacheStats = cacheManager.getStats()
 
@@ -356,7 +412,13 @@ class OimSdk(
         cacheKey: String
     ): DecodeOutcome = withContext(Dispatchers.Default) {
         try {
-            val loaded = OimBinaryCodec.decodeAndVerify(bytes, label)
+            val loaded = reading.withPermit {
+                OimBinaryCodec.decodeAndVerify(bytes, label).also { asset ->
+                    val dir = fontDir
+                    val fonts = asset.document?.fonts
+                    if (dir != null && fonts != null && asset.verification.status.paintsLayers) OimFontLoader.resolveEmbeddedFonts(dir, fonts)
+                }
+            }
             if (loaded.verification.isRefused) {
                 cacheManager.invalidate(cacheKey)
             }

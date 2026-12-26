@@ -30,7 +30,9 @@ data class OimSdkConfig(
     val frequencyPromotionThreshold: Int = 3,
     val maxRemotePayloadBytes: Long = 25L * 1024L * 1024L,
     val allowStaleCacheOnNetworkError: Boolean = true,
-    val defaultTtlMs: Long = 6 * 60 * 60 * 1000L
+    val defaultTtlMs: Long = 6 * 60 * 60 * 1000L,
+    /** The finished pictures of the still works shown by OimImage. */
+    val maxPictureCacheBytes: Long = 48L * 1024L * 1024L
 )
 
 data class OimCacheEntrySnapshot(

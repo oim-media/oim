@@ -56,7 +56,7 @@ class OimCacheAndResilienceTest {
         val assetB = buildSignedAsset("low.oim.png")
         val assetC = buildSignedAsset("normal.oim.png")
 
-        val singleEntryBytes = assetA.rawBytes.size.toLong() + 4096L
+        val singleEntryBytes = assetA.heldBytes + 4096L
         val cache = OimCacheManager(
             cacheRootDir = tempFolder.newFolder("oim_evict"),
             config = OimSdkConfig(

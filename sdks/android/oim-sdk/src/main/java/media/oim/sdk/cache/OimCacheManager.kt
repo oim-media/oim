@@ -488,8 +488,7 @@ class OimCacheManager(
     }
 
     private fun estimateMemorySize(asset: OimLoadedAsset): Long {
-        val bitmapBytes = runCatching { asset.bitmap?.allocationByteCount?.toLong() ?: 0L }.getOrDefault(0L)
-        return bitmapBytes + asset.rawBytes.size.toLong() + 4096L
+        return asset.heldBytes + 4096L
     }
 
     private fun maxPriority(a: OimCachePriority, b: OimCachePriority): OimCachePriority {

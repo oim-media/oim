@@ -182,7 +182,7 @@ fun ViewerScreen(
     var pictureAspect by remember(work.key) { mutableStateOf<Float?>(null) }
     val colors = StageColors(animateColorAsState(stage ?: DefaultStage, tween(250), label = "stage").value)
     LaunchedEffect(colors.isLight) { onStageIsLight(colors.isLight) }
-    LaunchedEffect(asset) { asset?.bitmap?.let { edgeColor(it) }?.let { stage = it } }
+    LaunchedEffect(asset) { withContext(Dispatchers.Default) { asset?.bitmap?.let { edgeColor(it) } }?.let { stage = it } }
 
     val aspect = doc?.canvas?.aspectRatio
         ?: asset?.bitmap?.let { it.width.toFloat() / it.height }

@@ -53,7 +53,7 @@ class UntrustedFileTest {
 
     private fun asset(status: SecurityStatus): OimLoadedAsset = signed.copy(
         sourceLabel = status.name,
-        bitmap = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) },
+        picture = lazyOf(Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }),
         document = OimBinaryCodec.parseDocumentJson(JSONObject(json)),
         verification = signed.verification.copy(status = status, isRefused = status.isRefused)
     )

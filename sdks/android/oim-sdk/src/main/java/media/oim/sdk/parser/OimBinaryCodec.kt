@@ -274,11 +274,9 @@ object OimBinaryCodec {
 
         // Per OIM spec (`is_refused`), do NOT decode/expose raster bitmap when refused!
         val tBitmapStart = System.nanoTime()
-        val bitmap: Bitmap? = if (verification.isRefused || !decodeBitmap) {
-            null
-        } else {
-            decodePngBitmapSafe(bytes)
-        }
+        val picture = if (verification.isRefused || !decodeBitmap) lazyOf(null) else lazy { decodePngBitmapSafe(bytes) }
+        // Most 2.x works never paint their PNG: a poster for whoever cannot read the layers.
+        if (!verification.status.paintsLayers || document.pngIsBase) picture.value
         val bitmapDecodeUs = (System.nanoTime() - tBitmapStart) / 1000L
 
         val telemetry = OimDecodeTelemetry(
@@ -298,7 +296,7 @@ object OimBinaryCodec {
         return OimLoadedAsset(
             sourceLabel = sourceLabel,
             rawBytes = bytes,
-            bitmap = bitmap,
+            picture = picture,
             document = document,
             rawJson = rawJsonString,
             chunks = finalizedChunks,

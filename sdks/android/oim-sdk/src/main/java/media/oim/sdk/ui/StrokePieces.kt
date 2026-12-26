@@ -22,12 +22,14 @@ internal fun isStyledStroke(start: Float, end: Float, style: String?): Boolean =
 
 /**
  * The pieces of [path] a stroke draws: the share [start]..[end] of its total length (SVG `pathLength` 1,
- * as the web trims), cut into [dash]/[gap] dashes when given. Dashes restart on each contour (Flutter strokePieces).
+ * as the web trims), cut into [dashed]/[gap] dashes when given. Dashes restart on each contour (Flutter strokePieces).
  */
-internal fun strokePieces(path: AndroidPath, start: Float, end: Float, dash: Float?, gap: Float): List<AndroidPath> {
+internal fun strokePieces(path: AndroidPath, start: Float, end: Float, dashed: Float?, gap: Float): List<AndroidPath> {
     val lengths = mutableListOf<Float>()
     PathMeasure(path, false).let { m -> do lengths += m.length while (m.nextContour()) }
     val total = lengths.sum()
+    // Dashes so short that the path would need over 10000 are drawn solid (as Flutter): a crafted file must not stall the painter.
+    val dash = dashed?.takeIf { (it + gap).isFinite() && it + gap > 0f && total / (it + gap) <= 10000f }
     val from = start.coerceIn(0f, 1f) * total
     val to = end.coerceIn(0f, 1f) * total
     val pieces = mutableListOf<AndroidPath>()
@@ -68,7 +70,10 @@ internal fun strokePieces(path: AndroidPath, start: Float, end: Float, dash: Flo
     return pieces
 }
 
-/** Strokes [path] trimmed to [start]..[end] and dashed as [style] says (the web's 6,4 and 2,3 at width 2). */
+/**
+ * Strokes [path] trimmed to [start]..[end] and dashed as [style] says: a figure's dashes are the web's
+ * 6,4 and 2,3 canvas px ([dashUnit] is one on screen); a rectangle's follow its width, as a CSS border's.
+ */
 internal fun DrawScope.drawStrokePieces(
     path: Path,
     color: Color,
@@ -77,18 +82,19 @@ internal fun DrawScope.drawStrokePieces(
     end: Float,
     style: String?,
     cap: StrokeCap = StrokeCap.Butt,
-    join: StrokeJoin = StrokeJoin.Miter
+    join: StrokeJoin = StrokeJoin.Miter,
+    dashUnit: Float? = null
 ) {
     if (!isStyledStroke(start, end, style)) {
         drawPath(path, color, style = Stroke(width, cap = cap, join = join))
         return
     }
-    val dash = when (style) {
-        "dashed" -> width * 3
-        "dotted" -> width
-        else -> null
+    val (dash, gap) = when {
+        style == "dashed" -> if (dashUnit != null) 6 * dashUnit to 4 * dashUnit else width * 3 to width * 2
+        style == "dotted" -> if (dashUnit != null) 2 * dashUnit to 3 * dashUnit else width to width * 2
+        else -> null to 0f
     }
-    strokePieces(path.asAndroidPath(), start, end, dash, width * 2).forEach {
+    strokePieces(path.asAndroidPath(), start, end, dash, gap).forEach {
         drawPath(it.asComposePath(), color, style = Stroke(width, cap = cap, join = join))
     }
 }

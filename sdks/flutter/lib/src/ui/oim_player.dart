@@ -562,6 +562,17 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     );
   }
 
+  /// The opacity to paint the layer with: its own, unless an animation states it. As on the web, the
+  /// keyframes' value takes its place; painting both would darken a layer at 90 % that breathes at 90 %.
+  double _paintOpacity(Map<String, dynamic> style) {
+    final anim = style['animation'];
+    bool states(Object? a) =>
+        a is Map && (a['loop'] == 'pulse' || (a['keyframes'] as List?)?.any((k) => k is Map && k['o'] != null) == true);
+    // A page state that sets the opacity (keepOpacity) keeps ruling it.
+    if (!widget.disableAnimations && style['keepOpacity'] != true && anim is Map && (states(anim) || states(anim['then']))) return 1;
+    return _opacityOf(style);
+  }
+
   /// [raw] with the opacity and the fill of its state.
   Map<String, dynamic> _stated(Map<String, dynamic> raw, StatedLayer state, StateLook look, OimPalette? palette) {
     final style = {...?(raw['style'] as Map<String, dynamic>?)};
@@ -671,7 +682,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
         groupWrapper = _applyEffects(groupWrapper, style, unit: _unit);
       }
 
-      final opacity = _opacityOf(style);
+      final opacity = _paintOpacity(style);
       // style.blendMode was retired in 1.12.0: readers draw the layer as normal (as the web does).
       // OIM 2.0 layers carry their canonical blend mode on `style.v2Blend`.
       final v2Blend = blendModeOf(style['v2Blend']);
@@ -723,7 +734,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
 
     var slotWidth = resolveCssUnit(style['width'], containerWidth, containerHeight);
     var slotHeight = resolveCssUnit(style['height'], containerWidth, containerHeight);
-    final opacity = _opacityOf(style);
+    final opacity = _paintOpacity(style);
 
     Widget slotWidget;
     var effectStyle = style;
@@ -869,11 +880,13 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     var w = child;
     final anim = style['animation'];
     if (anim is Map<String, dynamic>) {
-      w = OimMotion(animation: anim, disableAnimations: widget.disableAnimations, unit: _unit, playCount: _plays[id] ?? 0, child: w);
+      final center = style['rotationPivot'];
+      final pivot = center is List ? Alignment((center[0] as double) / 50 - 1, (center[1] as double) / 50 - 1) : null;
+      w = OimMotion(animation: anim, disableAnimations: widget.disableAnimations, unit: _unit, playCount: _plays[id] ?? 0, pivot: pivot, child: w);
       // `on: "press"`: a tap on the layer itself plays it, a second one undoes it.
       if (anim['press'] == true && widget.isInteractive) {
         w = GestureDetector(
-          behavior: HitTestBehavior.opaque,
+          behavior: pivot == null ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
           onTap: () => setState(() => _plays[id] = (_plays[id] ?? 0) + 1),
           child: MouseRegion(cursor: SystemMouseCursors.click, child: w),
         );
@@ -1035,7 +1048,8 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final animType = style['textAnimationType'];
     if (isTextAnimation(animType) && !widget.disableAnimations) {
       num? n(String k) => style[k] is num ? style[k] as num : null;
-      return slotPadding(OimTextAnimation(
+      // Centred like the still text, so it neither jumps nor cuts a glitch's band by the box instead of the text.
+      return slotPadding(Center(child: SizedBox(width: double.infinity, child: OimTextAnimation(
         text: tx(plainText(text, marks.keys)),
         style: textStyle,
         type: animType as String,
@@ -1045,7 +1059,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
         cursor: style['typewriterCursor'] != false,
         unit: _unit,
         textAlign: textAlignOf(style['textAlign'] ?? slot['align']),
-      ));
+      ))));
     }
     // `style.textRuns` is ignored, as on the web: it is for readers without a paragraph engine, and
     // the editor's line breaks can disagree with the real layout (CANONICAL_SPEC.md, textRuns).
@@ -1155,9 +1169,11 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
             borderWidth: borderWidth,
             isDashed: isDashed,
             isDotted: isDotted,
-            strokeJoin: style['strokeJoin'] == 'round' ? StrokeJoin.round : style['strokeJoin'] == 'bevel' ? StrokeJoin.bevel : StrokeJoin.miter,
+            strokeJoin: switch (style['strokeJoin']) { 'round' => StrokeJoin.round, 'bevel' => StrokeJoin.bevel, 'miter' => StrokeJoin.miter, _ => null },
             strokeCap: switch (style['strokeCap']) { 'round' => StrokeCap.round, 'square' => StrokeCap.square, 'butt' => StrokeCap.butt, _ => null },
-            dash: strokeDashOf(style, _unit),
+            dash: isDotted ? null : strokeDashOf(style, _unit),
+            inside: style['strokeInside'] == true,
+            unit: _unit,
             blurSigma: _blurInPaint(style) ? effectsBlur(style) * _unit : 0,
             trimStart: animated?.start ?? trimStart,
             trimEnd: animated?.end ?? trimEnd,
@@ -1181,6 +1197,8 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
             borderWidth: borderWidth,
             isDashed: isDashed,
             isDotted: isDotted,
+            inside: style['strokeInside'] == true,
+            unit: _unit,
           ),
         );
         if (shadow.blurRadius > 0) {
@@ -1618,7 +1636,7 @@ class _OutlinePainter extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = width
-      ..strokeCap = dotted ? StrokeCap.round : StrokeCap.butt;
+      ..strokeCap = dotted || !dashed ? StrokeCap.round : StrokeCap.butt;
     for (final piece in strokePieces(path, start: start, end: end, dash: dashed ? (dotted ? width : width * 3) : null, gap: width * 2)) {
       canvas.drawPath(piece, paint);
     }

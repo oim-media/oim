@@ -38,7 +38,8 @@ void main() {
     // Any other mix: the last one, as before.
     final pressed = _anims([enter, loop, {...enter, 'on': 'press'}]);
     expect([pressed['then'], pressed['trigger']], [null, 'action']);
-    expect(_anims([loop, enter])['then'], null);
+    // Whichever comes first in the file.
+    expect(_anims([loop, enter]), both);
   });
 
   test('press waits for a tap on the layer itself', () {

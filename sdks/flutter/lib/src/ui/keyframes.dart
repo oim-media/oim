@@ -21,6 +21,7 @@ class KeyframeState {
 }
 
 const _named = {
+  'ease': [0.25, 0.1, 0.25, 1.0],
   'ease-in': [0.42, 0.0, 1.0, 1.0],
   'ease-out': [0.0, 0.0, 0.58, 1.0],
   'ease-in-out': [0.42, 0.0, 0.58, 1.0],
@@ -45,8 +46,14 @@ double _cubicBezier(double x1, double y1, double x2, double y2, double x) {
 double easeProgress(Object? e, double p) {
   if (e == null || e == 'linear') return p;
   if (e == 'steps(1, end)') return p >= 1 ? 1 : 0;
-  final b = e is List ? e.map((v) => (v as num).toDouble()).toList() : _named[e];
-  return b == null || b.length != 4 ? p : _cubicBezier(b[0], b[1], b[2], b[3], p);
+  if (e is List) {
+    // A crafted file: a curve that is not four finite numbers is no curve.
+    if (e.length != 4 || !e.every((v) => v is num && v.isFinite)) return p;
+    double y(Object? v) => (v as num).toDouble().clamp(-10.0, 10.0);
+    return _cubicBezier((e[0] as num).toDouble().clamp(0.0, 1.0), y(e[1]), (e[2] as num).toDouble().clamp(0.0, 1.0), y(e[3]), p);
+  }
+  final b = _named[e];
+  return b == null ? p : _cubicBezier(b[0], b[1], b[2], b[3], p);
 }
 
 class _Frame {
@@ -64,10 +71,11 @@ List<double> _sample(List<_Frame> frames, List<double> base, double p) {
   if (list.last.offset < 1) list.add(_Frame(1, base));
   for (var i = 0; i < list.length - 1; i++) {
     final a = list[i], b = list[i + 1];
-    if (p <= b.offset) {
+    if (p <= b.offset || i == list.length - 2) {
       final span = b.offset - a.offset;
       final local = span > 0 ? (p - a.offset) / span : 1.0;
-      final k = easeProgress(a.e, local.clamp(0.0, 1.0));
+      // A lap easing that overshoots goes past its ends, straight on, as in WAAPI.
+      final k = a.e == null || a.e == 'linear' ? local : easeProgress(a.e, local.clamp(0.0, 1.0));
       return [for (var j = 0; j < a.value.length; j++) a.value[j] + (b.value[j] - a.value[j]) * k];
     }
   }
@@ -76,9 +84,9 @@ List<double> _sample(List<_Frame> frames, List<double> base, double p) {
 
 double? _num(Object? v) => v is num ? v.toDouble() : null;
 
-/// The layer's state at [time] seconds of an animation lasting [duration].
-KeyframeState sampleKeyframes(List<Map<String, dynamic>> keyframes, double duration, double time) {
-  final p = duration > 0 ? (time / duration).clamp(0.0, 1.0) : 1.0;
+/// The layer's state at [time] seconds of an animation lasting [duration]; [lap] eases the whole of it.
+KeyframeState sampleKeyframes(List<Map<String, dynamic>> keyframes, double duration, double time, [Object? lap]) {
+  final p = easeProgress(lap, duration > 0 ? (time / duration).clamp(0.0, 1.0) : 1.0);
   double offset(Map<String, dynamic> kf) => duration > 0 ? ((_num(kf['t']) ?? 0) / duration).clamp(0.0, 1.0) : 0.0;
   // Each frame always carries a transform (missing parts are identity); opacity
   // and blur only exist in the frames that declare them.
@@ -108,8 +116,8 @@ KeyframeState sampleKeyframes(List<Map<String, dynamic>> keyframes, double durat
 
 /// [under] with a later animation at [time] on top: as in WAAPI, it takes over the
 /// properties its frames state and leaves the rest alone.
-KeyframeState overlayKeyframes(KeyframeState under, List<Map<String, dynamic>> keyframes, double duration, double time) {
-  final top = sampleKeyframes(keyframes, duration, time);
+KeyframeState overlayKeyframes(KeyframeState under, List<Map<String, dynamic>> keyframes, double duration, double time, [Object? lap]) {
+  final top = sampleKeyframes(keyframes, duration, time, lap);
   bool states(String key) => keyframes.any((kf) => kf[key] is num);
   final moves = states('x') || states('y');
   return KeyframeState(

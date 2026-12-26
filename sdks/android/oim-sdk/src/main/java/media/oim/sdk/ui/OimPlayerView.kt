@@ -21,7 +21,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -39,10 +38,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -76,7 +71,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -84,7 +78,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -122,7 +115,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -145,7 +137,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
@@ -154,7 +145,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import media.oim.sdk.animation.GlitchRenderState
 import media.oim.sdk.animation.KeyframeState
 import media.oim.sdk.animation.OimKeyframeSampler
@@ -188,6 +178,23 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.layout.layout
 import kotlin.math.sin
 import kotlin.math.sqrt
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.slideIn
+import androidx.compose.animation.slideOut
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.withStyle
+import media.oim.sdk.animation.TextUnitFrame
+import media.oim.sdk.animation.GroupMove
+import media.oim.sdk.animation.OimStatesEngine
+import media.oim.sdk.animation.StateMove
+import media.oim.sdk.model.OimAnimationSpec
+import media.oim.sdk.model.OimLayerStyle
 
 private val OimCrimsonRefusal = Color(0xFFF43F5E)
 private val OimAmberAccent = Color(0xFFF59E0B)
@@ -381,7 +388,9 @@ fun OimPlayerView(
     )
 
     fun dispatchSlotInteraction(layer: OimLayer) {
-        if (layer.animation.press) playCounters[layer.id] = (playCounters[layer.id] ?: 0) + 1
+        // A press on a group's child plays the group.
+        (layer.groups.filter { it.animation.plays("press") }.map { it.id } + listOfNotNull(layer.id.takeIf { layer.animation.plays("press") }))
+            .forEach { playCounters[it] = (playCounters[it] ?: 0) + 1 }
         val nextActive = !(activeSlotIds[layer.id] ?: false)
         activeSlotIds[layer.id] = nextActive
         val activeState = layer.states?.active
@@ -546,15 +555,15 @@ fun OimPlayerView(
                         val layerPlayCount = (playCounters[layer.id] ?: 0) +
                             (layer.name?.let { playCounters[it] } ?: 0) + replayTrigger
 
-                        val revealSpec = layer.reveal ?: OimReveal()
                         val stateMoves = pageStates?.takeIf { it.moves(layer) }
                         val stateShown = pageStates?.shown(layer) != false
                         val pressId = if (stateShown) pageStates?.pressTarget(layer) else null
                         val ownTap = !disableActions && stateShown && layer.takesTaps
                         AnimatedVisibility(
                             visible = effectiveVisible,
-                            enter = buildRevealEnter(revealSpec, canvasWidthPx),
-                            exit = buildRevealExit(revealSpec, canvasWidthPx)
+                            // No motion asked for: at once, as on the web.
+                            enter = if (disableAnimations) EnterTransition.None else buildRevealEnter(layer.reveal, canvasWidthPx),
+                            exit = if (disableAnimations) ExitTransition.None else buildRevealExit(layer.reveal, canvasWidthPx)
                         ) {
                             val isActive = activeSlotIds[layer.id] == true
                             val isSelected = selectedLayerId == layer.id
@@ -578,15 +587,21 @@ fun OimPlayerView(
                             )
 
                             val scaleFactor = canvasWidthPx / doc.canvas.width.coerceAtLeast(1).toFloat()
-                            val kfState = rememberKeyframeState(layer, layerPlayCount, disableAnimations)
-                            val loopAnim = rememberLoopAnimValues(layer.animation.kind, layer.animation.durationMs, layer.animation.loop, scaleFactor)
-                            val entranceAnim = rememberEntranceTransform(
-                                layer = layer,
-                                playTrigger = layerPlayCount,
-                                canvasWidthPx = canvasWidthPx,
-                                scaleFactor = scaleFactor
-                            )
-                            val rawBlurPx = (layer.style.blurRadiusPx + kfState.b).coerceAtLeast(0f)
+                            val screenPx = density.density / scaleFactor
+                            val kfState = rememberMotion(layer.id, layer.animation, layerPlayCount, disableAnimations, screenPx)
+                            // The groups around it, outermost first: each moves its children as one, around its own centre.
+                            val groupMotions = layer.groups.filter { it.animation.keyframes.isNotEmpty() }.map { g ->
+                                g to key(g.id) { rememberMotion(g.id, g.animation, (playCounters[g.id] ?: 0) + replayTrigger, disableAnimations, screenPx) }
+                            }
+                            // As on the web, an opacity the keyframes state takes the place of the layer's own.
+                            val ownAlpha = when {
+                                activeSpec?.opacity != null || !layer.animation.statesOpacity() && layer.groups.none { it.animation.statesOpacity() } -> activeAlpha
+                                else -> layer.groups.fold(if (layer.animation.statesOpacity()) 1f else layer.ownOpacity.toFloat()) { a, g ->
+                                    if (g.animation.statesOpacity()) a else a * g.opacity.toFloat()
+                                }
+                            }
+                            val motionAlpha = groupMotions.fold(kfState.o) { a, (_, m) -> a * m.o }
+                            val rawBlurPx = groupMotions.fold(layer.style.blurRadiusPx + kfState.b) { b, (_, m) -> b + m.b }.coerceAtLeast(0f)
                             val layerBlurSigmaPx = if (rawBlurPx > 0.2f) rawBlurPx * scaleFactor else 0f
                             val layerBlurDp = if (rawBlurPx > 0.2f) {
                                 // CSS blur(): the length is the standard deviation.
@@ -630,6 +645,26 @@ fun OimPlayerView(
                                                     alpha = if (stateShown) 1f else 0f
                                                 }
                                             } ?: Modifier)
+                                            .then(if (groupMotions.isEmpty()) Modifier else Modifier.graphicsLayer {
+                                                val m = OimStatesEngine.compose(
+                                                    layer.x.toFloat() / 100f * canvasWidthPx + size.width * (0.5f - layer.anchorX.toFloat()),
+                                                    layer.y.toFloat() / 100f * canvasHeightPx + size.height * (0.5f - layer.anchorY.toFloat()),
+                                                    StateMove(),
+                                                    layer.groups.sumOf { it.rotationDeg }.toFloat(),
+                                                    groupMotions.asReversed().map { (g, k) ->
+                                                        GroupMove(
+                                                            g.centerX.toFloat() * scaleFactor, g.centerY.toFloat() * scaleFactor,
+                                                            layer.groups.takeWhile { it !== g }.sumOf { it.rotationDeg }.toFloat(),
+                                                            StateMove(k.x * scaleFactor, k.y * scaleFactor, k.s, k.r)
+                                                        )
+                                                    }
+                                                )
+                                                translationX = m.x
+                                                translationY = m.y
+                                                scaleX = m.scale
+                                                scaleY = m.scale
+                                                rotationZ = m.rotation
+                                            })
                                             .then(
                                                 if (layerBlurDp > 0.2.dp && !handlesBlurInternally) {
                                                     Modifier.blur(radius = layerBlurDp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
@@ -640,21 +675,21 @@ fun OimPlayerView(
                                                 val alongY = layer.motionLoop?.vertical == true
                                                 val flipScaleX = (if (layer.style.flipX) -1f else 1f) * (if (mirrorCopy && !alongY) -1f else 1f)
                                                 val flipScaleY = (if (layer.style.flipY) -1f else 1f) * (if (mirrorCopy && alongY) -1f else 1f)
-                                                val zoomBy = activeScale * kfState.s * loopAnim.scale * entranceAnim.scale
-                                                val turn = layer.rotationDeg.toFloat() + activeRotation + kfState.r + loopAnim.rotation
+                                                val zoomBy = activeScale * kfState.s
+                                                val turn = layer.rotationDeg.toFloat() + activeRotation + kfState.r
                                                 // The loop runs inside the layer's own turn, flip and scale, like the web's track.
                                                 val along = copyOffset * zoomBy * (if (if (alongY) layer.style.flipY else layer.style.flipX) -1f else 1f)
                                                 val heading = Math.toRadians(turn.toDouble() + if (alongY) 90.0 else 0.0)
                                                 translationX = along * kotlin.math.cos(heading).toFloat() +
                                                     (effectiveTiltX * maxParallaxPx * layer.parallaxDepth.toFloat()) +
-                                                    (kfState.x * scaleFactor) + loopAnim.offsetX + entranceAnim.offsetX
+                                                    (kfState.x * scaleFactor)
                                                 translationY = along * kotlin.math.sin(heading).toFloat() +
                                                     (effectiveTiltY * maxParallaxPx * layer.parallaxDepth.toFloat()) +
-                                                    (kfState.y * scaleFactor) + loopAnim.offsetY + entranceAnim.offsetY
+                                                    (kfState.y * scaleFactor)
                                                 scaleX = flipScaleX * zoomBy
                                                 scaleY = flipScaleY * zoomBy
                                                 rotationZ = turn
-                                                alpha = ((stateMoves?.opacity(layer) ?: activeAlpha) * kfState.o * loopAnim.alpha * entranceAnim.alpha).coerceIn(0f, 1f)
+                                                alpha = ((stateMoves?.opacity(layer) ?: ownAlpha) * motionAlpha).coerceIn(0f, 1f)
                                                 if (layerAlphaClipsItsBlur(handlesBlurInternally, layerBlurSigmaPx)) {
                                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                                                 }
@@ -705,6 +740,7 @@ fun OimPlayerView(
                                             isSelected = isSelected,
                                             showDebugOutline = showPixelGrid,
                                             playTrigger = layerPlayCount,
+                                            disableAnimations = disableAnimations,
                                             onTap = {
                                                 dispatchSlotInteraction(layer)
                                                 pressId?.let { pageStates?.fire("press", it) }
@@ -912,112 +948,107 @@ private fun normalizeScale(rawScale: Double): Float {
     return if (rawScale <= 10.0) rawScale.toFloat() else (rawScale / 100.0).toFloat()
 }
 
-private fun buildRevealEnter(reveal: OimReveal, canvasWidthPx: Float) = when (reveal.effect) {
-    "slide-up" -> fadeIn(tween(reveal.durationMs)) + slideInVertically(tween(reveal.durationMs)) { (canvasWidthPx * 0.04f).roundToInt() }
-    "slide-down" -> fadeIn(tween(reveal.durationMs)) + slideInVertically(tween(reveal.durationMs)) { -(canvasWidthPx * 0.04f).roundToInt() }
-    "slide-left" -> fadeIn(tween(reveal.durationMs)) + slideInHorizontally(tween(reveal.durationMs)) { (canvasWidthPx * 0.04f).roundToInt() }
-    "slide-right" -> fadeIn(tween(reveal.durationMs)) + slideInHorizontally(tween(reveal.durationMs)) { -(canvasWidthPx * 0.04f).roundToInt() }
-    "scale" -> fadeIn(tween(reveal.durationMs)) + scaleIn(tween(reveal.durationMs), initialScale = 0.92f)
-    else -> fadeIn(tween(reveal.durationMs))
-}
-
-private fun buildRevealExit(reveal: OimReveal, canvasWidthPx: Float) = when (reveal.effect) {
-    "slide-up" -> fadeOut(tween(reveal.durationMs)) + slideOutVertically(tween(reveal.durationMs)) { (canvasWidthPx * 0.04f).roundToInt() }
-    "slide-down" -> fadeOut(tween(reveal.durationMs)) + slideOutVertically(tween(reveal.durationMs)) { -(canvasWidthPx * 0.04f).roundToInt() }
-    "slide-left" -> fadeOut(tween(reveal.durationMs)) + slideOutHorizontally(tween(reveal.durationMs)) { (canvasWidthPx * 0.04f).roundToInt() }
-    "slide-right" -> fadeOut(tween(reveal.durationMs)) + slideOutHorizontally(tween(reveal.durationMs)) { -(canvasWidthPx * 0.04f).roundToInt() }
-    "scale" -> fadeOut(tween(reveal.durationMs)) + scaleOut(tween(reveal.durationMs), targetScale = 0.92f)
-    else -> fadeOut(tween(reveal.durationMs))
-}
-
-private data class EntranceTransform(
-    val alpha: Float = 1f,
-    val offsetX: Float = 0f,
-    val offsetY: Float = 0f,
-    val scale: Float = 1f
+/** Core `revealTiming`: the layer's own reveal, or 300 ms in and 250 ms out. */
+private fun <T> revealTween(reveal: OimReveal?, entering: Boolean) = tween<T>(
+    durationMillis = reveal?.durationMs ?: if (entering) 300 else 250,
+    delayMillis = reveal?.delayMs ?: 0,
+    easing = Easing { p ->
+        val named = reveal?.easingKeyword ?: if (reveal == null) "ease" else "ease-out"
+        OimKeyframeSampler.easeProgress(named, reveal?.cubicBezier, p)
+    }
 )
 
-@Composable
-private fun rememberEntranceTransform(
-    layer: OimLayer,
-    playTrigger: Int,
-    canvasWidthPx: Float,
-    scaleFactor: Float
-): EntranceTransform {
-    // Layers starting hidden (`isVisible = false`) use AnimatedVisibility when revealed by action.
-    val revealSpec = layer.reveal ?: when {
-        layer.animation.keyframes.isEmpty() && layer.animation.kind == OimAnimationKind.FADE_IN ->
-            OimReveal(effect = "fade", durationMs = layer.animation.durationMs, delayMs = layer.animation.delayMs)
-        layer.animation.keyframes.isEmpty() && layer.animation.kind == OimAnimationKind.SLIDE_UP ->
-            OimReveal(effect = "slide-up", durationMs = layer.animation.durationMs, delayMs = layer.animation.delayMs)
-        else -> null
-    }
-    if (revealSpec == null || !layer.style.isVisible) return EntranceTransform()
-
-    val anim = remember(layer.id, playTrigger) { Animatable(0f) }
-    LaunchedEffect(layer.id, revealSpec, playTrigger) {
-        if (layer.animation.trigger == "action" && playTrigger == 0) {
-            anim.snapTo(1f)
-            return@LaunchedEffect
-        }
-        anim.snapTo(0f)
-        if (revealSpec.delayMs > 0) {
-            kotlinx.coroutines.delay(revealSpec.delayMs.toLong())
-        }
-        anim.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = revealSpec.durationMs.coerceAtLeast(120), easing = FastOutSlowInEasing)
-        )
-    }
-    val p = anim.value.coerceIn(0f, 1f)
-    val shiftPx = (canvasWidthPx * 0.04f).coerceAtLeast(24f * scaleFactor)
-    return when (revealSpec.effect.lowercase()) {
-        "slide-up" -> EntranceTransform(alpha = p, offsetY = (1f - p) * shiftPx)
-        "slide-down" -> EntranceTransform(alpha = p, offsetY = -(1f - p) * shiftPx)
-        "slide-left" -> EntranceTransform(alpha = p, offsetX = (1f - p) * shiftPx)
-        "slide-right" -> EntranceTransform(alpha = p, offsetX = -(1f - p) * shiftPx)
-        "scale", "zoom-in", "pop" -> EntranceTransform(alpha = p, scale = 0.86f + 0.14f * p)
-        else -> EntranceTransform(alpha = p)
+/** How far a slide starts from its place: 4 % of the canvas width, to the side [effect] names. */
+private fun revealStep(effect: String?, canvasWidthPx: Float): IntOffset {
+    val step = (canvasWidthPx * 0.04f).roundToInt()
+    return when (effect) {
+        "slide-up" -> IntOffset(0, step)
+        "slide-down" -> IntOffset(0, -step)
+        "slide-left" -> IntOffset(step, 0)
+        "slide-right" -> IntOffset(-step, 0)
+        else -> IntOffset.Zero
     }
 }
 
-@Composable
-private fun rememberKeyframeState(layer: OimLayer, playTrigger: Int, disableAnimations: Boolean): KeyframeState {
-    val keyframes = layer.animation.keyframes
-    if (keyframes.isEmpty()) return KeyframeState(0f, 0f, 0f, 1f, 1f, 0f)
-    // No motion asked for: a loop rests, an entrance still settles.
-    val still = disableAnimations && layer.animation.loop
-    val then = layer.animation.then?.takeUnless { disableAnimations }
+private fun buildRevealEnter(reveal: OimReveal?, canvasWidthPx: Float): EnterTransition {
+    val step = revealStep(reveal?.effect, canvasWidthPx)
+    val fade = fadeIn(revealTween(reveal, true))
+    return when {
+        step != IntOffset.Zero -> fade + slideIn(revealTween(reveal, true)) { step }
+        reveal?.effect == "scale" -> fade + scaleIn(revealTween(reveal, true), initialScale = 0.92f)
+        else -> fade
+    }
+}
 
-    val durationSec = (layer.animation.durationMs / 1000.0).coerceAtLeast(0.05)
-    var state by remember(layer.id, keyframes, still) {
-        // A loop that fades in would stay invisible at its first frame.
-        val rest = if (still && layer.animation.trigger != "action") OimKeyframeSampler.restTime(keyframes) else 0.0
-        mutableStateOf(OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, rest))
+private fun buildRevealExit(reveal: OimReveal?, canvasWidthPx: Float): ExitTransition {
+    val step = revealStep(reveal?.effect, canvasWidthPx)
+    val fade = fadeOut(revealTween(reveal, false))
+    return when {
+        step != IntOffset.Zero -> fade + slideOut(revealTween(reveal, false)) { step }
+        reveal?.effect == "scale" -> fade + scaleOut(revealTween(reveal, false), targetScale = 0.92f)
+        else -> fade
+    }
+}
+
+private val RESTING = KeyframeState(0f, 0f, 0f, 1f, 1f, 0f)
+
+private fun OimAnimationSpec.statesOpacity(): Boolean =
+    keyframes.any { it.o != null } || then?.statesOpacity() == true || onAction?.statesOpacity() == true
+
+/** The named loops move in screen pixels: [k] turns one into canvas pixels, like every other keyframe. */
+private fun OimAnimationSpec.inCanvasPx(k: Float): OimAnimationSpec =
+    copy(keyframes = if (kind == OimAnimationKind.NONE) keyframes else keyframes.map { it.copy(y = it.y?.times(k)) }, then = then?.inCanvasPx(k))
+
+/** A layer's or a group's movement now: what it does on its own, and on top of it what an action plays. */
+@Composable
+private fun rememberMotion(id: String, spec: OimAnimationSpec, playTrigger: Int, disableAnimations: Boolean, screenPx: Float): KeyframeState {
+    val own = remember(spec, screenPx) { spec.inCanvasPx(screenPx) }
+    val a = rememberKeyframeState(id, own, playTrigger, disableAnimations)
+    val b = spec.onAction?.let { rememberKeyframeState("$id:action", it, playTrigger, disableAnimations) } ?: return a
+    return KeyframeState(a.x + b.x, a.y + b.y, a.r + b.r, a.s * b.s, a.o * b.o, a.b + b.b, b.ts ?: a.ts, b.te ?: a.te)
+}
+
+@Composable
+private fun rememberKeyframeState(id: String, spec: OimAnimationSpec, playTrigger: Int, disableAnimations: Boolean): KeyframeState {
+    if (spec.keyframes.isEmpty()) return RESTING
+    // No motion asked for: a loop rests and an entrance is already over.
+    val still = disableAnimations
+    val then = spec.then
+
+    val durationSec = (spec.durationMs / 1000.0).coerceAtLeast(0.05)
+    var state by remember(id, spec, still) {
+        mutableStateOf(
+            when {
+                !still || spec.trigger == "action" -> OimKeyframeSampler.sample(spec, 0.0)
+                // A loop that fades in would stay invisible at its first frame.
+                spec.loop -> OimKeyframeSampler.sampleKeyframes(spec.keyframes, durationSec, OimKeyframeSampler.restTime(spec.keyframes))
+                else -> OimKeyframeSampler.sample(spec, durationSec)
+            }
+        )
     }
     // Where the animation is now, so a second play can take it back from there.
-    val lastT = remember(layer.id, keyframes) { doubleArrayOf(0.0) }
+    val lastT = remember(id, spec) { doubleArrayOf(0.0) }
 
-    LaunchedEffect(layer.id, keyframes, playTrigger, still) {
-        if (still || (layer.animation.trigger == "action" && playTrigger == 0)) return@LaunchedEffect
+    LaunchedEffect(id, spec, playTrigger, still) {
+        if (still || (spec.trigger == "action" && playTrigger == 0)) return@LaunchedEffect
         // Every second play undoes the first, as the web's toggle: once runs back, forever eases to rest.
-        if (layer.animation.trigger == "action" && playTrigger % 2 == 0) {
+        if (spec.trigger == "action" && playTrigger % 2 == 0) {
             val from = lastT[0]
-            val undoSec = if (layer.animation.loop) minOf(0.3, from) else from
+            val undoSec = if (spec.loop) minOf(0.3, from) else from
             var start = -1L
             var done = false
             while (!done) {
                 withFrameNanos { frameNanos ->
                     if (start < 0L) start = frameNanos
                     val t = undoTime(from, (frameNanos - start) / 1_000_000_000.0, undoSec)
-                    state = OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, t)
+                    state = OimKeyframeSampler.sample(spec, t)
                     lastT[0] = t
                     done = t <= 0.0
                 }
             }
             return@LaunchedEffect
         }
-        val delayNs = layer.animation.delayMs.toLong() * 1_000_000L
+        val delayNs = spec.delayMs.toLong() * 1_000_000L
         var startNanos = -1L
         var finished = false
         while (!finished) {
@@ -1026,15 +1057,15 @@ private fun rememberKeyframeState(layer: OimLayer, playTrigger: Int, disableAnim
                 val elapsedAfterDelayNs = (frameNanos - startNanos - delayNs).coerceAtLeast(0L)
                 val elapsedSec = elapsedAfterDelayNs / 1_000_000_000.0
                 if (then != null) {
-                    val entrance = OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, elapsedSec)
+                    val entrance = OimKeyframeSampler.sample(spec, elapsedSec)
                     state = OimKeyframeSampler.overlayLoop(entrance, then, (frameNanos - startNanos) / 1_000_000_000.0)
-                } else if (!layer.animation.loop && elapsedSec >= durationSec) {
-                    state = OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, durationSec)
+                } else if (!spec.loop && elapsedSec >= durationSec) {
+                    state = OimKeyframeSampler.sample(spec, durationSec)
                     lastT[0] = durationSec
                     finished = true
                 } else {
-                    val t = if (layer.animation.loop) elapsedSec % durationSec else elapsedSec
-                    state = OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, t)
+                    val t = if (spec.loop) elapsedSec % durationSec else elapsedSec
+                    state = OimKeyframeSampler.sample(spec, t)
                     lastT[0] = t
                 }
             }
@@ -1046,41 +1077,6 @@ private fun rememberKeyframeState(layer: OimLayer, playTrigger: Int, disableAnim
 /** The time of an undo [elapsedSec] into it: from [fromSec] back to 0 over [undoSec]. */
 internal fun undoTime(fromSec: Double, elapsedSec: Double, undoSec: Double): Double =
     if (undoSec <= 0.0) 0.0 else maxOf(0.0, fromSec * (1 - elapsedSec / undoSec))
-
-private data class LoopAnimValues(
-    val scale: Float = 1f,
-    val alpha: Float = 1f,
-    val offsetX: Float = 0f,
-    val offsetY: Float = 0f,
-    val rotation: Float = 0f
-)
-
-@Composable
-private fun rememberLoopAnimValues(kind: OimAnimationKind, durationMs: Int, loop: Boolean, scaleFactor: Float): LoopAnimValues {
-    if (!loop || kind == OimAnimationKind.NONE) return LoopAnimValues()
-    val transition = rememberInfiniteTransition(label = "oim_loop_$kind")
-    val safeDuration = durationMs.coerceAtLeast(450)
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(safeDuration, easing = if (kind == OimAnimationKind.SPIN) LinearEasing else FastOutSlowInEasing),
-            repeatMode = if (kind == OimAnimationKind.SPIN) RepeatMode.Restart else RepeatMode.Reverse
-        ),
-        label = "loop_progress"
-    )
-    return when (kind) {
-        OimAnimationKind.PULSE, OimAnimationKind.PULSE_GLOW, OimAnimationKind.GLOW ->
-            LoopAnimValues(scale = 1f + 0.045f * progress, alpha = 0.85f + 0.15f * progress)
-        OimAnimationKind.FLOAT, OimAnimationKind.FLOAT_BREATHE ->
-            LoopAnimValues(offsetY = -6f * scaleFactor * progress)
-        OimAnimationKind.BOUNCE ->
-            LoopAnimValues(offsetY = -8f * scaleFactor * sin(progress * PI.toFloat()))
-        OimAnimationKind.SPIN ->
-            LoopAnimValues(rotation = 360f * progress)
-        else -> LoopAnimValues()
-    }
-}
 
 @Composable
 private fun OimAnchoredLayerBox(
@@ -1136,6 +1132,7 @@ private fun OimLayerNode(
     isSelected: Boolean,
     showDebugOutline: Boolean,
     playTrigger: Int,
+    disableAnimations: Boolean,
     onTap: () -> Unit,
     tappable: Boolean = true,
     tapRole: Role? = null,
@@ -1288,12 +1285,10 @@ private fun OimLayerNode(
         rawText = resolvedText,
         marks = layer.style.textMarks,
         palette = palette,
-        baseTextColor = textColor,
-        baseStrokeColor = borderColor,
-        animationType = layer.style.textAnimationType,
-        speed = layer.style.textAnimationSpeed,
-        delaySec = layer.style.textAnimationDelay,
-        playTrigger = playTrigger
+        style = layer.style,
+        canvasUnitPx = scaleFactor,
+        playTrigger = playTrigger,
+        disableAnimations = disableAnimations
     )
 
     when (layer.kind) {
@@ -1424,7 +1419,7 @@ private fun OimLayerNode(
                     if (layer.style.svgPaths.isNotEmpty()) {
                         drawGeoShape(
                             geoShape = geoKindStr,
-                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle,
+                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle, dashUnitPx = scaleFactor,
                             svgPath = layer.style.svgPath,
                             svgPaths = layer.style.svgPaths,
                             svgViewBox = layer.style.svgViewBox,
@@ -1442,7 +1437,7 @@ private fun OimLayerNode(
                         val silhouetteStrokeW = if (isStrokeOnly) strokePx.coerceAtLeast(1f) else strokePx
                         drawGeoShape(
                             geoShape = geoKindStr,
-                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle,
+                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle, dashUnitPx = scaleFactor,
                             svgPath = layer.style.svgPath,
                             svgPaths = emptyList(),
                             svgViewBox = layer.style.svgViewBox,
@@ -1501,7 +1496,7 @@ private fun OimLayerNode(
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 drawGeoShape(
                                     geoShape = geoKindStr,
-                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle,
+                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle, dashUnitPx = scaleFactor,
                                     svgPath = layer.style.svgPath,
                                     svgPaths = emptyList(),
                                     svgViewBox = layer.style.svgViewBox,
@@ -1575,7 +1570,7 @@ private fun OimLayerNode(
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 drawGeoShape(
                                     geoShape = geoKindStr,
-                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle,
+                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle, dashUnitPx = scaleFactor,
                                     svgPath = layer.style.svgPath,
                                     svgPaths = emptyList(),
                                     svgViewBox = layer.style.svgViewBox,
@@ -1599,7 +1594,7 @@ private fun OimLayerNode(
                     ) {
                         drawGeoShape(
                             geoShape = geoKindStr,
-                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle,
+                            trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle, dashUnitPx = scaleFactor,
                             svgPath = layer.style.svgPath,
                             svgPaths = layer.style.svgPaths,
                             svgViewBox = layer.style.svgViewBox,
@@ -1804,17 +1799,16 @@ private fun OimLayerNode(
             } ?: Color.Transparent
             val extDepthPx = (artistic?.extrusionDepthPx ?: 0f) * scaleFactor
 
-            val textAnimMod = Modifier
-                .then(if (animatedTextRender.clipToBox) Modifier.clipToBounds() else Modifier)
-                .then(
-                    if (animatedTextRender.containerScale != 1f || animatedTextRender.containerAlpha != 1f) {
-                        Modifier.graphicsLayer {
-                            scaleX = animatedTextRender.containerScale
-                            scaleY = animatedTextRender.containerScale
-                            alpha = animatedTextRender.containerAlpha
-                        }
-                    } else Modifier
-                )
+            // CSS skewX, around the text's middle: a cyberpunk glitch leans the whole text.
+            val skewDeg = animatedTextRender.glitchState?.skewXDeg ?: 0f
+            val textAnimMod = if (skewDeg == 0f) Modifier else Modifier.drawWithContent {
+                val skew = Matrix().apply { values[Matrix.SkewX] = kotlin.math.tan(Math.toRadians(skewDeg.toDouble())).toFloat() }
+                withTransform({
+                    translate(top = size.height / 2f)
+                    transform(skew)
+                    translate(top = -size.height / 2f)
+                }) { this@drawWithContent.drawContent() }
+            }
 
             val hasChromeEffects = hasBoxChrome && (
                 shadowColor.alpha > 0f || (layer.style.glowEnabled && glowColor.alpha > 0f && glowRadiusPx > 0f)
@@ -1934,7 +1928,8 @@ private fun OimLayerNode(
                                 )
                             }
                         } else {
-                        val capLetter = resolvedText.first().takeIf { layer.style.dropCapLines > 0 && it.isLetterOrDigit() }
+                        // An animated text has no drop cap, as on the web: its units take the place of the whole text.
+                        val capLetter = resolvedText.first().takeIf { layer.style.dropCapLines > 0 && it.isLetterOrDigit() && !animatedTextRender.animated }
                         val textRender = if (capLetter == null) animatedTextRender else animatedTextRender.copy(
                             fillText = animatedTextRender.fillText.subSequence(1, animatedTextRender.fillText.length),
                             plainText = animatedTextRender.plainText.subSequence(1, animatedTextRender.plainText.length),
@@ -1961,25 +1956,46 @@ private fun OimLayerNode(
                             drawStyle = Stroke(width = glyphStrokePx * 2f, join = StrokeJoin.Round),
                             platformStyle = PlatformTextStyle(includeFontPadding = false), textMotion = TextMotion.Animated
                         )
-                        val renderTextSilhouette: @Composable (Color, Dp, Dp, Dp) -> Unit = { effColor, blurDp, dxDp, dyDp ->
+                        // One paint of the text: every pass shares the font and the layout, and the units of an animation.
+                        val renderPass: @Composable (AnnotatedString, Color, TextStyle, Modifier, ((TextLayoutResult) -> Unit)?) -> Unit = { text, color, style, mod, onLayout ->
                             Text(
-                                text = tintAnnotatedTextSilhouette(plainOrBaseAnnotated, effColor),
+                                text = text,
                                 fontFamily = fontFamily,
                                 fontWeight = fontWeight,
                                 fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
                                 fontSize = pixelLockedSp,
                                 letterSpacing = layer.style.letterSpacingEm.em,
                                 lineHeight = lineHeightSp,
-                                style = baseTextStyle,
-                                color = effColor,
-                                modifier = textBandlessMod
+                                style = style,
+                                color = color,
+                                modifier = mod.textUnits(
+                                    units = textRender.units,
+                                    text = text,
+                                    style = style.merge(
+                                        fontFamily = fontFamily,
+                                        fontWeight = fontWeight,
+                                        fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
+                                        fontSize = pixelLockedSp,
+                                        letterSpacing = layer.style.letterSpacingEm.em,
+                                        lineHeight = lineHeightSp
+                                    ).let { if (color == Color.Unspecified) it else it.merge(color = color) },
+                                    layout = { fillLayout }
+                                ),
+                                onTextLayout = onLayout ?: {},
+                                textAlign = resolvedTextAlign
+                            )
+                        }
+                        val renderTextSilhouette: @Composable (Color, Dp, Dp, Dp) -> Unit = { effColor, blurDp, dxDp, dyDp ->
+                            renderPass(
+                                tintAnnotatedTextSilhouette(plainOrBaseAnnotated, effColor), effColor, baseTextStyle,
+                                textBandlessMod
                                     .offset(x = dxDp, y = dyDp)
                                     .then(
                                         if (blurDp > 0.2.dp) {
                                             Modifier.blur(radius = blurDp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
                                         } else Modifier
                                     ),
-                                textAlign = resolvedTextAlign
+                                null
                             )
                         }
 
@@ -1996,94 +2012,47 @@ private fun OimLayerNode(
                             val steps = 5
                             for (step in steps downTo 1) {
                                 val d = with(density) { ((extDepthPx * step) / steps).toDp() }
-                                Text(
-                                    text = plainOrBaseAnnotated,
-                                    fontFamily = fontFamily,
-                                    fontWeight = fontWeight,
-                                    fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
-                                    fontSize = pixelLockedSp,
-                                    lineHeight = lineHeightSp,
-                                    style = baseTextStyle,
-                                    color = extColor,
-                                    modifier = textBandlessMod.offset(x = d * 0.5f, y = d),
-                                    textAlign = resolvedTextAlign
-                                )
+                                renderPass(plainOrBaseAnnotated, extColor, baseTextStyle, textBandlessMod.offset(x = d * 0.5f, y = d), null)
                             }
                         }
-                        if (glitchState != null && glitchState.isActive && layer.style.textAnimationType.equals("glitch-cyberpunk", ignoreCase = true)) {
-                            glitchState.copies.forEach { copy ->
-                                val ghostColor = parseOimColor(copy.colorHex, palette, Color.Cyan).copy(alpha = copy.opacity)
-                                val dxDp = with(density) { (copy.dxPx * scaleFactor).toDp() }
-                                val dyDp = with(density) { (copy.dyPx * scaleFactor).toDp() }
-                                Text(
-                                    text = plainOrBaseAnnotated,
-                                    fontFamily = fontFamily,
-                                    fontWeight = fontWeight,
-                                    fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
-                                    fontSize = pixelLockedSp,
-                                    lineHeight = lineHeightSp,
-                                    style = baseTextStyle,
-                                    color = ghostColor,
-                                    modifier = textBandlessMod.offset(x = dxDp, y = dyDp),
-                                    textAlign = resolvedTextAlign
-                                )
-                            }
-                        }
-                        if (glyphStrokePx > 0f && borderColor.alpha > 0f) {
-                            Text(
-                                text = textRender.strokeText,
-                                fontFamily = fontFamily,
-                                fontWeight = fontWeight,
-                                fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
-                                fontSize = pixelLockedSp,
-                                letterSpacing = layer.style.letterSpacingEm.em,
-                                lineHeight = lineHeightSp,
-                                style = strokeTextStyle,
-                                color = borderColor,
-                                modifier = textBandlessMod,
-                                textAlign = resolvedTextAlign
+                        // The ghosts of a cyberpunk glitch go behind the text; the band of a slice, over it.
+                        val glitchCopies = glitchState?.copies.orEmpty()
+                        glitchCopies.filter { it.colorHex != null }.forEach { copy ->
+                            val ghostColor = parseOimColor(copy.colorHex, palette, Color.Cyan)
+                            renderPass(
+                                tintAnnotatedTextSilhouette(plainOrBaseAnnotated, ghostColor), ghostColor, baseTextStyle,
+                                textBandlessMod
+                                    .offset(x = with(density) { (copy.dxPx * scaleFactor).toDp() }, y = with(density) { (copy.dyPx * scaleFactor).toDp() })
+                                    .alpha(copy.opacity),
+                                null
                             )
                         }
-                        Text(
-                            text = fillAnnotated,
-                            fontFamily = fontFamily,
-                            fontWeight = fontWeight,
-                            fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
-                            fontSize = pixelLockedSp,
-                            lineHeight = lineHeightSp,
-                            // A gradient fill paints the glyphs; `color` must stay unset or it overrides the brush.
-                            style = textGradientBrush?.let { baseTextStyle.copy(brush = it) } ?: baseTextStyle,
-                            color = if (textGradientBrush != null) Color.Unspecified else textColor,
+                        if (glyphStrokePx > 0f && borderColor.alpha > 0f) {
+                            renderPass(textRender.strokeText, borderColor, strokeTextStyle, textBandlessMod, null)
+                        }
+                        // A gradient fill paints the glyphs; `color` must stay unset or it overrides the brush.
+                        val fillStyle = textGradientBrush?.let { baseTextStyle.copy(brush = it) } ?: baseTextStyle
+                        val fillColor = if (textGradientBrush != null) Color.Unspecified else textColor
+                        renderPass(
+                            fillAnnotated, fillColor, fillStyle,
                             // shortcut: the band sits under the fill only, so it covers a glyph stroke's outer half; paint it first if strokes need it.
-                            modifier = textWidthMod.markHighlights(fillAnnotated, { fillLayout }, scaleFactor)
-                                .let { if (drawsUnderline) it.underline({ fillLayout }, if (textGradientBrush != null) Color.Unspecified else textColor) else it },
-                            onTextLayout = { fillLayout = it },
-                            textAlign = resolvedTextAlign
-                        )
-                        if (glitchState != null && glitchState.isActive && layer.style.textAnimationType.equals("glitch-slice", ignoreCase = true)) {
-                            glitchState.copies.forEach { copy ->
-                                val dxDp = with(density) { (copy.dxPx * scaleFactor).toDp() }
-                                Text(
-                                    text = fillAnnotated,
-                                    fontFamily = fontFamily,
-                                    fontWeight = fontWeight,
-                                    fontStyle = if (layer.style.fontStyleItalic) FontStyle.Italic else FontStyle.Normal,
-                                    fontSize = pixelLockedSp,
-                                    lineHeight = lineHeightSp,
-                                    style = baseTextStyle,
-                                    color = textColor,
-                                    modifier = textBandlessMod
-                                        .offset(x = dxDp)
-                                        .drawWithContent {
-                                            val topY = (size.height * (copy.clipTopPct / 100f)).coerceIn(0f, size.height)
-                                            val botY = (size.height * (copy.clipBottomPct / 100f)).coerceIn(topY, size.height)
-                                            clipRect(left = 0f, top = topY, right = size.width, bottom = botY) {
-                                                this@drawWithContent.drawContent()
-                                            }
-                                        },
-                                    textAlign = resolvedTextAlign
-                                )
-                            }
+                            textWidthMod.markHighlights(fillAnnotated, { fillLayout }, scaleFactor)
+                                .let { if (drawsUnderline) it.underline({ fillLayout }, fillColor) else it }
+                        ) { fillLayout = it }
+                        glitchCopies.filter { it.colorHex == null }.forEach { copy ->
+                            renderPass(
+                                fillAnnotated, fillColor, fillStyle,
+                                textBandlessMod
+                                    .offset(x = with(density) { (copy.dxPx * scaleFactor).toDp() })
+                                    .drawWithContent {
+                                        val topY = (size.height * (copy.clipTopPct / 100f)).coerceIn(0f, size.height)
+                                        val botY = (size.height * (copy.clipBottomPct / 100f)).coerceIn(topY, size.height)
+                                        clipRect(left = 0f, top = topY, right = size.width, bottom = botY) {
+                                            this@drawWithContent.drawContent()
+                                        }
+                                    },
+                                null
+                            )
                         }
                         }
                         if (capLetter == null) {
@@ -2167,27 +2136,77 @@ private fun OimLayerNode(
     }
 }
 
+/** The words or characters a text animation moves one by one, and how each looks now ([frameAt] is read while drawing). */
+private class TextUnits(
+    val ranges: List<TextRange>,
+    /** Each unit shows only inside its own line box (`reveal-mask`). */
+    val masked: Boolean,
+    val frameAt: (index: Int, fontSizePx: Float) -> TextUnitFrame
+)
+
 private data class AnimatedTextRender(
     val fillText: AnnotatedString,
     val plainText: AnnotatedString,
     val strokeText: AnnotatedString = plainText,
-    val clipToBox: Boolean = false,
-    val containerScale: Float = 1f,
-    val containerAlpha: Float = 1f,
-    val glitchState: GlitchRenderState? = null
+    val glitchState: GlitchRenderState? = null,
+    val units: TextUnits? = null,
+    val animated: Boolean = false
 )
+
+/**
+ * Draws a text unit by unit while an animation moves them. The text keeps its own layout, so its
+ * lines do not change; each unit, laid out alone once, is drawn where that layout puts it.
+ * shortcut: a gradient fill runs across each unit, not across the text; pass the text's size to the brush if a file needs it.
+ */
+@Composable
+private fun Modifier.textUnits(units: TextUnits?, text: AnnotatedString, style: TextStyle, layout: () -> TextLayoutResult?): Modifier {
+    if (units == null) return this
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val alone = remember(units.ranges, text, style) {
+        units.ranges.map { measurer.measure(text.subSequence(it.start, it.end), style, softWrap = false) }
+    }
+    return drawWithContent {
+        val whole = layout() ?: return@drawWithContent
+        val fontPx = style.fontSize.toPx()
+        val fade = androidx.compose.ui.graphics.Paint()
+        units.ranges.forEachIndexed { i, range ->
+            if (range.start >= whole.layoutInput.text.length) return@forEachIndexed
+            val frame = units.frameAt(i, fontPx)
+            if (frame.opacity <= 0f || frame.scale <= 0f) return@forEachIndexed
+            val unit = alone[i]
+            val width = unit.size.width.toFloat()
+            val height = unit.size.height.toFloat()
+            // Compose trims a line taller than its font; the web's unit is as tall as the line.
+            val spare = ((style.lineHeight.toPx() - height) / 2f).coerceAtLeast(0f)
+            val left = minOf(whole.getBoundingBox(range.start).left, whole.getBoundingBox(range.end - 1).left)
+            withTransform({
+                translate(left, whole.getLineBaseline(whole.getLineForOffset(range.start)) - unit.firstBaseline)
+                if (units.masked) clipRect(0f, -spare, width, height + spare)
+                translate(0f, frame.translateYEm * fontPx)
+                scale(frame.scale, frame.scale, Offset(width / 2f, height / 2f))
+                rotate(frame.rotateDeg, Offset(width / 2f, height / 2f))
+            }) {
+                if (frame.opacity >= 1f) drawText(unit) else {
+                    // A layer of its own: the opacity reaches the marks' colours too.
+                    fade.alpha = frame.opacity
+                    drawContext.canvas.saveLayer(Rect(-fontPx, -fontPx, width + fontPx, height + fontPx), fade)
+                    drawText(unit)
+                    drawContext.canvas.restore()
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun rememberAnimatedTextRender(
     rawText: String,
     marks: Map<String, OimTextMarkStyle>,
     palette: Map<String, String>,
-    baseTextColor: Color,
-    baseStrokeColor: Color,
-    animationType: String?,
-    speed: Double?,
-    delaySec: Double?,
-    playTrigger: Int
+    style: OimLayerStyle,
+    canvasUnitPx: Float,
+    playTrigger: Int,
+    disableAnimations: Boolean
 ): AnimatedTextRender {
     val fillBase = remember(rawText, marks, palette) {
         buildMarkedAnnotatedString(
@@ -2206,130 +2225,74 @@ private fun rememberAnimatedTextRender(
         )
     }
 
-    val effect = animationType?.trim()?.lowercase()?.ifBlank { null }
-    if (effect == null || fillBase.isEmpty()) {
-        return AnimatedTextRender(fillText = fillBase, plainText = plainBase, strokeText = plainBase)
-    }
-
-    val delay = (delaySec ?: 0.0).coerceAtLeast(0.0)
-    var elapsedSec by remember(fillBase, effect, speed, delay, playTrigger) {
-        mutableStateOf(0.0)
-    }
-
+    val effect = style.textAnimationType?.trim()?.lowercase()?.ifBlank { null }
     val isEntrance = OimTextAnimator.isEntranceEffect(effect)
     val isTypewriter = OimTextAnimator.isTypewriterEffect(effect)
     val isWave = OimTextAnimator.isWaveEffect(effect)
     val isGlitch = OimTextAnimator.isGlitchEffect(effect)
-
-    if (!isEntrance && !isTypewriter && !isWave && !isGlitch) {
-        return AnimatedTextRender(fillText = fillBase, plainText = plainBase, strokeText = plainBase)
+    if (effect == null || fillBase.isEmpty() || disableAnimations || !isEntrance && !isTypewriter && !isWave && !isGlitch) {
+        return AnimatedTextRender(fillText = fillBase, plainText = plainBase)
     }
 
-    val units = remember(fillBase.text, effect, isEntrance) {
-        if (isEntrance) OimTextAnimator.entranceUnits(fillBase.text, effect) else emptyList()
+    val delay = (style.textAnimationDelay ?: 0.0).coerceAtLeast(0.0)
+    val speed = style.textAnimationSpeed
+    val ranges = remember(fillBase.text, effect) {
+        if (isEntrance || isWave) OimTextAnimator.unitRanges(fillBase.text, effect).map { TextRange(it.first, it.last + 1) } else emptyList()
     }
-    val stagger = OimTextAnimator.resolveEntranceStaggerSec(speed)
-    val twSpeed = OimTextAnimator.resolveTypewriterCharsPerSec(speed)
-    val waveSpeed = OimTextAnimator.resolveWaveLagSec(speed)
-    val entranceTotalSec = remember(units.size, stagger, delay) {
-        OimTextAnimator.entranceTotalDurationSec(units.size, stagger, delay)
+    // How long the text keeps changing: an entrance ends, a typewriter then only blinks, the rest never stops.
+    val endSec = when {
+        isEntrance -> OimTextAnimator.entranceTotalDurationSec(ranges.size, speed ?: OimTextAnimator.DEFAULT_ENTRANCE_STAGGER, delay)
+        isTypewriter -> delay + fillBase.length / maxOf(0.1, speed ?: OimTextAnimator.DEFAULT_TYPEWRITER_SPEED) + 0.05
+        else -> Double.POSITIVE_INFINITY
     }
-    val typewriterTotalSec = remember(fillBase.length, twSpeed, delay) {
-        delay + (fillBase.length / twSpeed) + 0.05
-    }
-
-    LaunchedEffect(fillBase, effect, speed, delay, playTrigger) {
+    val elapsed = remember(fillBase, effect, speed, delay, playTrigger) { mutableStateOf(0.0) }
+    LaunchedEffect(elapsed) {
         var startNanos = -1L
-        var finished = false
-        while (!finished) {
+        while (true) {
             withFrameNanos { frameNanos ->
                 if (startNanos < 0L) startNanos = frameNanos
-                val sec = (frameNanos - startNanos) / 1_000_000_000.0
-                when {
-                    isEntrance && sec >= entranceTotalSec -> {
-                        elapsedSec = entranceTotalSec
-                        finished = true
-                    }
-                    isTypewriter && sec >= typewriterTotalSec -> {
-                        elapsedSec = typewriterTotalSec
-                        finished = true
-                    }
-                    else -> elapsedSec = sec
-                }
+                elapsed.value = (frameNanos - startNanos) / 1_000_000_000.0
+            }
+            if (elapsed.value >= endSec) {
+                if (!isTypewriter || !style.typewriterCursor) break
+                kotlinx.coroutines.delay(50)
             }
         }
     }
 
     if (isTypewriter) {
-        val visibleCount = OimTextAnimator.typewriterVisibleCount(fillBase.length, elapsedSec, twSpeed, delay)
-        val slicedFill = fillBase.subSequence(0, visibleCount)
-        val slicedPlain = plainBase.subSequence(0, visibleCount.coerceAtMost(plainBase.length))
-        return AnimatedTextRender(fillText = slicedFill, plainText = slicedPlain, strokeText = slicedPlain)
-    }
-
-    if (isWave) {
-        fun applyWave(base: AnnotatedString): AnnotatedString = buildAnnotatedString {
-            append(base)
-            for (i in 0 until base.length) {
-                if (!base.text[i].isWhitespace()) {
-                    val shift = OimTextAnimator.waveUnitBaselineShift(elapsedSec, i, waveSpeed, delay)
-                    addStyle(SpanStyle(baselineShift = BaselineShift(shift)), i, i + 1)
-                }
+        val typed by remember(elapsed) {
+            derivedStateOf {
+                val count = OimTextAnimator.typewriterVisibleCount(fillBase.length, elapsed.value, speed ?: OimTextAnimator.DEFAULT_TYPEWRITER_SPEED, delay)
+                count to OimTextAnimator.typewriterCursorVisible(elapsed.value)
             }
         }
-        return AnimatedTextRender(
-            fillText = applyWave(fillBase),
-            plainText = applyWave(plainBase),
-            strokeText = applyWave(plainBase)
-        )
+        fun typedOf(base: AnnotatedString) = buildAnnotatedString {
+            append(base.subSequence(0, typed.first.coerceAtMost(base.length)))
+            // The cursor keeps its place when hidden, so the line does not jump.
+            if (style.typewriterCursor) {
+                if (typed.second) append("|") else withStyle(SpanStyle(color = Color.Transparent)) { append("|") }
+            }
+        }
+        return AnimatedTextRender(fillText = typedOf(fillBase), plainText = typedOf(plainBase), animated = true)
     }
 
     if (isGlitch) {
-        val glitchSpeed = speed ?: 1.0
-        val glitch = OimTextAnimator.calculateGlitchRenderState(effect, elapsedSec, glitchSpeed, delay)
-        return AnimatedTextRender(
-            fillText = fillBase,
-            plainText = plainBase,
-            strokeText = plainBase,
-            glitchState = glitch
-        )
+        val glitch by remember(elapsed, style.textAnimationIntensity) {
+            derivedStateOf {
+                OimTextAnimator.calculateGlitchRenderState(effect, elapsed.value, speed ?: 1.0, delay, style.textAnimationIntensity ?: 50.0)
+            }
+        }
+        return AnimatedTextRender(fillText = fillBase, plainText = plainBase, glitchState = glitch, animated = true)
     }
 
-    // Entrance effect (fade-chars, slide-up, bounce-chars, reveal-mask, scale-in, rise-words)
-    if (elapsedSec >= entranceTotalSec) {
-        return AnimatedTextRender(fillText = fillBase, plainText = plainBase, strokeText = plainBase)
-    }
-
-    fun applyUnits(base: AnnotatedString, fallbackColor: Color): AnnotatedString = buildAnnotatedString {
-        append(base)
-        var pos = 0
-        units.forEachIndexed { uIdx, unit ->
-            val start = pos
-            val end = pos + unit.length
-            pos = end
-            if (unit.isBlank() || start >= base.length) return@forEachIndexed
-            val safeEnd = end.coerceAtMost(base.length)
-            val frame = OimTextAnimator.entranceFrameAt(effect, elapsedSec, uIdx, stagger, delay)
-            val markColor = base.spanStyles.lastOrNull {
-                it.start <= start && it.end >= safeEnd && it.item.color != Color.Unspecified
-            }?.item?.color ?: fallbackColor
-            val unitColor = markColor.copy(alpha = (markColor.alpha * frame.opacity).coerceIn(0f, 1f))
-            val shift = if (kotlin.math.abs(frame.translateYEm) > 0.01f) {
-                BaselineShift((-frame.translateYEm.coerceIn(-1.2f, 1.2f) * 0.45f))
-            } else null
-            addStyle(SpanStyle(color = unitColor, baselineShift = shift), start, safeEnd)
+    val units = remember(elapsed, ranges, canvasUnitPx) {
+        TextUnits(ranges, masked = effect == "reveal-mask") { i, fontPx ->
+            if (isWave) TextUnitFrame(1f, OimTextAnimator.waveOffsetPx(i, elapsed.value, speed ?: 0.05, delay) * canvasUnitPx / fontPx, 1f, 0f)
+            else OimTextAnimator.entranceFrameAt(effect, elapsed.value, i, speed ?: OimTextAnimator.DEFAULT_ENTRANCE_STAGGER, delay)
         }
     }
-
-    val midFrame = OimTextAnimator.entranceFrameAt(effect, elapsedSec, (units.size / 2).coerceAtLeast(0), stagger, delay)
-    val boxScale = if (effect == "scale-in" || effect == "bounce-chars") midFrame.scale.coerceAtLeast(0.6f) else 1f
-    return AnimatedTextRender(
-        fillText = applyUnits(fillBase, baseTextColor),
-        plainText = applyUnits(plainBase, baseTextColor),
-        strokeText = applyUnits(plainBase, baseStrokeColor),
-        clipToBox = (effect == "reveal-mask"),
-        containerScale = boxScale
-    )
+    return AnimatedTextRender(fillText = fillBase, plainText = plainBase, units = units, animated = true)
 }
 
 @Composable
@@ -2535,14 +2498,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
     blurSigmaPx: Float = 0f,
     trimStart: Float = 0f,
     trimEnd: Float = 1f,
-    strokeStyle: String? = null
+    strokeStyle: String? = null,
+    /** One canvas px on screen: a figure's dashes are measured in it. */
+    dashUnitPx: Float = 1f,
+    insetPx: Float = if (strokeColor.alpha > 0f) strokeWidthPx / 2f else 0f
 ) {
     // shortcut: a blurred copy (shadow, glow) keeps the whole outline; trim it too if a file shows the halo.
     if (svgPaths.isEmpty() && blurSigmaPx <= 0.1f && isStyledStroke(trimStart, trimEnd, strokeStyle)) {
-        drawGeoShape(geoShape, svgPath, svgPaths, svgViewBox, palette, fillColor, Color.Transparent, 0f, cornerRadiusPx, cornerRadiiPx, tintOverride)
+        drawGeoShape(geoShape, svgPath, svgPaths, svgViewBox, palette, fillColor, Color.Transparent, 0f, cornerRadiusPx, cornerRadiiPx, tintOverride, insetPx = insetPx)
         if (strokeColor.alpha > 0f && strokeWidthPx > 0f) {
             val outline = geoOutline(geoShape, svgPath, svgViewBox, size, strokeWidthPx, cornerRadiiPx?.firstOrNull() ?: cornerRadiusPx)
-            drawStrokePieces(outline, strokeColor, strokeWidthPx, trimStart, trimEnd, strokeStyle)
+            val figure = !svgPath.isNullOrBlank() || presetSilhouette(geoShape.lowercase(), size.width, size.height) != null
+            if (figure) drawStrokePieces(outline, strokeColor, strokeWidthPx, trimStart, trimEnd, strokeStyle, StrokeCap.Round, StrokeJoin.Round, dashUnitPx)
+            else drawStrokePieces(outline, strokeColor, strokeWidthPx, trimStart, trimEnd, strokeStyle, if (strokeStyle.isNullOrBlank() || strokeStyle == "solid") StrokeCap.Round else StrokeCap.Butt)
         }
         return
     }
@@ -2689,7 +2657,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
             } else {
                 if (fillColor != Color.Transparent) drawPath(parsed, fillColor)
                 if (strokeColor != Color.Transparent && strokeWidthPx > 0f) {
-                    clipRect { drawPath(parsed, strokeColor, style = Stroke(width = strokeWidthPx)) }
+                    drawPath(parsed, strokeColor, style = Stroke(strokeWidthPx, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
             return
@@ -2698,15 +2666,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
 
     // The core catalogue first, as the clip shape does (CANONICAL: presetPath): a name missing
     // from the list below (burst, arrow, heart...) used to fall through to a rectangle.
-    presetSilhouette(geoShape.lowercase(), size.width, size.height)?.let { preset ->
+    presetSilhouette(geoShape.lowercase(), size.width, size.height, insetPx)?.takeUnless { geoShape.equals("line", ignoreCase = true) }?.let { preset ->
         if (blurSigmaPx > 0.1f) {
             drawAndroidBlurredPath(preset.asAndroidPath(), fillColor, strokeColor, strokeWidthPx, blurSigmaPx)
         } else {
             if (fillColor != Color.Transparent) drawPath(preset, fillColor)
-            // The web draws it in an <svg> the size of its box, which clips the stroke's miter points.
             if (strokeColor != Color.Transparent && strokeWidthPx > 0f) {
-                if (presetStrokeClipsToBox(geoShape)) clipRect { drawPath(preset, strokeColor, style = Stroke(strokeWidthPx)) }
-                else drawPath(preset, strokeColor, style = Stroke(strokeWidthPx))
+                drawPath(preset, strokeColor, style = Stroke(strokeWidthPx, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
         return
@@ -2812,11 +2778,14 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
         "line" -> {
             val lineColor = strokeColor.takeIf { it.alpha > 0f } ?: fillColor
             if (lineColor.alpha > 0f) {
+                val width = strokeWidthPx.coerceAtLeast(1f)
+                val i = (width / 2f).coerceAtMost(minOf(size.width, size.height) / 4f)
                 drawLine(
                     color = lineColor,
-                    start = Offset(0f, size.height / 2f),
-                    end = Offset(size.width, size.height / 2f),
-                    strokeWidth = strokeWidthPx.coerceAtLeast(1f)
+                    start = Offset(i, size.height / 2f),
+                    end = Offset(size.width - i, size.height / 2f),
+                    strokeWidth = width,
+                    cap = StrokeCap.Round
                 )
             }
         }
@@ -2871,7 +2840,7 @@ private fun geoOutline(geoShape: String, svgPath: String?, svgViewBox: String?, 
             return parsed.asAndroidPath().apply { transform(m) }.asComposePath()
         }
     }
-    presetSilhouette(geoShape.lowercase(), w, h)?.let { return it }
+    presetSilhouette(geoShape.lowercase(), w, h, strokeWidthPx / 2f)?.let { return it }
     return when (geoShape.lowercase()) {
         "circle" -> Path().apply { addOval(Rect(0f, 0f, w, h)) }
         "pill" -> Path().apply { val r = minOf(w, h) / 2f; addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(r, r))) }
@@ -3529,8 +3498,11 @@ private fun OimLayer.showsIn(language: String): Boolean =
     (groups.map { it.languages } + listOf(slotLanguages)).all { of -> "*" in of || of.any { it.equals(language, ignoreCase = true) } }
 
 /** A layer that answers a tap by itself, page states aside. */
+/** Whether the animation, or the one it keeps for an action, waits for a [what]. */
+private fun OimAnimationSpec.plays(what: String): Boolean = (what == "press" && press) || onAction?.plays(what) == true
+
 private val OimLayer.takesTaps
-    get() = isInteractive || animation.press || kind == OimLayerKind.HOTSPOT || detailContent.isNotEmpty() || states?.active != null
+    get() = isInteractive || animation.plays("press") || groups.any { it.animation.plays("press") } || kind == OimLayerKind.HOTSPOT || detailContent.isNotEmpty() || states?.active != null
 
 internal fun layerAlphaClipsItsBlur(handlesBlurInternally: Boolean, blurSigmaPx: Float): Boolean =
     handlesBlurInternally && blurSigmaPx > 0f

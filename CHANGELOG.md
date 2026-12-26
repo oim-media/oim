@@ -7,6 +7,14 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 - Android, Flutter: every generated background is drawn as on the web (bars, blurred fields, rings, rays, triangles, blobs, scatters, cubes, gradients and their mixes). All but the waves, peaks, steps, zigzag and soft mesh came out as waves.
 - Core: rings painted with a reversed palette of three or more colours, or with a single one, no longer throw, and a very tall, very thin box no longer asks for millions of cells.
+- Android, Flutter: animations play as on the web.
+  - A keyframed opacity takes the place of the layer's own; they were multiplied, and a layer at 50 % came out darker or fainter than designed.
+  - A group moves as one piece around its own centre. Flutter turned it around the centre of the canvas and answered the pointer anywhere on it; Android turned each layer on its own.
+  - The easing of an animation shapes its whole lap, and may overshoot; an entrance and a loop both play, whichever comes first in the file.
+- Flutter: a hover waits for the pointer; one made of tracks played by itself on load. Tracks with different times keep their values, and an entrance shown by an action no longer plays on load.
+- Android: the named loops (`pulse`, `float`, `bounce`, `spin`), the entrances, the wave, the glitch and the typewriter with its cursor have the web's timing and distances. Text that moves letter by letter keeps its colour, outline and shadow, and texts rest when animations are off.
+- Android, Flutter: the stroke of a figure (an ellipse, an arch, a star) is drawn inside its box with round ends, as on the web.
+- Android, Flutter: a curve or a dash that no design needs (not finite, or thousands of pieces per layer) is ignored.
 
 ## 1.52.5
 

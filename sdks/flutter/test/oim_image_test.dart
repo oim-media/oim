@@ -103,6 +103,36 @@ void main() {
       expect(dir.listSync(), isEmpty);
     });
 
+    test('nor one it no longer lets us see', () async {
+      answer = {'cache-control': 'max-age=0'};
+      await OimCache.instance.network(url);
+      await written();
+      OimCache.instance.clearMemory();
+      status = 403;
+      await expectLater(OimCache.instance.network(url), throwsA(isA<HttpException>()));
+      expect(dir.listSync(), isEmpty);
+    });
+
+    test('evict forgets a file asked for with headers, whose key does not show them', () async {
+      const headers = {'authorization': 'secret'};
+      final key = OimCache.networkKey(url, headers);
+      expect('$key', isNot(contains('secret')));
+      final file = await OimCache.instance.network(url, headers: headers);
+      expect(file.weight, greaterThan(file.bytes.length));
+      expect(OimCache.instance.peek(key), isNotNull);
+      await OimCache.instance.evict(url);
+      expect(OimCache.instance.peek(key), isNull);
+    });
+
+    test('a load begun before clear is not kept after it', () async {
+      final load = OimCache.instance.network(url);
+      await OimCache.instance.clear();
+      await load;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(OimCache.instance.peek(OimCache.networkKey(url, null)), isNull);
+      expect(dir.listSync(), isEmpty);
+    });
+
     test('no-store and private headers stay off the disk', () async {
       answer = {'cache-control': 'no-store'};
       await OimCache.instance.network(url);

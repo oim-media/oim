@@ -213,7 +213,8 @@ class _OimImageState extends State<OimImage> {
         : _Still(
             key: ValueKey(widget._key),
             size: size,
-            look: (widget._key, (language, widget.palette, Theme.of(context).brightness)),
+            // The signature too: the file under an address may change.
+            look: (widget._key, (file.result.imageHash, file.result.metadata['signature'], language, widget.palette, Theme.of(context).brightness)),
             child: _player(file, language, live: false),
           );
     work = SizedBox.fromSize(size: size, child: work);

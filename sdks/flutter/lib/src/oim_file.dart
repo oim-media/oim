@@ -29,7 +29,17 @@ class OimFile {
   final Map<String, dynamic> scene;
   final Map<String, List<Uint8List>> fonts;
 
-  const OimFile._(this.result, this.status, this.scene, this.fonts);
+  /// About the bytes it holds in memory.
+  final int weight;
+
+  const OimFile._(this.result, this.status, this.scene, this.fonts, this.weight);
+
+  static int _textIn(Object? v) => switch (v) {
+        String() => v.length,
+        List() => v.fold(0, (n, x) => n + _textIn(x)),
+        Map() => v.values.fold(0, (n, x) => n + _textIn(x)),
+        _ => 0,
+      };
 
   Uint8List get bytes => result.imageBytes;
 
@@ -58,7 +68,9 @@ class OimFile {
       if (isRefused(status)) throw OimRefusedException(status);
     }
     final scene = normalizeV2Metadata(result.metadata);
-    return OimFile._(result, status, scene, unwrapFonts(scene['fonts'] as List<dynamic>?, knownFonts ?? loadedFonts));
+    final fonts = unwrapFonts(scene['fonts'] as List<dynamic>?, knownFonts ?? loadedFonts);
+    final sfnts = fonts.values.expand((faces) => faces).fold(0, (n, f) => n + f.length);
+    return OimFile._(result, status, scene, fonts, bytes.length + _textIn(scene) + sfnts);
   }
 
   /// As [OimFile.read], away from the interface's isolate: no frame waits for it.

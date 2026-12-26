@@ -38,6 +38,9 @@ class OimCache {
   late final _pictures = _Lru<ui.Image>(() => maxPictureBytes, (i) => i.dispose());
   final _loading = <Object, Future<OimFile>>{};
   final _reading = _Turns(2);
+
+  /// Goes up each time something is forgotten: a load begun before is not stored after.
+  int _round = 0;
   final HttpClient _http = HttpClient()
     ..connectionTimeout = const Duration(seconds: 15)
     ..maxConnectionsPerHost = 6;
@@ -52,20 +55,24 @@ class OimCache {
   Future<OimFile> network(String url, {Map<String, String>? headers}) =>
       _once(networkKey(url, headers), () => headers == null || headers.isEmpty ? _stored(url) : _fetch(url, headers: headers).then((r) => _read(r.bytes!)));
 
-  static String networkKey(String url, Map<String, String>? headers) =>
-      headers == null || headers.isEmpty ? url : '$url ${jsonEncode(SplayTreeMap.of(headers))}';
+  /// The headers only as a digest: a key may be printed, and they may hold a token.
+  static (String, String?) networkKey(String url, Map<String, String>? headers) => (
+        url,
+        headers == null || headers.isEmpty ? null : sha256.convert(utf8.encode(jsonEncode(SplayTreeMap.of(headers)))).toString(),
+      );
 
   Future<OimFile> _once(Object key, Future<OimFile> Function() get) {
     final hit = _files.get(key);
     if (hit != null) return Future.value(hit);
+    final round = _round;
     return _loading[key] ??= () async {
       try {
         final file = await get();
-        // The metadata weighs about as much as the file it was compressed in.
-        _files.put(key, file, file.bytes.length * 2);
+        // Forgotten while it was on its way: whoever asked gets it, but it is not kept.
+        if (round == _round) _files.put(key, file, file.weight);
         return file;
       } finally {
-        _loading.remove(key);
+        if (round == _round) _loading.remove(key);
       }
     }();
   }
@@ -75,10 +82,12 @@ class OimCache {
   ui.Image? picture(Object key) => _pictures.get(key)?.clone();
   void putPicture(Object key, ui.Image image) => _pictures.put(key, image, image.width * image.height * 4);
 
-  /// Forgets [url] everywhere.
+  /// Forgets [url] everywhere, with whatever headers it was asked for.
   Future<void> evict(String url) async {
-    _files.removeWhere((k) => k == url);
-    _pictures.removeWhere((k) => k is (Object, Object?) && k.$1 == url);
+    bool ofUrl(Object? k) => k is (String, String?) && k.$1 == url;
+    _forget();
+    _files.removeWhere(ofUrl);
+    _pictures.removeWhere((k) => k is (Object, Object?) && ofUrl(k.$1));
     final file = await _fileOf(url);
     if (file != null) await _delete(file);
   }
@@ -93,7 +102,13 @@ class OimCache {
     }
   }
 
+  void _forget() {
+    _round++;
+    _loading.clear();
+  }
+
   void clearMemory() {
+    _forget();
     _files.removeWhere((_) => true);
     _pictures.removeWhere((_) => true);
   }
@@ -142,6 +157,7 @@ class OimCache {
   }
 
   Future<OimFile> _stored(String url) async {
+    final round = _round;
     final file = await _fileOf(url);
     final kept = file == null ? null : await _open(file);
     if (kept != null && DateTime.now().difference(kept.confirmed).inSeconds < (kept.head['maxAge'] as int? ?? maxAge.inSeconds)) {
@@ -152,12 +168,16 @@ class OimCache {
     try {
       answer = await _fetch(url, etag: kept?.head['etag'] as String?, lastModified: kept?.head['lastModified'] as String?);
     } catch (e) {
-      // No connection: the last copy is better than nothing, unless the server said the file is gone.
-      final gone = e is HttpException && _gone.contains(_statusOf(e));
-      final old = kept == null || gone ? null : await _tryRead(kept.bytes, file!);
-      if (old != null) return old;
-      if (gone && file != null) await _delete(file);
-      rethrow;
+      // No connection, or a server in trouble: the last copy is better than nothing. Any other answer (the
+      // file is gone, or no longer ours to see) takes it away.
+      if (kept == null) rethrow;
+      if (!_passing(e)) {
+        if (e is HttpException) await _delete(file!);
+        rethrow;
+      }
+      final old = await _tryRead(kept.bytes, file!);
+      if (old == null) rethrow;
+      return old;
     }
     final bytes = answer.bytes;
     if (bytes == null) {
@@ -171,7 +191,7 @@ class OimCache {
       return read;
     }
     final read = await _read(bytes);
-    if (file != null && answer.store) unawaited(_write(file, answer, bytes));
+    if (file != null && answer.store && round == _round) unawaited(_write(file, answer, bytes, round));
     return read;
   }
 
@@ -185,12 +205,13 @@ class OimCache {
     }
   }
 
-  Future<void> _write(File file, _Answer a, Uint8List bytes) async {
+  Future<void> _write(File file, _Answer a, Uint8List bytes, int round) async {
     // Its own name: two runs of the app, or two widgets, may write at once.
     final part = File('${file.path}.${DateTime.now().microsecondsSinceEpoch}');
     try {
       final head = utf8.encode('${jsonEncode({'etag': a.etag, 'lastModified': a.lastModified, 'maxAge': a.maxAge})}\n');
       await part.writeAsBytes((BytesBuilder(copy: false)..add(head)..add(bytes)).takeBytes(), flush: true);
+      if (round != _round) return await _delete(part);
       await part.rename(file.path);
       await _trim(file.parent);
     } catch (_) {
@@ -213,7 +234,12 @@ class OimCache {
 
   // ---- network
 
-  static const _gone = {404, 410};
+  /// Whether trying again later may work.
+  static bool _passing(Object e) {
+    final status = e is HttpException ? _statusOf(e) : null;
+    return status == null ? e is IOException || e is TimeoutException : status == 429 || status >= 500;
+  }
+
   static int? _statusOf(HttpException e) => int.tryParse(e.message.split(' ').last);
 
   Future<_Answer> _fetch(String url, {Map<String, String>? headers, String? etag, String? lastModified}) async {
@@ -222,9 +248,7 @@ class OimCache {
       try {
         return await _ask(uri, headers, etag, lastModified).timeout(const Duration(seconds: 60));
       } catch (e) {
-        final status = e is HttpException ? _statusOf(e) : null;
-        final passing = status == null ? e is IOException || e is TimeoutException : status == 429 || status >= 500;
-        if (!passing || attempt == 2) rethrow;
+        if (!_passing(e) || attempt == 2) rethrow;
         await Future<void>.delayed(Duration(milliseconds: 300 * math.pow(3, attempt).toInt()));
       }
     }

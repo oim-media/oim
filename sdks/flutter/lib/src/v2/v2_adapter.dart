@@ -233,7 +233,7 @@ bool _appendLayer(
     _applyEffects(layer['effects'] as List, style, varDefaults);
   }
   if (layer['animations'] is List) {
-    _applyAnimations(layer['animations'] as List, style, rawType);
+    _applyAnimations(layer['animations'] as List, style, canvasW);
   }
   if (layer['motion'] is Map) {
     final loop = (layer['motion'] as Map)['loop'];
@@ -831,12 +831,29 @@ void _applyEffects(List effects, Map<String, dynamic> style, Map<String, dynamic
   if (out.isNotEmpty) style['effects'] = out;
 }
 
-void _applyAnimations(List animations, Map<String, dynamic> style, String rawType) {
-  const textPresets = {
-    'fade-chars', 'slide-up', 'bounce-chars', 'reveal-mask', 'scale-in', 'rise-words',
-    'typewriter', 'wave-chars', 'glitch-cyberpunk', 'glitch-slice',
+double? _finite(Object? v) => v is num && v.isFinite ? v.toDouble() : null;
+
+const _timedTextPresets = {'typewriter', 'wave-chars', 'glitch-cyberpunk', 'glitch-slice'};
+
+/// The frames of a reveal preset, hidden to shown (core `revealFrames`), or null for another name.
+List<Map<String, dynamic>>? _revealKeyframes(String? preset, double durationSec, double canvasW) {
+  final from = switch (preset) {
+    'fade' || 'fade-in' => const <String, dynamic>{},
+    'slide-up' => {'y': 0.04 * canvasW},
+    'slide-down' => {'y': -0.04 * canvasW},
+    'slide-left' => {'x': 0.04 * canvasW},
+    'slide-right' => {'x': -0.04 * canvasW},
+    'scale' || 'zoom-in' => {'s': 0.92},
+    _ => null,
   };
-  const revealPresets = {'fade', 'fade-in', 'slide-up', 'slide-down', 'slide-left', 'slide-right', 'scale', 'zoom-in'};
+  if (from == null) return null;
+  return [
+    {'t': 0.0, 'o': 0, ...from},
+    {'t': durationSec, 'o': 1, for (final k in from.keys) k: k == 's' ? 1 : 0},
+  ];
+}
+
+void _applyAnimations(List animations, Map<String, dynamic> style, double canvasW) {
 
   final motion = <String, dynamic>{};
   for (final item in animations) {
@@ -849,22 +866,32 @@ void _applyAnimations(List animations, Map<String, dynamic> style, String rawTyp
     final delayMs = (item['delay'] as num?)?.toDouble() ?? 0.0;
     final delaySec = delayMs >= 10 ? delayMs / 1000.0 : delayMs;
 
-    if ((target == 'chars' || target == 'words' || target == 'lines') ||
-        (rawType == 'text' && preset != null && textPresets.contains(preset) && on != 'hover')) {
-      style['textAnimationType'] ??= preset ?? 'fade-chars';
-      if (item['stagger'] is num) style['textAnimationSpeed'] ??= item['stagger'];
-      style['textAnimationDelay'] ??= delaySec;
+    // Only a target makes it a text's: on the layer, or on another trigger, `slide-up` moves the whole layer.
+    if (target == 'chars' || target == 'words' || target == 'lines') {
+      if (on != 'load' && on != 'loop') continue;
+      if (style['textAnimationType'] != null) continue;
+      final params = item['params'] is Map ? item['params'] as Map : const {};
+      style['textAnimationType'] = preset ?? 'fade-chars';
+      // `stagger` is milliseconds and wins; `params.speed` is the same gap in seconds (chars a second for a typewriter).
+      final stagger = _timedTextPresets.contains(preset) ? null : _finite(item['stagger']);
+      final speed = stagger != null ? stagger / 1000 : _finite(params['speed']);
+      if (speed != null) style['textAnimationSpeed'] = speed;
+      final intensity = _finite(params['intensity']);
+      if (intensity != null) style['textAnimationIntensity'] = intensity;
+      if (params['cursor'] is bool) style['typewriterCursor'] = params['cursor'];
+      style['textAnimationDelay'] = delaySec;
       continue;
     }
 
-    if (on == 'hover' && preset != null) {
+    final tracks = item['tracks'] is List && (item['tracks'] as List).isNotEmpty ? item['tracks'] as List : null;
+    if (on == 'hover' && tracks == null && preset != null) {
       motion['hover'] ??= preset.replaceFirst('hover-', '');
       continue;
     }
 
-    if ((on == 'enter' || (on == 'load' && item['tracks'] == null && preset != null && revealPresets.contains(preset))) &&
-        style['reveal'] == null) {
-      style['reveal'] = {
+    // `enter` is how an action shows the layer: it does not play on load.
+    if (on == 'enter') {
+      style['reveal'] ??= {
         'effect': preset == 'fade-in' ? 'fade' : (preset == 'zoom-in' ? 'scale' : (preset ?? 'fade')),
         if (durMs != null) 'duration': durMs,
         if (item['easing'] != null) 'easing': item['easing'],
@@ -872,19 +899,26 @@ void _applyAnimations(List animations, Map<String, dynamic> style, String rawTyp
       continue;
     }
 
-    if (item['tracks'] is List && (item['tracks'] as List).isNotEmpty) {
-      final effectiveDur = durSec ?? 1.0;
-      // As `animationCycle` in core: `loop` means load + forever, anything else once unless it says.
-      final repeat = item['repeat']?.toString() ?? (on == 'loop' ? 'forever' : 'once');
-      final tracks = item['tracks'] as List;
+    // As `animationCycle` in core: `loop` means load + forever, anything else once unless it says.
+    final repeat = item['repeat']?.toString() ?? (on == 'loop' ? 'forever' : 'once');
+    final loads = on == 'load' || on == 'loop';
+    final effectiveDur = durSec != null && durSec > 0 ? durSec : (on == 'hover' ? 0.2 : 1.0);
+    final reveal = tracks == null ? _revealKeyframes(preset, effectiveDur, canvasW) : null;
+    if (tracks != null || reveal != null) {
       final cycle = <String, dynamic>{
         'duration': effectiveDur,
         'delay': delaySec,
         'repeat': repeat,
-        'keyframes': _tracksToKeyframes(repeat == 'forever' ? [for (final t in tracks) _seamlessTrack(t)] : tracks, effectiveDur),
+        // Over the whole lap; each keyframe's own `e` shapes its stretch.
+        'easing': item['easing'] ?? (tracks == null ? 'ease-out' : 'linear'),
+        'keyframes': reveal ?? _tracksToKeyframes(repeat == 'forever' ? [for (final t in tracks!) _seamlessTrack(t)] : tracks!, effectiveDur),
       };
+      if (on == 'hover') {
+        motion['hoverCycle'] ??= {...cycle, 'trigger': 'action'};
+        continue;
+      }
       // shortcut: one entrance and one loop play together; of any other mix the last one stays, until a file needs more.
-      final behindEntrance = repeat == 'forever' && (on == 'load' || on == 'loop') &&
+      final behindEntrance = repeat == 'forever' && loads &&
           motion['repeat'] == 'once' && motion['keyframes'] != null && motion['trigger'] == null;
       if (behindEntrance) {
         motion['then'] = cycle;
@@ -894,10 +928,18 @@ void _applyAnimations(List animations, Map<String, dynamic> style, String rawTyp
       motion.addAll(cycle);
       if (on == 'action' || on == 'press') motion['trigger'] = 'action';
       if (on == 'press') motion['press'] = true;
-    } else if (on == 'loop' && preset != null) {
-      motion['loop'] = preset.replaceFirst('loop-', '');
-      if (durSec != null) motion['duration'] = durSec;
-      if (delaySec > 0) motion['delay'] = delaySec;
+    } else if (loads && repeat == 'forever' && preset != null) {
+      final loop = <String, dynamic>{
+        'loop': preset.replaceFirst('loop-', ''),
+        if (durSec != null) 'duration': durSec,
+        if (delaySec > 0) 'delay': delaySec,
+        if (item['easing'] != null) 'easing': item['easing'],
+      };
+      if (motion['repeat'] == 'once' && motion['keyframes'] != null && motion['trigger'] == null) {
+        motion['then'] = loop;
+      } else {
+        motion.addAll(loop);
+      }
     }
   }
   if (motion.isNotEmpty) style['animation'] = motion;
@@ -927,8 +969,10 @@ dynamic _seamlessTrack(dynamic tr) {
   return changed ? {...tr, 'keyframes': out} : tr;
 }
 
+/// Core `trackFrames`: one frame per keyframe time of any track, and every track's value in each of them.
 List<Map<String, dynamic>> _tracksToKeyframes(List tracks, double durationSec) {
   final byTime = <double, Map<String, dynamic>>{};
+  final values = <String, List<Map>>{};
   const propMap = {
     'x': 'x',
     'y': 'y',
@@ -945,16 +989,33 @@ List<Map<String, dynamic>> _tracksToKeyframes(List tracks, double durationSec) {
     final prop = propMap[(tr['property'] ?? tr['prop'])?.toString()];
     final frames = tr['keyframes'] ?? tr['frames'];
     if (prop == null || frames is! List) continue;
-    for (final f in frames) {
-      if (f is! Map || f['t'] is! num || f['v'] is! num) continue;
-      final tSec = (f['t'] as num).toDouble() * durationSec;
-      final row = byTime.putIfAbsent(tSec, () => <String, dynamic>{'t': tSec});
-      row[prop] = f['v'];
+    final own = [for (final f in frames) if (f is Map && _finite(f['t']) != null && _finite(f['v']) != null) f]
+      ..sort((a, b) => (a['t'] as num).compareTo(b['t'] as num));
+    if (own.isEmpty) continue;
+    values[prop] = own;
+    for (final f in own) {
+      final t = (f['t'] as num).toDouble();
+      final row = byTime.putIfAbsent(t, () => <String, dynamic>{'t': t * durationSec});
       if (f['e'] != null) row['e'] = f['e'];
     }
   }
   final times = byTime.keys.toList()..sort();
+  for (final t in times) {
+    values.forEach((prop, own) => byTime[t]![prop] = _valueAt(own, t));
+  }
   return [for (final t in times) byTime[t]!];
+}
+
+/// Core `valueAt`: a track's value at [t], straight between its keyframes.
+num _valueAt(List<Map> own, double t) {
+  num at(int i) => own[i]['t'] as num;
+  num v(int i) => own[i]['v'] as num;
+  if (t <= at(0)) return v(0);
+  for (var i = 1; i < own.length; i++) {
+    if (t == at(i)) return v(i);
+    if (t < at(i)) return v(i - 1) + (v(i) - v(i - 1)) * (t - at(i - 1)) / (at(i) - at(i - 1));
+  }
+  return v(own.length - 1);
 }
 
 Map<String, dynamic>? _buildStates(List interactions) {

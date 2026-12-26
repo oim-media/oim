@@ -113,6 +113,8 @@ class _OimTextAnimationState extends State<OimTextAnimation> with SingleTickerPr
     final w = widget;
     final g = glitchLayersAt(w.type, _t, w.speed ?? 1, w.delay ?? 0, w.intensity ?? 50);
     final base = Text(w.text, style: w.style, textAlign: w.textAlign);
+    // The web draws the coloured ghosts behind the text (z-index -1) and the slice over it.
+    final behind = w.type == 'glitch-cyberpunk';
     final copies = <Widget>[
       for (final c in g.copies)
         if (c.opacity > 0)
@@ -128,7 +130,7 @@ class _OimTextAnimationState extends State<OimTextAnimation> with SingleTickerPr
             ),
           ),
     ];
-    final stack = Stack(children: [base, ...copies]);
+    final stack = Stack(children: [if (behind) ...copies, base, if (!behind) ...copies]);
     if (g.skewX == 0) return stack;
     return Transform(alignment: Alignment.center, transform: Matrix4.skewX(math.tan(g.skewX * math.pi / 180)), child: stack);
   }

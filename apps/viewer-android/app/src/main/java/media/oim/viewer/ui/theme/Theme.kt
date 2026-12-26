@@ -18,6 +18,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 
 private val OimDarkColorScheme = darkColorScheme(
@@ -89,18 +90,18 @@ val OimStudioShapes = Shapes(
 @Composable
 fun OimStudioTheme(
     darkTheme: Boolean = true,
-    forceDarkSystemBars: Boolean = false,
+    /** Dark icons in the system bars, for a light screen under them. */
+    darkBarIcons: Boolean = !darkTheme,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) OimDarkColorScheme else OimLightColorScheme
     val view = LocalView.current
     if (!view.isInEditMode) {
-        val useLightSystemBarIcons = !darkTheme && !forceDarkSystemBars
         SideEffect {
             val window = view.context.findActivity()?.window ?: return@SideEffect
             val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = useLightSystemBarIcons
-            controller.isAppearanceLightNavigationBars = useLightSystemBarIcons
+            controller.isAppearanceLightStatusBars = darkBarIcons
+            controller.isAppearanceLightNavigationBars = darkBarIcons
         }
     }
     MaterialTheme(
@@ -109,6 +110,17 @@ fun OimStudioTheme(
         shapes = OimStudioShapes,
         content = content
     )
+}
+
+/** The icons of the system bars over a sheet: it has its own window, which follows the phone's theme and not the app's. */
+@Composable
+fun SheetBarIcons(dark: Boolean) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = dark
+        controller.isAppearanceLightNavigationBars = dark
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

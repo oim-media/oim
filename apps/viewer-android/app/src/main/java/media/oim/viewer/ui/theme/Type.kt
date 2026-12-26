@@ -13,25 +13,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import media.oim.viewer.R
 
-val SpaceGroteskFontFamily = FontFamily(
-    Font(R.font.space_grotesk, FontWeight.Normal),
-    Font(R.font.space_grotesk, FontWeight.Medium),
-    Font(R.font.space_grotesk, FontWeight.SemiBold),
-    Font(R.font.space_grotesk, FontWeight.Bold)
-)
-
-val InterFontFamily = FontFamily(
-    Font(R.font.inter, FontWeight.Normal),
-    Font(R.font.inter, FontWeight.Medium),
-    Font(R.font.inter, FontWeight.SemiBold),
-    Font(R.font.inter, FontWeight.Bold)
-)
-
-val JetBrainsMonoFontFamily = FontFamily(
-    Font(R.font.jetbrains_mono, FontWeight.Normal),
-    Font(R.font.jetbrains_mono, FontWeight.Medium),
-    Font(R.font.jetbrains_mono, FontWeight.Bold)
-)
+// Each file is one regular weight: declared as that alone, Compose thickens it for the semibold and bold texts.
+val SpaceGroteskFontFamily = FontFamily(Font(R.font.space_grotesk))
+val InterFontFamily = FontFamily(Font(R.font.inter))
+val JetBrainsMonoFontFamily = FontFamily(Font(R.font.jetbrains_mono))
 
 val OimStudioTypography = Typography(
     displaySmall = TextStyle(
@@ -115,3 +100,7 @@ val OimStudioTypography = Typography(
         letterSpacing = 0.4.sp
     )
 )
+
+/** The title of a part of a screen. */
+val androidx.compose.material3.Typography.sectionTitle: TextStyle
+    get() = titleSmall.copy(fontSize = 17.sp, lineHeight = 23.sp, letterSpacing = 0.sp)

@@ -26,6 +26,17 @@ data class OimLibraryItem(
     val isTemplate: Boolean = false,
     val createdAt: String? = null
 ) {
+    /** Width over height of `16/9` or `1080:1350`; null when the catalogue gives none. */
+    val aspectRatioValue: Float?
+        get() {
+            val (w, h) = aspectRatio.orEmpty().split('/', ':').map { it.trim().toFloatOrNull() ?: return null }.takeIf { it.size == 2 } ?: return null
+            return (w / h).takeIf { it.isFinite() && it > 0f }
+        }
+
+    /** The work's page on oim.media; null for the works of another catalogue. */
+    val shareLink: String?
+        get() = "https://oim.media/showcase/$id".takeIf { oimUrl.startsWith("https://assets.oim.media/") }
+
     fun localizedTitle(lang: String): String {
         return if (lang.startsWith("en", ignoreCase = true) && !titleEn.isNullOrBlank()) titleEn else title
     }

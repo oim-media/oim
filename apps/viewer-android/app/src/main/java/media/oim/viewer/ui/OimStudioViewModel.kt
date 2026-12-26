@@ -6,6 +6,7 @@
 package media.oim.viewer.ui
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
@@ -19,6 +20,11 @@ import media.oim.sdk.model.OimLoadedAsset
 import media.oim.viewer.library.OimLibraryClient
 import media.oim.viewer.library.OimLibraryItem
 import media.oim.viewer.library.OimLibraryLoadState
+import media.oim.viewer.library.RecentWorks
+import media.oim.viewer.library.WorkRef
+import media.oim.viewer.library.withLatest
+import media.oim.viewer.R
+import media.oim.sdk.network.OimLoadStage
 import media.oim.sdk.network.OimLoadState
 import media.oim.sdk.network.OimRequest
 import kotlinx.coroutines.Dispatchers
@@ -30,13 +36,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class StudioTab {
-    LIBRARY,
-    VIEWER
-}
-
 data class OimStudioUiState(
-    val activeTab: StudioTab = StudioTab.LIBRARY,
+    /** True in the viewer, false at home. */
+    val viewing: Boolean = false,
+    /** The last works opened, the newest first. */
+    val recents: List<WorkRef> = emptyList(),
     val isDarkTheme: Boolean = true,
     val apiBaseUrl: String = OimLibraryClient.DEFAULT_API_BASE_URL,
     val customCatalogUrl: String = "",
@@ -55,8 +59,8 @@ data class OimStudioUiState(
     val hiddenLayerIds: Set<String> = emptySet(),
     val showPixelGrid: Boolean = false,
     val showPerformance: Boolean = false,
-    /** The library item being opened: its thumbnail stands in while the file loads. */
-    val openingItem: OimLibraryItem? = null,
+    /** The work in the viewer: its picture stands in while the file loads. */
+    val opening: WorkRef? = null,
     val parallaxEnabled: Boolean = true,
     val replayTrigger: Int = 0,
     val statusBanner: String? = null,
@@ -67,6 +71,7 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val sdk: OimSdk = OimSdk.getInstance(application.applicationContext)
     private val libraryClient = OimLibraryClient(context = application.applicationContext)
+    private val recentWorks = RecentWorks(java.io.File(application.cacheDir, "recent-works"))
     private var activeLoadJob: Job? = null
     private var lastRequest: OimRequest? = null
 
@@ -79,12 +84,22 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
     val uiState: StateFlow<OimStudioUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { recentWorks.read() }
+            // A local file can only be opened again from the SDK's cache: the permission to read it is gone.
+            val cached = sdk.getCacheStats().entries.filter { !it.isExpired }.mapTo(mutableSetOf()) { it.key }
+            val usable = saved.filter { it.isRemote || it.key in cached }
+            _uiState.update { s -> s.copy(recents = s.recents + usable.filter { u -> s.recents.none { it.key == u.key } }) }
+        }
         syncKeysAndRefreshLibrary()
     }
 
-    fun selectTab(tab: StudioTab) {
-        _uiState.update { it.copy(activeTab = tab) }
+    fun closeViewer() {
+        activeLoadJob?.cancel()
+        _uiState.update { it.copy(viewing = false) }
     }
+
+    private fun text(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
 
     fun toggleTheme() {
         _uiState.update { it.copy(isDarkTheme = !it.isDarkTheme) }
@@ -160,7 +175,7 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
                     _uiState.update {
                         it.copy(
                             libraryState = current.copy(isLoadingMore = false),
-                            errorMessage = nextPage.title
+                            errorMessage = text(R.string.library_error_title)
                         )
                     }
                 }
@@ -169,56 +184,38 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun openLibraryItem(item: OimLibraryItem, forceRefresh: Boolean = false) {
-        _uiState.update { it.copy(activeTab = StudioTab.VIEWER, openingItem = item) }
-        executeSdkLoad(
-            OimRequest(
-                key = item.oimUrl,
-                label = item.localizedTitle(_uiState.value.selectedLanguage),
-                remoteUrl = item.oimUrl,
-                priority = OimCachePriority.HIGH,
-                forceRefresh = forceRefresh
-            )
-        )
-    }
+    fun openLibraryItem(item: OimLibraryItem) = open(
+        WorkRef(
+            key = item.oimUrl,
+            label = item.localizedTitle(_uiState.value.selectedLanguage),
+            image = item.thumbnailUrl ?: item.oimUrl,
+            aspect = item.aspectRatioValue,
+            link = item.shareLink
+        ),
+        OimCachePriority.HIGH
+    )
 
-    fun openCachedEntry(key: String, label: String) {
-        _uiState.update { it.copy(activeTab = StudioTab.VIEWER, openingItem = null) }
-        val remoteUrl = if (key.startsWith("http://") || key.startsWith("https://")) key else null
-        executeSdkLoad(
-            OimRequest(
-                key = key,
-                label = label,
-                remoteUrl = remoteUrl,
-                priority = OimCachePriority.NORMAL
-            )
-        )
-    }
+    fun openRecent(work: WorkRef) = open(work, OimCachePriority.NORMAL)
 
-    fun loadFromRemoteUrl(url: String, forceRefresh: Boolean = false) {
+    fun loadFromRemoteUrl(url: String) {
         val trimmed = url.trim()
         if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) {
-            _uiState.update { it.copy(errorMessage = "The URL must start with https:// or http://") }
+            _uiState.update { it.copy(errorMessage = text(R.string.error_url)) }
             return
         }
-        val fileName = trimmed.substringAfterLast('/').ifBlank { "remote.oim.png" }
-        _uiState.update { it.copy(activeTab = StudioTab.VIEWER, openingItem = null) }
-        executeSdkLoad(
-            OimRequest(
-                key = trimmed,
-                label = fileName,
-                remoteUrl = trimmed,
-                priority = OimCachePriority.NORMAL,
-                forceRefresh = forceRefresh
-            )
-        )
+        open(WorkRef(key = trimmed, label = trimmed.substringAfterLast('/').ifBlank { "remote.oim.png" }), OimCachePriority.NORMAL)
     }
+
+    private fun open(work: WorkRef, priority: OimCachePriority) = executeSdkLoad(
+        work,
+        OimRequest(key = work.key, label = work.label, remoteUrl = work.key.takeIf { work.isRemote }, priority = priority)
+    )
 
     fun loadFromLocalUri(uri: Uri) {
         val resolver = getApplication<Application>().contentResolver
         val displayName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "local.oim.png"
-        _uiState.update { it.copy(activeTab = StudioTab.VIEWER, openingItem = null) }
         executeSdkLoad(
+            WorkRef(key = "local:$uri", label = displayName, image = uri.toString()),
             OimRequest(
                 key = "local:$uri",
                 label = displayName,
@@ -229,18 +226,44 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 },
                 priority = OimCachePriority.HIGH,
+                // "Continue viewing" reads it from the cache: a day would drop it too soon.
+                ttlMs = LOCAL_FILE_TTL_MS,
                 forceRefresh = true
             )
         )
     }
 
-    fun retryLastRequest() {
-        val req = lastRequest ?: return
-        executeSdkLoad(req.copy(forceRefresh = true))
+    /** The finished work as the player draws it, for a file that brings no picture of its own. */
+    fun savePicture(key: String, picture: Bitmap) {
+        viewModelScope.launch {
+            val path = withContext(Dispatchers.IO) { runCatching { recentWorks.savePicture(key, picture) }.getOrNull() } ?: return@launch
+            updateRecents { list -> list.map { if (it.key == key) it.copy(image = path) else it } }
+        }
     }
 
-    private fun executeSdkLoad(request: OimRequest) {
+    private fun updateRecents(change: (List<WorkRef>) -> List<WorkRef>) {
+        _uiState.update { it.copy(recents = change(it.recents)) }
+        // Read when it runs: of two writes in a row, the last one always saves the latest list.
+        viewModelScope.launch(Dispatchers.IO) { runCatching { recentWorks.write { _uiState.value.recents } } }
+    }
+
+    fun retryLastRequest() {
+        val req = lastRequest ?: return
+        val work = _uiState.value.opening ?: return
+        executeSdkLoad(work, req.copy(forceRefresh = true))
+    }
+
+    private fun executeSdkLoad(work: WorkRef, request: OimRequest) {
         lastRequest = request
+        _uiState.update {
+            it.copy(
+                viewing = true,
+                opening = work,
+                loadState = OimLoadState.Loading(OimLoadStage.CHECKING_CACHE),
+                activeAsset = null,
+                activeRequestKey = null
+            )
+        }
         activeLoadJob?.cancel()
         activeLoadJob = viewModelScope.launch {
             sdk.load(request).collect { loadState ->
@@ -274,6 +297,14 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
                                 errorMessage = null
                             )
                         }
+                        if (!asset.verification.isRefused) {
+                            val shown = asset.document?.canvas?.aspectRatio
+                            updateRecents { list ->
+                                // The picture taken last time beats the bare PNG of a local file, which may be only its background.
+                                val taken = list.firstOrNull { it.key == work.key }?.image?.takeIf { !work.isRemote }
+                                list.withLatest(work.copy(aspect = shown ?: work.aspect, image = taken ?: work.image))
+                            }
+                        }
                     }
                     is OimLoadState.DegradedFromCache -> {
                         val asset = loadState.asset
@@ -290,7 +321,7 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
                                 selectedLayerId = null,
                                 hiddenLayerIds = emptySet(),
                                 replayTrigger = it.replayTrigger + 1,
-                                statusBanner = "Offline: showing the verified copy from ${loadState.cacheSource.label}."
+                                statusBanner = text(R.string.offline_copy)
                             )
                         }
                     }
@@ -324,11 +355,11 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
                     } ?: error("Could not write the file.")
                 }
                 _uiState.update {
-                    it.copy(statusBanner = "Exported .oim.png (${rawBytes.size / 1024} KB).")
+                    it.copy(statusBanner = text(R.string.saved))
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(errorMessage = "Error al exportar: ${e.localizedMessage}")
+                    it.copy(errorMessage = text(R.string.error_save))
                 }
             }
         }
@@ -379,17 +410,18 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update {
             it.copy(
                 cacheStats = sdk.getCacheStats(),
-                statusBanner = if (pinCritical) "Pinned in cache as CRITICAL." else "Priority restored to NORMAL."
+                statusBanner = text(if (pinCritical) R.string.pinned else R.string.unpinned)
             )
         }
     }
 
     fun clearAllCaches() {
         sdk.clearAllCaches()
+        updateRecents { emptyList() }
         _uiState.update {
             it.copy(
                 cacheStats = sdk.getCacheStats(),
-                statusBanner = "L1 and L2 caches cleared."
+                statusBanner = text(R.string.cache_cleared)
             )
         }
     }
@@ -409,6 +441,8 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 }
+
+private const val LOCAL_FILE_TTL_MS = 30L * 24 * 60 * 60 * 1000
 
 /** The device's language when the app speaks it (es, en), else English: files open in it when they have it. */
 internal fun deviceLanguage(locale: java.util.Locale = java.util.Locale.getDefault()): String =

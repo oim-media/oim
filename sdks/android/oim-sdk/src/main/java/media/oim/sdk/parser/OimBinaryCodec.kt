@@ -1108,6 +1108,8 @@ object OimBinaryCodec {
                     "texture" -> if (textureEffect == null) {
                         val preset = eff.optString("preset", "")
                         val def = media.oim.sdk.ui.OimTextures.catalog[preset]
+                        // Made here, off the main thread: at the first draw it would freeze the screen.
+                        def?.coverage
                         val rawColor = eff.opt("color")
                         textureEffect = OimTextureEffect(
                             preset = preset,
@@ -2124,7 +2126,10 @@ object OimBinaryCodec {
                 colorDirection = colorDirection,
                 backgroundColorHex = bgColor,
                 backgroundVisible = bgVisible
-            )
+            ).also {
+                // Its film grain too, as the textures.
+                if (media.oim.sdk.ui.generativeGrain(it) > 0f) media.oim.sdk.ui.OimTextures.colorNoise
+            }
         }
         return null
     }

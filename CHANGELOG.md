@@ -15,6 +15,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 - Android: the named loops (`pulse`, `float`, `bounce`, `spin`), the entrances, the wave, the glitch and the typewriter with its cursor have the web's timing and distances. Text that moves letter by letter keeps its colour, outline and shadow, and texts rest when animations are off.
 - Android, Flutter: the stroke of a figure (an ellipse, an arch, a star) is drawn inside its box with round ends, as on the web.
 - Android, Flutter: a curve or a dash that no design needs (not finite, or thousands of pieces per layer) is ignored.
+- Android: a texture (dust, paper, grain) and the grain of a generated background are made while the file is read, once, and no longer at the first draw. A work with dust and scratches froze the screen for seconds as it opened.
 
 ## 1.52.5
 

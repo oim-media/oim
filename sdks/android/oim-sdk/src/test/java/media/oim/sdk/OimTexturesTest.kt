@@ -12,6 +12,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,12 +74,19 @@ class OimTexturesTest {
     }
 
     @Test
+    fun theDustTileKeepsItsPixels() {
+        // Pinned before the generator skipped the pixels that carry no dust.
+        assertEquals(2022703105, OimTextures.tilePixels("dust-scratches", 0xFF18181B.toInt(), 0.5f)!!.contentHashCode())
+    }
+
+    @Test
     fun tilesAreDeterministicAndNotEmpty() {
         for ((preset, def) in OimTextures.catalog) {
             val a = OimTextures.tilePixels(preset, 0xFF18181B.toInt(), 0.5f)!!
             val b = OimTextures.tilePixels(preset, 0xFF18181B.toInt(), 0.5f)!!
             assertEquals(def.tileWidth * def.tileHeight, a.size)
             assertArrayEquals(preset, a, b)
+            assertSame("$preset is generated once", def.coverage, def.coverage)
             assertTrue("$preset has no visible alpha", a.any { (it ushr 24) > 0 })
             assertTrue("$preset keeps the colour", a.filter { (it ushr 24) > 0 }.all { (it and 0xFFFFFF) == 0x18181B })
         }

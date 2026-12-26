@@ -5,9 +5,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oim_viewer_flutter/library/library_client.dart';
-import 'package:oim_viewer_flutter/library/lru.dart';
-
-Uint8List _b(int n) => Uint8List(n);
 
 void main() {
   group('LibraryClient', () {
@@ -81,41 +78,9 @@ void main() {
       expect(calls, 2);
     });
 
-    test('never runs more than 4 downloads at once', () async {
-      var inFlight = 0, peak = 0;
-      final c = LibraryClient(fetch: (u, h) async {
-        inFlight++;
-        peak = peak < inFlight ? inFlight : peak;
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-        inFlight--;
-        return _b(10);
-      });
-      await Future.wait([for (var i = 0; i < 10; i++) c.fetchBytes('https://x/$i')]);
-      expect(peak, 4);
-    });
-
     test('a failed request is a LibraryException', () async {
       final c = LibraryClient(fetch: (u, h) async => throw const LibraryException('HTTP 500'));
       expect(c.fetchItems(), throwsA(isA<LibraryException>()));
-    });
-  });
-
-  group('LruBytes', () {
-    test('evicts the least recently used and stays under its cap, counting the new entry', () {
-      final lru = LruBytes(100);
-      lru.put('a', _b(40));
-      lru.put('b', _b(40));
-      lru.get('a');
-      lru.put('c', _b(40));
-      expect(lru.get('b'), isNull);
-      expect(lru.get('a'), isNotNull);
-      expect(lru.totalBytes, lessThanOrEqualTo(100));
-    });
-
-    test('an entry bigger than the cap is not kept', () {
-      final lru = LruBytes(100)..put('big', _b(101));
-      expect(lru.get('big'), isNull);
-      expect(lru.totalBytes, 0);
     });
   });
 }

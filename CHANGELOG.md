@@ -5,6 +5,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- Flutter viewer app: a file is read and verified once, away from the interface; it was done twice, on it. The library uses the cache of the SDK, so a work already seen opens from disk, and a work that cannot be fetched says so.
 - Android: `OimImage` shows a work the way `Image` shows a picture: `OimImage("https://…", contentDescription = "Offer")`, with `contentScale`, `alignment`, a loading and an error slot. The same work in several places is downloaded once, its pictures decode near the size they are seen, and it ends as a single image. Still by default; `interactive = true` plays it.
 - Android: the PNG of a work is decoded only when the player paints it, which most 2.x works never do. `OimLoadedAsset.bitmap` decodes it when it is read, and does not keep it. Embedded fonts are unpacked while the file loads, no longer as it opens, and `disableAnimations` also rests Lottie layers.
 - Android: the memory cache counts all a file holds, and a copy on disk goes when the server says the file is gone or no longer allowed.

@@ -44,9 +44,9 @@ void main(List<String> args) {
 }
 
 class OimViewerApp extends StatelessWidget {
-  const OimViewerApp({super.key, this.initialBytes, this.initialFileName});
+  const OimViewerApp({super.key, this.initialFile, this.initialFileName});
 
-  final Uint8List? initialBytes;
+  final OimFile? initialFile;
   final String? initialFileName;
 
   @override
@@ -60,7 +60,7 @@ class OimViewerApp extends StatelessWidget {
             const ColorScheme.dark(primary: Colors.white, surface: _bg),
       ),
       home: OimViewerScreen(
-        initialBytes: initialBytes,
+        initialFile: initialFile,
         initialFileName: initialFileName,
       ),
     );
@@ -68,9 +68,9 @@ class OimViewerApp extends StatelessWidget {
 }
 
 class OimViewerScreen extends StatefulWidget {
-  const OimViewerScreen({super.key, this.initialBytes, this.initialFileName});
+  const OimViewerScreen({super.key, this.initialFile, this.initialFileName});
 
-  final Uint8List? initialBytes;
+  final OimFile? initialFile;
   final String? initialFileName;
 
   @override
@@ -81,23 +81,11 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
   @override
   void initState() {
     super.initState();
-    final initialBytes = widget.initialBytes;
-    if (initialBytes != null) {
-      _load(initialBytes, widget.initialFileName ?? 'artwork.oim.png',
-          notify: false);
-    } else {
-      final path = _initialPath;
-      if (path != null) {
-        File(path)
-            .readAsBytes()
-            .then((b) => _load(b, fileNameOf(path)))
-            .catchError((Object e) {
-          if (mounted) {
-            setState(() =>
-                _error = t('No se pudo abrir $path', 'Could not open $path'));
-          }
-        });
-      }
+    final initial = widget.initialFile, path = _initialPath;
+    if (initial != null) {
+      _show(initial, widget.initialFileName ?? 'artwork.oim.png');
+    } else if (path != null) {
+      _load(() async => OimFile.load(await File(path).readAsBytes()), fileNameOf(path));
     }
     if (!_bench) {
       checkForUpdate().then((r) {
@@ -110,10 +98,7 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
     }
   }
 
-  Uint8List? _bytes;
-  OimExtractionResult? _result;
-  Map<String, dynamic>? _normalizedMeta;
-  OimSecurityStatus? _status;
+  OimFile? _file;
   String _fileName = 'OIM Viewer';
   String _language = '';
   String? _palette;
@@ -142,15 +127,15 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
       builder: (_) => LibraryScreen(
         client: _library,
         bench: bench,
-        onOpen: (item, bytes) {
+        onOpen: (item, file) {
           Navigator.of(context).pop();
-          _load(bytes, item.title);
+          _load(() async => file, item.title);
         },
       ),
     ));
   }
 
-  Map<String, dynamic>? get _meta => _normalizedMeta;
+  Map<String, dynamic>? get _meta => _file?.scene;
 
   List<String> get _palettes {
     final meta = _meta;
@@ -192,68 +177,43 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
     );
     if (picked == null || picked.files.isEmpty) return;
     final file = picked.files.first;
-    Uint8List? bytes = file.bytes;
-    if (bytes == null && file.path != null) {
-      bytes = await File(file.path!).readAsBytes();
-    }
-    if (bytes == null) return;
-    _load(bytes, file.name);
+    final bytes = file.bytes, path = file.path;
+    if (bytes == null && path == null) return;
+    await _load(() async => OimFile.load(bytes ?? await File(path!).readAsBytes()), file.name);
   }
 
-  void _load(Uint8List bytes, String name, {bool notify = true}) {
-    void update(VoidCallback fn) {
-      if (notify) {
-        setState(fn);
-      } else {
-        fn();
-      }
+  int _turn = 0;
+
+  /// Opens the file [get] reads. It is read away from the interface, so another may be asked for meanwhile: the last one wins.
+  Future<void> _load(Future<OimFile> Function() get, String name) async {
+    final turn = ++_turn;
+    void end(VoidCallback change) {
+      if (mounted && turn == _turn) setState(change);
     }
 
     try {
-      final result = extractOIM(bytes);
-      final status = verifyOim(result);
-      if (isRefused(status)) {
-        // An altered file is not shown: neither its image nor its layers.
-        update(() => _error = t(
-            'Archivo alterado (${_badgeFor(status).text}): no se muestra.',
-            'File altered (${_badgeFor(status).text}): not shown.'));
-        return;
-      }
-      final meta = normalizeV2Metadata(result.metadata);
-      final langs = <String>[
-        ...?((meta['languages'] as List?)?.map((e) => e.toString())),
-      ];
-      if (langs.isEmpty) {
-        for (final slot in (meta['slots'] as List? ?? const [])) {
-          final content = slot is Map ? slot['content'] : null;
-          if (content is Map) {
-            for (final k in content.keys) {
-              final key = k.toString();
-              if (key != '*' && !langs.contains(key)) langs.add(key);
-            }
-          }
-        }
-      }
-      final pals =
-          (meta['palettes'] as Map?)?.keys.map((e) => e.toString()).toList() ??
-              const <String>[];
-      final defaultPal = meta['defaultPalette']?.toString();
-      update(() {
-        _bytes = bytes;
-        _result = result;
-        _normalizedMeta = meta;
-        _status = status;
-        _fileName = name;
-        _language = langs.isNotEmpty ? langs.first : '';
-        _palette = (defaultPal != null && pals.contains(defaultPal))
-            ? defaultPal
-            : (pals.isNotEmpty ? pals.first : null);
-        _error = null;
-      });
+      final file = await get();
+      end(() => _show(file, name));
+    } on OimRefusedException catch (e) {
+      // An altered file is not shown: neither its image nor its layers.
+      final verdict = _badgeFor(e.status).text;
+      end(() => _error = t('Archivo alterado ($verdict): no se muestra.',
+          'File altered ($verdict): not shown.'));
+    } on FileSystemException {
+      end(() => _error = t('No se pudo abrir $name', 'Could not open $name'));
     } catch (e) {
-      update(() => _error = t('No se pudo leer el archivo OIM: $e',
+      end(() => _error = t('No se pudo leer el archivo OIM: $e',
           'Could not read the OIM file: $e'));
     }
+  }
+
+  void _show(OimFile file, String name) {
+    _file = file;
+    _fileName = name;
+    _language = _languages.firstOrNull ?? '';
+    final byDefault = file.scene['defaultPalette']?.toString();
+    _palette = _palettes.contains(byDefault) ? byDefault : _palettes.firstOrNull;
+    _error = null;
   }
 
   Widget _details({required bool sheet, ScrollController? scroll}) =>
@@ -261,9 +221,9 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
         sheet: sheet,
         scroll: scroll,
         fileName: _fileName,
-        sizeLabel: _formatSize(_bytes!.length),
+        sizeLabel: _formatSize(_file!.bytes.length),
         meta: _meta!,
-        status: _status!,
+        status: _file!.status!,
         languages: _languages,
         language: _language,
         palettes: _palettes,
@@ -281,8 +241,8 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
   /// Phone, with a file: the work fills the screen like a photo in a gallery.
   /// A tap shows or hides the bars; swiping up (or the info button) raises the details.
   Widget _phoneViewer(Widget topBar) {
-    final player = OimPlayer(
-      bytes: _bytes!,
+    final player = OimPlayer.file(
+      _file!,
       language: _language.isEmpty ? null : _language,
       palette: _palette,
       isInteractive: _showLayers,
@@ -367,12 +327,12 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final phone = MediaQuery.sizeOf(context).width < 600 && _bytes != null;
+    final phone = MediaQuery.sizeOf(context).width < 600 && _file != null;
     final topBar = _TopBar(
       fileName: _fileName,
-      sizeLabel: _bytes == null ? null : _formatSize(_bytes!.length),
-      status: _status,
-      hasFile: _bytes != null,
+      sizeLabel: _file == null ? null : _formatSize(_file!.bytes.length),
+      status: _file?.status,
+      hasFile: _file != null,
       inspectorOpen: _inspectorOpen,
       palettes: _palettes,
       selectedPalette: _palette,
@@ -427,8 +387,8 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
                                   builder: (context, c) {
                                     final wide = c.maxWidth >= 720;
                                     final drawerVisible =
-                                        _inspectorOpen && _result != null;
-                                    final stage = _bytes == null
+                                        _inspectorOpen && _file != null;
+                                    final stage = _file == null
                                         ? _EmptyState(
                                             onOpen: _pickFile,
                                             onLibrary: _openLibrary)
@@ -438,8 +398,8 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
                                               child: ClipRRect(
                                                 borderRadius:
                                                     BorderRadius.circular(10),
-                                                child: OimPlayer(
-                                                  bytes: _bytes!,
+                                                child: OimPlayer.file(
+                                                  _file!,
                                                   language: _language.isEmpty
                                                       ? null
                                                       : _language,

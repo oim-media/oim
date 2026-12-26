@@ -8,13 +8,14 @@ import 'package:oim_flutter/src/ui/motion.dart';
 
 const _key = Key('box');
 
-Widget _host(Map<String, dynamic> anim, {bool disable = false, int plays = 0}) => Directionality(
+Widget _host(Map<String, dynamic> anim, {bool disable = false, int plays = 0, double unit = 1}) => Directionality(
       textDirection: TextDirection.ltr,
       child: Center(
         child: OimMotion(
           animation: anim,
           disableAnimations: disable,
           playCount: plays,
+          unit: unit,
           child: const SizedBox(key: _key, width: 20, height: 20),
         ),
       ),
@@ -35,6 +36,22 @@ void main() {
     }));
     await t.pump(const Duration(seconds: 1));
     expect(_matrix(t).getTranslation().x, closeTo(50, 0.5));
+  });
+
+  testWidgets('keyframes move in design pixels, a named loop in screen pixels', (t) async {
+    await t.pumpWidget(_host({
+      'duration': 2,
+      'keyframes': [
+        {'t': 0, 'x': 100},
+        {'t': 2, 'x': 100},
+      ],
+    }, unit: 0.5));
+    expect(_matrix(t).getTranslation().x, closeTo(50, 0.01));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(_host({'loop': 'float'}, unit: 0.5));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 1500));
+    expect(_matrix(t).getTranslation().y, closeTo(-6, 0.01));
   });
 
   testWidgets('trigger "action" rests on the first keyframe', (t) async {
@@ -63,6 +80,63 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(find.ancestor(of: find.byKey(_key), matching: find.byType(Transform)), findsNothing);
     expect(t.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('a layer comes in and then loops: the loop waits without hiding the entrance', (t) async {
+    const both = {
+      'duration': 1.0,
+      'repeat': 'once',
+      'keyframes': [
+        {'t': 0, 'y': 100, 'x': 0},
+        {'t': 1, 'y': 0, 'x': 0},
+      ],
+      'then': {
+        'duration': 2.0,
+        'delay': 1.0,
+        'repeat': 'forever',
+        'keyframes': <Map<String, dynamic>>[
+          {'t': 0, 'y': 0},
+          {'t': 0.5, 'y': 8},
+          {'t': 1.5, 'y': -8},
+          {'t': 2, 'y': 0},
+        ],
+      },
+    };
+    double y() => _matrix(t).getTranslation().y;
+    await t.pumpWidget(_host(both));
+    await t.pump();
+    expect(y(), closeTo(100, 0.01));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(y(), closeTo(50, 0.01));
+    await t.pump(const Duration(seconds: 1));
+    expect(y(), closeTo(8, 0.01));
+    // Two turns later, the same place: it never stops and the entrance does not come back.
+    await t.pump(const Duration(seconds: 5));
+    expect(y(), closeTo(-8, 0.01));
+    // Off: the layer in its place. On again: from the start.
+    await t.pumpWidget(_host(both, disable: true));
+    expect(find.ancestor(of: find.byKey(_key), matching: find.byType(Transform)), findsNothing);
+    await t.pumpWidget(_host(both));
+    await t.pump();
+    expect(y(), closeTo(100, 0.01));
+  });
+
+  testWidgets('a keyframed loop waits for its delay, once', (t) async {
+    await t.pumpWidget(_host({
+      'duration': 2,
+      'delay': 1,
+      'repeat': 'forever',
+      'keyframes': [
+        {'t': 0, 'x': 0},
+        {'t': 2, 'x': 100},
+      ],
+    }));
+    await t.pump(const Duration(milliseconds: 900));
+    expect(_matrix(t).getTranslation().x, 0);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump();
+    await t.pump(const Duration(seconds: 3));
+    expect(_matrix(t).getTranslation().x, closeTo(50, 0.01));
   });
 
   testWidgets('loop spin turns a quarter in a quarter of its 4 s', (t) async {

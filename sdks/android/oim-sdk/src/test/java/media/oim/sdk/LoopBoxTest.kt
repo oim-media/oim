@@ -37,14 +37,15 @@ class LoopBoxTest {
      */
     private fun along(
         direction: String, still: Boolean, transform: String = "", readDown: Boolean = direction.contains("top"),
-        ms: Long = 1000, points: List<Int> = listOf(75, 125, 175, 225), mirror: Boolean = false
+        ms: Long = 1000, points: List<Int> = listOf(75, 125, 175, 225), mirror: Boolean = false,
+        moving: String = """"motion":{"loop":{"speedPxSec":50,"direction":"$direction","mirror":$mirror}}"""
     ): String {
         val vertical = direction.contains("top")
         val json = """{"oim":"2.0.0","canvas":{"width":300,"height":300,"fills":[{"kind":"color","value":"#ffffff"}]},"languages":["es"],
             "layers":[{"id":"a","type":"shape","box":{"x":100,"y":100,"width":100,"height":100$transform},"geometry":{"kind":"rect"},
             "fills":[{"kind":"gradient","gradient":{"type":"linear","angle":${if (vertical) 180 else 90},"stops":[
             {"color":"#ff0000","position":0},{"color":"#ff0000","position":50},{"color":"#0000ff","position":50},{"color":"#0000ff","position":100}]}}],
-            "motion":{"loop":{"speedPxSec":50,"direction":"$direction","mirror":$mirror}}}]}"""
+            $moving}]}"""
         val signed = OimBinaryCodec.decodeAndVerify(
             File(checkNotNull(System.getProperty("oim.spec.dir")), "vectors-2").listFiles { f -> f.name.endsWith(".oim.png") }!!.minBy { it.length() }.readBytes(), "vector"
         )
@@ -68,6 +69,20 @@ class LoopBoxTest {
             when (px and 0xffffff) { 0xffffff -> "white"; 0xff0000 -> "red"; 0x0000ff -> "blue"; else -> "#%06x".format(px and 0xffffff) }
         }
     }
+
+    /** Comes in from 100 px to the right in 1 s; then turns 100 px to the left and back, a turn every 2 s. */
+    private val comesInAndLoops = """"animations":[
+        {"on":"load","repeat":"once","duration":1000,"tracks":[{"property":"x","keyframes":[{"t":0,"v":100},{"t":1,"v":0}]}]},
+        {"on":"load","repeat":"forever","duration":2000,"delay":1000,"tracks":[{"property":"x","keyframes":[{"t":0,"v":0},{"t":0.5,"v":-100},{"t":1,"v":0}]}]}]"""
+    private fun entrance(ms: Long, still: Boolean = false) = along("", still, ms = ms, points = listOf(25, 75, 125, 175, 225, 275), moving = comesInAndLoops)
+
+    @Test fun aLayerComesInFirst() = assertEquals("white white white red blue white", entrance(ms = 500))
+
+    @Test fun andThenLoops() = assertEquals("red blue white white white white", entrance(ms = 2000))
+
+    @Test fun theLoopDoesNotStopNorTheEntranceComeBack() = assertEquals("red blue white white white white", entrance(ms = 6000))
+
+    @Test fun withoutAnimationsItRestsInItsPlace() = assertEquals("white white red blue white white", entrance(ms = 2000, still = true))
 
     @Test fun aVerticalLoopStaysInItsBox() = assertEquals("white blue red white", along("bottom_to_top", still = false))
 

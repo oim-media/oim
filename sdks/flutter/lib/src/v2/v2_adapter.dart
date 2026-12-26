@@ -874,14 +874,26 @@ void _applyAnimations(List animations, Map<String, dynamic> style, String rawTyp
 
     if (item['tracks'] is List && (item['tracks'] as List).isNotEmpty) {
       final effectiveDur = durSec ?? 1.0;
-      motion['duration'] = effectiveDur;
       // As `animationCycle` in core: `loop` means load + forever, anything else once unless it says.
       final repeat = item['repeat']?.toString() ?? (on == 'loop' ? 'forever' : 'once');
-      motion['repeat'] = repeat;
+      final tracks = item['tracks'] as List;
+      final cycle = <String, dynamic>{
+        'duration': effectiveDur,
+        'delay': delaySec,
+        'repeat': repeat,
+        'keyframes': _tracksToKeyframes(repeat == 'forever' ? [for (final t in tracks) _seamlessTrack(t)] : tracks, effectiveDur),
+      };
+      // shortcut: one entrance and one loop play together; of any other mix the last one stays, until a file needs more.
+      final behindEntrance = repeat == 'forever' && (on == 'load' || on == 'loop') &&
+          motion['repeat'] == 'once' && motion['keyframes'] != null && motion['trigger'] == null;
+      if (behindEntrance) {
+        motion['then'] = cycle;
+        continue;
+      }
+      motion.remove('then');
+      motion.addAll(cycle);
       if (on == 'action' || on == 'press') motion['trigger'] = 'action';
       if (on == 'press') motion['press'] = true;
-      final tracks = item['tracks'] as List;
-      motion['keyframes'] = _tracksToKeyframes(repeat == 'forever' ? [for (final t in tracks) _seamlessTrack(t)] : tracks, effectiveDur);
     } else if (on == 'loop' && preset != null) {
       motion['loop'] = preset.replaceFirst('loop-', '');
       if (durSec != null) motion['duration'] = durSec;

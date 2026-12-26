@@ -5,10 +5,13 @@
  */
 package media.oim.sdk
 
+import media.oim.sdk.animation.KeyframeState
+import media.oim.sdk.animation.OimKeyframeSampler
 import media.oim.sdk.parser.OimBinaryCodec
 import media.oim.sdk.ui.undoTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +32,33 @@ class RepeatTest {
         assertTrue(anim("""{"on":"load","repeat":"forever","duration":1000,$spin}""").loop)
         assertTrue(anim("""{"on":"loop","duration":1000,$spin}""").loop)
         assertEquals("once", anim("""{"on":"action","duration":1000,$spin}""").repeat)
+    }
+
+    private val enter = """{"on":"load","repeat":"once","duration":1000,"tracks":[{"property":"y","keyframes":[{"t":0,"v":40},{"t":1,"v":0}]}]}"""
+    private val loop = """{"on":"load","repeat":"forever","duration":2000,"delay":1000,$spin}"""
+
+    @Test fun aLoopBehindAnEntranceKeepsBoth() {
+        val both = anim("$enter,$loop")
+        assertFalse(both.loop)
+        assertEquals(40.0, both.keyframes.first().y!!, 0.0)
+        assertTrue(both.then!!.loop)
+        assertEquals(listOf(2000, 1000), listOf(both.then!!.durationMs, both.then!!.delayMs))
+        // Any other mix keeps one, as before.
+        assertNull(anim("$loop,$enter").then)
+        assertNull(anim("$enter,$enter").then)
+        assertFalse(anim("$enter,$loop,${loop.replace("load", "press")}").press)
+    }
+
+    @Test fun theLoopTakesOverOnlyWhatItStates() {
+        val loop = anim("$enter,$loop").then!!
+        val under = KeyframeState(x = 5f, y = 7f, r = 9f, s = 2f, o = 0.5f, b = 3f)
+        assertEquals("while it waits, nothing", under, OimKeyframeSampler.overlayLoop(under, loop, 0.9))
+        // A third of a turn in, and the same place two turns later.
+        for (t in listOf(1.66, 5.66)) {
+            val on = OimKeyframeSampler.overlayLoop(under, loop, t)
+            assertEquals(120f, on.r, 0.1f)
+            assertEquals(under.copy(r = on.r), on)
+        }
     }
 
     @Test fun pressWaitsForATapOnTheLayer() {

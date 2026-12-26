@@ -28,4 +28,17 @@ void main() {
       });
     }
   }
+
+  test('a later animation takes over only the properties it states', () {
+    const under = KeyframeState(x: 5, y: 7, r: 9, s: 2, o: 0.5, b: 3, ts: 0.1, te: 0.9);
+    List<double?> all(List<Map<String, dynamic>> frames) {
+      final k = overlayKeyframes(under, frames, 1, 1);
+      return [k.x, k.y, k.r, k.s, k.o, k.b, k.ts, k.te];
+    }
+
+    expect(all([{'t': 1, 'r': 90}]), [5, 7, 90, 2, 0.5, 3, 0.1, 0.9]);
+    // x and y are one property, as in CSS `translate`.
+    expect(all([{'t': 1, 'x': 40}]), [40, 0, 9, 2, 0.5, 3, 0.1, 0.9]);
+    expect(all([{'t': 1, 's': 1.5, 'o': 1, 'b': 0, 'te': 0.4}]), [5, 7, 9, 1.5, 1, 0, 0.1, 0.4]);
+  });
 }

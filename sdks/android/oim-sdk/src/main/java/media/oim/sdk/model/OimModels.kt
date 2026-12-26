@@ -465,7 +465,9 @@ data class OimAnimationSpec(
     /** `once` stays on the last keyframe; `forever` loops. A play action toggles either (core `animationCycle`). */
     val repeat: String = "once",
     /** `on: "press"`: a tap on the layer itself plays it. */
-    val press: Boolean = false
+    val press: Boolean = false,
+    /** The loop that starts behind this entrance, at its own [delayMs]. */
+    val then: OimAnimationSpec? = null
 )
 
 /**

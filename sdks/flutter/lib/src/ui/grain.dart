@@ -204,6 +204,23 @@ Future<ui.Image> decodeStraightRgba(Uint8List px, int width, int height) {
 }
 
 const kGrainTile = 128;
+
+/// The film grain of a generated background (core generative/svg.ts registerGrain): colour noise
+/// with its own alpha, drawn once. SVG reads the noise as light, so its colours go to sRGB.
+// shortcut: one pixel per design unit; draw it at the device's ratio if the grain looks soft on screen.
+final Future<ui.Image> generativeGrainTile = () {
+  const n = kGrainTile;
+  int srgb(double c) => ((c <= 0.0031308 ? 12.92 * c : 1.055 * math.pow(c, 1 / 2.4) - 0.055) * 255).round();
+  final out = Uint8List(n * n * 4);
+  for (var i = 0; i < n * n; i++) {
+    double c(int ch) => ((textureNoise(ch, (i % n) + 0.5, (i ~/ n) + 0.5, 0.8, 0.8, 3) + 1) / 2).clamp(0.0, 1.0);
+    out[i * 4] = srgb(c(0));
+    out[i * 4 + 1] = srgb(c(1));
+    out[i * 4 + 2] = srgb(c(2));
+    out[i * 4 + 3] = (c(3) * 255).round();
+  }
+  return decodeStraightRgba(out, n, n);
+}();
 final _cache = <String, Future<ui.Image>>{};
 
 /// The grain tile for [size] at [ratio], decoded once and shared by every layer.

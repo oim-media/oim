@@ -23,9 +23,10 @@ internal fun createCssBlurMaskFilter(sigmaPx: Float): BlurMaskFilter? {
 
 /**
  * Separable premultiplied-alpha 2D Gaussian blur matching CSS `filter: blur(sigma)`
- * with transparent zero-padding outside bounds (no dark edge bleed).
+ * with transparent zero-padding outside bounds (no dark edge bleed). With [light] it mixes the
+ * light of the colours instead of their sRGB values, as an SVG filter does.
  */
-internal fun blurBitmapGaussian(src: Bitmap, sigmaPx: Float): Bitmap {
+internal fun blurBitmapGaussian(src: Bitmap, sigmaPx: Float, light: Boolean = false): Bitmap {
     if (sigmaPx <= 0.25f || src.width <= 0 || src.height <= 0) return src
     val w = src.width
     val h = src.height
@@ -50,6 +51,8 @@ internal fun blurBitmapGaussian(src: Bitmap, sigmaPx: Float): Bitmap {
         weights[i] *= norm
     }
 
+    val read = FloatArray(256) { if (light) (srgbToLinear(it / 255.0) * 255).toFloat() else it.toFloat() }
+    fun written(v: Float) = (if (light) (linearToSrgb(v / 255.0) * 255).toFloat() else v).roundToInt().coerceIn(0, 255)
     val preR = FloatArray(count)
     val preG = FloatArray(count)
     val preB = FloatArray(count)
@@ -58,9 +61,9 @@ internal fun blurBitmapGaussian(src: Bitmap, sigmaPx: Float): Bitmap {
         val px = pixels[i]
         val a = ((px ushr 24) and 0xFF) / 255f
         preA[i] = a
-        preR[i] = ((px ushr 16) and 0xFF) * a
-        preG[i] = ((px ushr 8) and 0xFF) * a
-        preB[i] = (px and 0xFF) * a
+        preR[i] = read[(px ushr 16) and 0xFF] * a
+        preG[i] = read[(px ushr 8) and 0xFF] * a
+        preB[i] = read[px and 0xFF] * a
     }
 
     val tmpR = FloatArray(count)
@@ -118,9 +121,9 @@ internal fun blurBitmapGaussian(src: Bitmap, sigmaPx: Float): Bitmap {
                 0
             } else {
                 val invA = 1f / sa
-                val rInt = (sr * invA).roundToInt().coerceIn(0, 255)
-                val gInt = (sg * invA).roundToInt().coerceIn(0, 255)
-                val bInt = (sb * invA).roundToInt().coerceIn(0, 255)
+                val rInt = written(sr * invA)
+                val gInt = written(sg * invA)
+                val bInt = written(sb * invA)
                 (aInt shl 24) or (rInt shl 16) or (gInt shl 8) or bInt
             }
         }

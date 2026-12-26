@@ -113,7 +113,8 @@ export function createColorRamp(options: RampOptions): (i: number, total: number
     // Palette mode with N stops
     const segmentCount = validStops.length - 1;
     const scaledT = t * segmentCount;
-    const segmentIndex = Math.min(Math.floor(scaledT), segmentCount - 1);
+    // A ring counts one past the last colour: reversed, that is below 0.
+    const segmentIndex = Math.max(0, Math.min(Math.floor(scaledT), segmentCount - 1));
     const segmentT = scaledT - segmentIndex;
 
     return interpolateOklab(validStops[segmentIndex], validStops[segmentIndex + 1], segmentT);

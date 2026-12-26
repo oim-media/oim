@@ -3,7 +3,7 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.52.5
 
 - Player: a text that comes in letter by letter, or waves, keeps its words whole. A line could break between any two letters («gift / s, wrapped i / n light»).
 - Android, Flutter: a layer comes in and then loops, as on the web. Android played only the loop, and Flutter only the last animation of the list.

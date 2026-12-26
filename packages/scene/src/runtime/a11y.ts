@@ -17,7 +17,7 @@ export type A11yNode =
   | { type: "image"; label: string }
   | { type: "button" | "link"; label: string; href?: string; slotId: string };
 
-type Slot = { id: string; type?: string; position?: number[]; languages?: string[]; content?: any; style?: any; isInteractive?: boolean; interaction?: any };
+type Slot = { id: string; type?: string; position?: number[]; languages?: string[]; content?: any; style?: any; isInteractive?: boolean };
 
 const ROW_PX = 8;
 
@@ -49,8 +49,7 @@ export function a11yNodes(slots: Slot[], lang: string, principal: string, action
     if (style.isVisible === false) continue;
     const alt = style.decorative === true ? "" : altOf(style, lang, principal);
     const text = s.type && s.type !== "text" && s.type !== "artistic-text" ? "" : plainOf(resolveContent(s.content, lang), style.marks).trim();
-    const interactive = actions && (s.isInteractive === true || style.isInteractive === true
-      || (s.interaction && s.interaction.action_type === "toggle_elements"));
+    const interactive = actions && s.isInteractive === true;
     let node: A11yNode | null = null;
     if (interactive) {
       node = { type: "button", label: text || alt || playerString("button", lang), slotId: String(s.id) };

@@ -70,7 +70,7 @@ export class ImageEngine extends EngineShell {
     let paints = this.showSlots && !empty;
     const report = (err: unknown) => {
       const message = String((err as Error)?.message ?? err);
-      console.error('[OimPlayer] A part of the player did not load; the work is shown without it.', message);
+      console.error('[OimPlayer] A part of the player did not load.', message);
       this.host.dispatchEvent(new CustomEvent('oim:error', { detail: { code: 'chunk', message } }));
     };
     if (paints) {
@@ -111,6 +111,7 @@ export class ImageEngine extends EngineShell {
         disableAnimations: this.disableAnimations,
         registerFonts: false,
         onState: (state) => this.host.dispatchEvent(new CustomEvent('oim:state', { detail: { state } })),
+        onStatesReady: () => this._buildA11y(),
         onAction: ({ source, trigger, actions }) => {
           // The detail carries only identifiers the author put in the file; preventDefault() vetoes the local effect.
           const event = new CustomEvent('oim:action', {
@@ -352,7 +353,7 @@ export class ImageEngine extends EngineShell {
           OIMRegistry.requestRender(self, blob, src, resolve2, reject2);
         });
       }).catch((err) => {
-        console.error('[OimPlayer::ImageEngine::load]', err);
+        console.error('[OimPlayer::ImageEngine]', err);
         if (String(err && err.message).indexOf(ALTERED_FILE_ERROR) === 0) {
           // An altered file is not shown. The base image was painted before
           // verification, for fast progressive loading, so it has to go now.
@@ -432,7 +433,7 @@ export class ImageEngine extends EngineShell {
     try {
       res = await verifyInWorker(blob, hostname, origin);
     } catch (err) {
-      console.warn('[OimPlayer] Web Worker unavailable or crashed (possibly blocked by CSP). Falling back to main-thread execution.', err);
+      console.warn('[OimPlayer] No Web Worker (blocked by the CSP?); using the main thread.', err);
       return this._verifyMainThread(blob);
     }
     if (res.success) {
@@ -443,7 +444,7 @@ export class ImageEngine extends EngineShell {
       // thread would reach the same verdict, so it is refused here.
       return { refused: true, security: res.security as string, error: res.error as string };
     }
-    console.warn('[OimPlayer] Web Worker reported execution failure. Falling back to main-thread execution.', res.error);
+    console.warn('[OimPlayer] Web Worker failed; using the main thread.', res.error);
     return this._verifyMainThread(blob);
   }
 
@@ -554,7 +555,7 @@ export class ImageEngine extends EngineShell {
       }
       return this._applyVerified(v);
     } catch (err) {
-      console.error('[OimPlayer::ImageEngine::_executeLoad]', err);
+      console.error('[OimPlayer::ImageEngine]', err);
       throw err;
     }
   }

@@ -56,6 +56,8 @@ export type SceneOptions = {
   onAction?: (fired: { source: string; trigger: string; actions: StateAction[] }) => boolean;
   /** Each state the experimental oim:states enters (the player's oim:state). */
   onState?: (state: string) => void;
+  /** The states are bound: the layers they wait a press on carry `data-oim-press`. */
+  onStatesReady?: () => void;
 };
 
 export type Scene = {
@@ -553,6 +555,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
         still: reduced || !!_options.disableAnimations,
         onState: _options.onState,
       });
+      _options.onStatesReady?.();
     });
   }
 

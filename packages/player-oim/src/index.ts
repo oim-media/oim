@@ -501,7 +501,7 @@ OimPlayerElement._initPlayer = function (this: any) {
     }
 
     if (mediaType === 'video') {
-      console.warn('[OimPlayer] Video media detected; <oim-player> only renders images. Falling back to ImageEngine.');
+      console.warn('[OimPlayer] Video media detected; <oim-player> only renders images.');
     }
     
     self._engine = new ImageEngine(self, self._oimOptions);
@@ -521,7 +521,7 @@ OimPlayerElement._initPlayer = function (this: any) {
       self._startAutoRotateLang();
     }).catch((err: any) => {
       settle();
-      console.warn('[OimPlayer] Engine load error during auto-rotate initialization:', err);
+      console.warn('[OimPlayer] Engine load error:', err);
     });
   });
 };

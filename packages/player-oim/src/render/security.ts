@@ -19,7 +19,7 @@ export { serializeCanonical };
 export async function verifyMetadataSignature(metadata: any, origin?: string): Promise<boolean> {
   if (!metadata || typeof metadata !== 'object') return false;
   if (!metadata.signature || !metadata.key_version) {
-    console.warn('[OimPlayer::Security] Metadata is not signed. Skipping signature verification (Legacy mode).');
+    console.warn('[OimPlayer::Security] The metadata is not signed.');
     return true;
   }
   
@@ -95,7 +95,7 @@ export async function verifyMetadataSignature(metadata: any, origin?: string): P
     }
 
     if (!isValid) {
-      console.error('[OimPlayer::Security] Cryptographic signature VERIFICATION FAILED. Metadata was tampered with!');
+      console.error('[OimPlayer::Security] Invalid signature: the metadata was changed.');
     }
     return isValid;
   } catch (err) {

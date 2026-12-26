@@ -135,8 +135,10 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
       el.addEventListener(POINTER[ev], h);
       listeners.push(() => el.removeEventListener(POINTER[ev], h));
     }
-    if (events.has("press")) {
-      // Keyboard: a pressable layer is a button that Enter and Space press.
+    if (events.has("press")) el.setAttribute("data-oim-press", "");
+    // Keyboard: a pressable layer is a button that Enter and Space press. Inside a hidden reading (the
+    // player's overlay) nothing may take focus: the player offers its own button for the layer.
+    if (events.has("press") && !el.closest("[aria-hidden=true]")) {
       el.tabIndex = 0;
       el.setAttribute("role", "button");
       const k = (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fire("press", id); } };

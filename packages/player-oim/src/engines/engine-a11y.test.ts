@@ -195,6 +195,50 @@ describe("toggle actions", () => {
     expect(read()).toContain("Después");
     expect(read()).not.toContain("Antes");
   });
+
+  it("the button that ran the action keeps the focus", async () => {
+    const { host, engine } = await paintedEngine(doc2([
+      text2("t1", { es: "Antes" }),
+      shape2("btn", { interactions: [{ on: "press", actions: [{ type: "hide", target: "t1" }] }] }),
+    ]), { lang: "es", mode: "full" });
+    engine._buildA11y();
+    const button = () => a11y(host).querySelector("button")!;
+    const before = button();
+    before.focus();
+    before.click();
+    await Promise.resolve();
+    expect(button()).not.toBe(before);
+    expect(host.shadowRoot!.activeElement).toBe(button());
+    button().blur();
+  });
+});
+
+describe("layers pressed through states", () => {
+  const states = { "oim:states": { initial: "off", list: {
+    off: { on: { "press@btn": "on" } },
+    on: { layers: { panel: { opacity: 0 } }, on: { "press@btn": "off" } },
+  } } };
+  const file = () => doc2([
+    { id: "btn", type: "group", box: { x: 0, y: 0, width: 100, height: 40 }, children: [shape2("bg"), text2("label", { es: "Abrir" })] },
+    shape2("panel"),
+  ], { extensions: states });
+
+  it("are buttons of the reading, and nothing inside the hidden overlay takes focus", async () => {
+    const { host, engine, el } = await paintedEngine(file(), { lang: "es", mode: "full" });
+    const seen: string[] = [];
+    host.addEventListener("oim:state", (e) => seen.push((e as CustomEvent).detail.state));
+    await vi.waitFor(() => expect(el("btn")!.style.pointerEvents).toBe("auto"));
+    expect(engine._overlay.getAttribute("aria-hidden")).toBe("true");
+    expect(engine._overlay.querySelector("[tabindex], [role=button]")).toBeNull();
+    const buttons = a11y(host).querySelectorAll("button");
+    expect([...buttons].map((b) => b.textContent)).toEqual(["Abrir"]);
+    buttons[0].dispatchEvent(new Event("focus"));
+    expect(el("btn")!.style.outline).toContain("solid");
+    buttons[0].dispatchEvent(new Event("blur"));
+    expect(el("btn")!.style.outline).toBe("");
+    buttons[0].click();
+    expect(seen).toEqual(["on"]);
+  });
 });
 
 describe("artworkLabel", () => {

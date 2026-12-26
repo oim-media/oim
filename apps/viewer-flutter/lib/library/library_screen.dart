@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'dart:async';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:oim_flutter/oim_flutter.dart';
 import '../ui/tokens.dart';
 import 'library_bench.dart';
 import 'library_card.dart';
@@ -21,7 +21,7 @@ final _categories = [
 
 class LibraryScreen extends StatefulWidget {
   final LibraryClient client;
-  final void Function(LibraryItem item, Uint8List bytes) onOpen;
+  final void Function(LibraryItem item, OimFile file) onOpen;
 
   /// Off in widget tests, where the cards have no network.
   final bool loadCards;

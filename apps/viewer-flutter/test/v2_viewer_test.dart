@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oim_flutter/oim_flutter.dart';
 import 'package:oim_viewer_flutter/main.dart';
 import 'package:oim_viewer_flutter/ui/i18n.dart';
 
@@ -20,7 +21,7 @@ void main() {
 
     final bytes = File('../../packages/spec/vectors-2/palettes.oim.png').readAsBytesSync();
     await tester.pumpWidget(OimViewerApp(
-      initialBytes: bytes,
+      initialFile: OimFile.read(bytes),
       initialFileName: 'palettes.oim.png',
     ));
     await tester.pump();

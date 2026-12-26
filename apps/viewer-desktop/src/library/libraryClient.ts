@@ -198,8 +198,8 @@ export class LibraryClient {
     // Try Tauri native command first (bypasses browser CORS completely)
     try {
       const { invoke } = await import("@tauri-apps/api/core");
-      const rawBytes = await invoke<number[] | Uint8Array>("read_remote_oim_file", { url: mediaUrl });
-      const bytes = rawBytes instanceof Uint8Array ? rawBytes : new Uint8Array(rawBytes);
+      const rawBytes = await invoke<ArrayBuffer>("read_remote_oim_file", { url: mediaUrl });
+      const bytes = new Uint8Array(rawBytes);
       this.cache.set(mediaUrl, bytes);
       return bytes;
     } catch {

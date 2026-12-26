@@ -5,6 +5,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- Desktop viewer (Tauri): text from a file or from the library can no longer become part of the page: palettes, languages, versions and names are escaped, the window has a content security policy, and the unused permission to read files is gone. Downloads are HTTPS only and stop at 100 MB as they arrive. Files open without blocking the window and travel to it as bytes, not as text; one that cannot be opened now says so.
 - Android: `OimImage` shows a work the way `Image` shows a picture: `OimImage("https://…", contentDescription = "Offer")`, with `contentScale`, `alignment`, a loading and an error slot. The same work in several places is downloaded once, its pictures decode near the size they are seen, and it ends as a single image. Still by default; `interactive = true` plays it.
 - Android: the PNG of a work is decoded only when the player paints it, which most 2.x works never do. `OimLoadedAsset.bitmap` decodes it when it is read, and does not keep it. Embedded fonts are unpacked while the file loads, no longer as it opens, and `disableAnimations` also rests Lottie layers.
 - Android: the memory cache counts all a file holds, and a copy on disk goes when the server says the file is gone or no longer allowed.

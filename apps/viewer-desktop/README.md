@@ -24,8 +24,9 @@ End users do not need to compile from source. Prebuilt Windows installers (`OIM 
 | Shortcut | Action |
 |---|---|
 | `Ctrl+O` / `Cmd+O` | Open `.oim` / `.oim.png` file |
-| `PageUp` / `PageDown` | Previous / Next page |
-| `Ctrl+Shift+T` | Toggle canvas background (`dark` / `light` / `checker`) |
+| `Space` | Play / pause |
+| `L` | Show or hide the layers |
+| `I` | Technical specs |
 | `F11` | Toggle Fullscreen |
 | `Esc` | Close open popover or exit Fullscreen |
 

@@ -14,6 +14,7 @@ import {
   pngSize,
   type PlayerInstance,
   type StageSize,
+  type ViewerSecurityStatus,
 } from "./viewer/playerBridge.js";
 
 // Intercept fetch for remote assets to bypass webview CORS in Tauri
@@ -23,9 +24,8 @@ window.fetch = async function (input: RequestInfo | URL, init?: RequestInit): Pr
   if (typeof url === "string" && (url.includes("assets.oim.media") || url.includes("supabase.co/storage"))) {
     try {
       const { invoke } = await import("@tauri-apps/api/core");
-      const rawBytes = await invoke<number[] | Uint8Array>("read_remote_oim_file", { url });
-      const bytes = rawBytes instanceof Uint8Array ? rawBytes : new Uint8Array(rawBytes);
-      return new Response(bytes as unknown as BodyInit, {
+      const rawBytes = await invoke<ArrayBuffer>("read_remote_oim_file", { url });
+      return new Response(rawBytes, {
         status: 200,
         headers: { "Content-Type": "image/png" },
       });
@@ -188,6 +188,23 @@ function ensureToolbar(): FloatingToolbar {
   return toolbar;
 }
 
+/** Takes the work away and says what went wrong, with the ways to open another. */
+function showError(message: string, security: ViewerSecurityStatus): void {
+  currentPlayer?.destroy();
+  currentPlayer = null;
+  applyStageAspectRatio(null);
+  const tb = ensureToolbar();
+  tb.setSpecs(null);
+  tb.setChromeVisible(true);
+  tb.setSecurityStatus(security);
+  tb.show();
+  renderDropzone(playerContainer, () => void openFileDialog(), {
+    uiLang,
+    errorMessage: message,
+    onOpenLibrary: openLibraryModal,
+  });
+}
+
 async function loadBlob(blob: Blob, fileName: string, opts?: { isLibraryItem?: boolean }): Promise<void> {
   if (currentPlayer) {
     currentPlayer.destroy();
@@ -246,17 +263,6 @@ async function loadBlob(blob: Blob, fileName: string, opts?: { isLibraryItem?: b
       }
     },
     onError: (_err, security) => {
-      if (currentPlayer) {
-        currentPlayer.destroy();
-        currentPlayer = null;
-      }
-      applyStageAspectRatio(null);
-      const tb = ensureToolbar();
-      tb.setSpecs(null);
-      tb.setChromeVisible(true);
-      tb.setSecurityStatus(security);
-      tb.show();
-
       const msg =
         security === "image_mismatch"
           ? t(
@@ -273,10 +279,7 @@ async function loadBlob(blob: Blob, fileName: string, opts?: { isLibraryItem?: b
                 "The file is corrupt or its metadata fails OIM schema validation."
               );
 
-      renderDropzone(playerContainer, () => void openFileDialog(), {
-        uiLang,
-        errorMessage: msg,
-      });
+      showError(msg, security);
     },
   });
 }
@@ -289,12 +292,12 @@ function fileNameFromPath(path: string): string {
 async function loadFromNativePath(path: string): Promise<void> {
   try {
     const { invoke } = await import("@tauri-apps/api/core");
-    const rawBytes = await invoke<number[] | Uint8Array>("read_oim_file", { path });
-    const bytes = new Uint8Array(rawBytes);
-    const blob = new Blob([bytes], { type: "image/png" });
+    const rawBytes = await invoke<ArrayBuffer>("read_oim_file", { path });
+    const blob = new Blob([rawBytes], { type: "image/png" });
     await loadBlob(blob, fileNameFromPath(path));
   } catch (err) {
     console.error("[ViewerDesktop] Error reading native path:", err);
+    showError(t("No se pudo abrir el archivo. Comprueba que existe, que es .oim o .png y que no pasa de 100 MB.", "The file could not be opened. Check that it exists, that it is .oim or .png, and that it is not over 100 MB."), "corrupt");
   }
 }
 

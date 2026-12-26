@@ -223,12 +223,9 @@ async function loadBlob(blob: Blob, fileName: string, opts?: { isLibraryItem?: b
 
   currentPlayer = mountOimPlayer(playerContainer, blob, {
     onLoaded: (meta, security, instance) => {
-      // If metadata carries explicit canvas dimensions and PNG header did not, apply them
       const canvas = meta?.canvas;
-      const metaWidth = Number(meta?.width || canvas?.natural_width || stageSize?.width || 0);
-      const metaHeight = Number(meta?.height || canvas?.natural_height || stageSize?.height || 0);
       const resolvedStage =
-        metaWidth > 0 && metaHeight > 0 ? { width: metaWidth, height: metaHeight } : stageSize;
+        canvas?.width > 0 && canvas?.height > 0 ? { width: canvas.width, height: canvas.height } : stageSize;
       applyStageAspectRatio(resolvedStage);
 
       const tb = ensureToolbar();
@@ -237,10 +234,7 @@ async function loadBlob(blob: Blob, fileName: string, opts?: { isLibraryItem?: b
       tb.setLibraryItem(opts?.isLibraryItem ?? false);
 
       const specs = buildSpecsSummary(meta, fileName, blob.size, resolvedStage);
-      const langs =
-        instance.getLanguages().length > 0
-          ? instance.getLanguages()
-          : specs.capabilities.languages;
+      const langs = specs.capabilities.languages;
       const activeLang = instance.getCurrentLang();
       tb.setLanguages(langs, activeLang);
 

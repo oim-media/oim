@@ -13,6 +13,7 @@ import {
   type DynamicColorRole,
   type ReeditPermission,
 } from "@oim-media/core";
+import { isV2, palettesOf, type Layer, type OimDocument } from "@oim-media/core/v2";
 
 export type ViewerSecurityStatus = OimSecurityStatus | "domain_blocked";
 
@@ -43,10 +44,7 @@ export interface OimCapabilities {
   hasLanguages: boolean;
   languages: string[];
   hasLottie: boolean;
-  hasDynamicColors: boolean;
-  dynamicColorRoles: string[];
   hasAnimations: boolean;
-  hasParallax: boolean;
   slotsCount: number;
   slotTypes: Record<string, number>;
 }
@@ -55,7 +53,8 @@ export interface OimSpecsSummary {
   fileName: string;
   fileSizeFormatted: string;
   dimensionsLabel: string;
-  schemaVersion: string;
+  /** Null when the player gave no document: it does not vouch for an unsigned one. */
+  schemaVersion: string | null;
   slotsCount: number;
   slotTypes: Record<string, number>;
   reeditPolicy: ReeditPermission;
@@ -84,21 +83,6 @@ export interface PlayerInstance {
 }
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-
-const ROLE_FIELDS: ReadonlyArray<readonly [string, string]> = [
-  ["fillColorRole", "fillColor"],
-  ["colorRole", "fillColor"],
-  ["strokeColorRole", "strokeColor"],
-  ["textStrokeColorRole", "textStrokeColor"],
-  ["effectColorRole", "effectColor"],
-  ["maskBgColorRole", "maskBgColor"],
-  ["maskStrokeColorRole", "maskStrokeColor"],
-  ["shadowColorRole", "shadowColor"],
-  ["backgroundPatternColorRole", "backgroundPatternColor"],
-  ["backgroundPatternBgColorRole", "backgroundPatternBgColor"],
-  ["fillPatternColorRole", "fillPatternColor"],
-  ["fillPatternBgColorRole", "fillPatternBgColor"],
-];
 
 const HUE_TURNS = [60, 120, 180, 240];
 
@@ -161,58 +145,43 @@ function hslToHex([h, s, l]: Hsl): string {
   return "#" + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
 }
 
-export function collectColorRoles(metadata: Record<string, unknown> | null | undefined): ColorRoleEntry[] {
-  const slots = metadata && Array.isArray(metadata.slots) ? metadata.slots : [];
-  const byRole = new Map<DynamicColorRole, ColorRoleEntry>();
+type Metadata = Record<string, unknown> | null | undefined;
 
-  for (const slot of slots) {
-    const style = (slot as { style?: unknown } | null)?.style;
-    if (!style || typeof style !== "object") continue;
-    const st = style as Record<string, unknown>;
-    for (const [roleField, colorField] of ROLE_FIELDS) {
-      const role = st[roleField];
-      if (!isValidDynamicColorRole(role)) continue;
-      const color = st[colorField];
-      const safe = typeof color === "string" && isSafeCssColor(color) ? color : null;
-      const known = byRole.get(role);
-      if (!known) byRole.set(role, { role, authorColor: safe });
-      else if (!known.authorColor && safe) known.authorColor = safe;
-    }
+/** The player paints 2.0 only: of any other file the viewer has nothing to control. */
+function documentOf(metadata: Metadata): OimDocument | null {
+  return isV2(metadata) ? (metadata as unknown as OimDocument) : null;
+}
 
-    if (Array.isArray(st.effects)) {
-      for (const eff of st.effects) {
-        if (!eff || typeof eff !== "object") continue;
-        const e = eff as Record<string, unknown>;
-        const role = e.colorRole;
-        if (!isValidDynamicColorRole(role)) continue;
-        const color = e.color;
-        const safe = typeof color === "string" && isSafeCssColor(color) ? color : null;
-        const known = byRole.get(role);
-        if (!known) byRole.set(role, { role, authorColor: safe });
-        else if (!known.authorColor && safe) known.authorColor = safe;
-      }
-    }
+/** Every layer, those inside groups too. */
+function allLayers(layers: Layer[] | undefined): Layer[] {
+  return (layers ?? []).flatMap((layer) => [layer, ...allLayers(layer.children)]);
+}
+
+/** Visits every object of a value: a colour or a moving pattern can sit in any paint, stroke or effect. */
+function visitObjects(value: unknown, visit: (o: Record<string, unknown>) => void): void {
+  if (!value || typeof value !== "object") return;
+  if (!Array.isArray(value)) visit(value as Record<string, unknown>);
+  for (const child of Object.values(value)) visitObjects(child, visit);
+}
+
+function paintedParts(doc: OimDocument): unknown[] {
+  return [doc.canvas, doc.resources, doc.layers];
+}
+
+/** The roles bound in the document, `{ var, fallback }`, and those only its palettes name. */
+export function collectColorRoles(metadata: Metadata): ColorRoleEntry[] {
+  const doc = documentOf(metadata);
+  if (!doc) return [];
+  const byRole = new Map<DynamicColorRole, string | null>();
+  const add = (role: unknown, color: unknown) => {
+    if (!isValidDynamicColorRole(role) || byRole.get(role)) return;
+    byRole.set(role, typeof color === "string" && isSafeCssColor(color) ? color.trim() : null);
+  };
+  visitObjects(paintedParts(doc), (o) => add(o.var, o.fallback));
+  for (const colors of Object.values(palettesOf(doc.variables) ?? {})) {
+    for (const [role, color] of Object.entries(colors)) add(role, color);
   }
-
-  // Also include roles declared in metadata.palettes so author palettes always render swatches
-  const rawPalettes =
-    metadata && typeof metadata.palettes === "object" && metadata.palettes !== null
-      ? (metadata.palettes as Record<string, unknown>)
-      : null;
-  if (rawPalettes) {
-    for (const rawColors of Object.values(rawPalettes)) {
-      if (!rawColors || typeof rawColors !== "object") continue;
-      for (const [role, val] of Object.entries(rawColors as Record<string, unknown>)) {
-        if (isValidDynamicColorRole(role) && typeof val === "string" && isSafeCssColor(val)) {
-          if (!byRole.has(role)) {
-            byRole.set(role, { role, authorColor: val.trim() });
-          }
-        }
-      }
-    }
-  }
-
-  return [...byRole.values()];
+  return [...byRole].map(([role, authorColor]) => ({ role, authorColor }));
 }
 
 export function suggestPalettes(entries: ColorRoleEntry[]): SuggestedPalette[] {
@@ -234,21 +203,12 @@ export function suggestPalettes(entries: ColorRoleEntry[]): SuggestedPalette[] {
   ];
 }
 
-export function extractAuthorPalettes(
-  metadata: Record<string, unknown> | null | undefined
-): SuggestedPalette[] {
-  const rawPalettes =
-    metadata && typeof metadata.palettes === "object" && metadata.palettes !== null
-      ? (metadata.palettes as Record<string, unknown>)
-      : null;
-  if (!rawPalettes) return [];
-
+export function extractAuthorPalettes(metadata: Metadata): SuggestedPalette[] {
   const result: SuggestedPalette[] = [];
-  for (const [paletteName, rawColors] of Object.entries(rawPalettes)) {
-    if (!paletteName || typeof rawColors !== "object" || rawColors === null) continue;
+  for (const [paletteName, rawColors] of Object.entries(palettesOf(documentOf(metadata)?.variables) ?? {})) {
     const colors: Partial<Record<DynamicColorRole, string>> = {};
-    for (const [role, val] of Object.entries(rawColors as Record<string, unknown>)) {
-      if (isValidDynamicColorRole(role) && typeof val === "string" && isSafeCssColor(val)) {
+    for (const [role, val] of Object.entries(rawColors)) {
+      if (isValidDynamicColorRole(role) && isSafeCssColor(val)) {
         colors[role] = val.trim();
       }
     }
@@ -275,110 +235,24 @@ export function buildPalettePreview(
   return { colorRoles, palettes, available };
 }
 
-/**
- * Extracts valid named palettes defined in `metadata.palettes` (contract 1.20.0+),
- * validating roles and CSS colors through `@oim-media/core`.
- */
-export function extractPaletteNames(metadata: Record<string, unknown> | null | undefined): string[] {
-  const raw =
-    metadata && typeof metadata.palettes === "object" && metadata.palettes !== null
-      ? (metadata.palettes as Record<string, unknown>)
-      : null;
-  if (!raw) return [];
-
-  const names: string[] = [];
-  for (const [name, entry] of Object.entries(raw)) {
-    if (!name || typeof entry !== "object" || entry === null) continue;
-    const hasSafeColor = Object.entries(entry as Record<string, unknown>).some(
-      ([role, val]) => isValidDynamicColorRole(role) && typeof val === "string" && isSafeCssColor(val)
-    );
-    if (hasSafeColor) names.push(name);
-  }
-  return names;
-}
-
-export function detectOimCapabilities(
-  metadata: Record<string, unknown> | null | undefined
-): OimCapabilities {
-  if (!metadata || typeof metadata !== "object") {
-    return {
-      hasLanguages: false,
-      languages: [],
-      hasLottie: false,
-      hasDynamicColors: false,
-      dynamicColorRoles: [],
-      hasAnimations: false,
-      hasParallax: false,
-      slotsCount: 0,
-      slotTypes: {},
-    };
-  }
-
-  let langs: string[] = [];
-  if (Array.isArray(metadata.lang) && metadata.lang.length > 0) {
-    langs = metadata.lang.map(String).filter((l) => l && l !== "*");
-  } else if (Array.isArray(metadata.slots)) {
-    const langSet = new Set<string>();
-    for (const slot of metadata.slots) {
-      const s = slot as Record<string, unknown> | null;
-      if (s?.content && typeof s.content === "object") {
-        Object.keys(s.content).forEach((l) => {
-          if (l && l !== "*") langSet.add(l);
-        });
-      }
-    }
-    langs = Array.from(langSet);
-  }
-
-  const hasLanguages = langs.length > 1;
-  const slots: unknown[] = Array.isArray(metadata.slots) ? metadata.slots : [];
-  const slotsCount = slots.length;
+export function detectOimCapabilities(metadata: Metadata): OimCapabilities {
+  const doc = documentOf(metadata);
+  const layers = allLayers(doc?.layers);
+  const languages = doc?.languages ?? [];
   const slotTypes: Record<string, number> = {};
-  let hasLottie = false;
-  let hasAnimations = false;
+  for (const { type } of layers) slotTypes[type] = (slotTypes[type] ?? 0) + 1;
 
-  for (const rawSlot of slots) {
-    const slot = (rawSlot && typeof rawSlot === "object" ? rawSlot : {}) as Record<string, unknown>;
-    const type = typeof slot.type === "string" ? slot.type : "text";
-    slotTypes[type] = (slotTypes[type] || 0) + 1;
-
-    if (type === "lottie") {
-      hasLottie = true;
-    }
-
-    const st = (slot.style && typeof slot.style === "object" ? slot.style : {}) as Record<string, unknown>;
-    if (
-      (typeof st.animationType === "string" && st.animationType !== "none") ||
-      (typeof st.textAnimationType === "string" && st.textAnimationType !== "none") ||
-      (Array.isArray(slot.keyframes) && slot.keyframes.length > 0) ||
-      (typeof st.cssAnimation === "string" && st.cssAnimation !== "none") ||
-      type === "lottie"
-    ) {
-      hasAnimations = true;
-    }
-  }
-
-  const dynamicColorRoles: string[] = collectColorRoles(metadata).map((e) => e.role);
-  const hasDynamicColors = dynamicColorRoles.length > 0;
-  const hasParallax = Boolean(
-    metadata.parallax ||
-      metadata.isParallaxGroup ||
-      (Array.isArray(metadata.capabilities) &&
-        (metadata.capabilities.includes("infinite_parallax") ||
-          metadata.capabilities.includes("vector_parallax"))) ||
-      (Array.isArray(metadata.slots) &&
-        metadata.slots.some((s: any) => s && (s.parallax?.enabled || s.style?.parallax?.enabled)))
-  );
+  const hasLottie = layers.some((l) => l.type === "lottie");
+  let hasAnimations = hasLottie || layers.some((l) => l.animations?.length);
+  // `motion` moves a pattern, or a layer when it holds a loop.
+  if (doc) visitObjects(paintedParts(doc), (o) => (hasAnimations ||= !!o.motion && Object.keys(o.motion).length > 0));
 
   return {
-    hasLanguages,
-    languages: langs,
+    hasLanguages: languages.length > 1,
+    languages,
     hasLottie,
-    hasDynamicColors,
-    dynamicColorRoles,
     hasAnimations,
-    hasParallax,
-    slotsCount,
+    slotsCount: layers.length,
     slotTypes,
   };
 }
@@ -396,35 +270,19 @@ export function buildSpecsSummary(
   const capabilities = detectOimCapabilities(metadata);
   const palettePreview = buildPalettePreview(metadata);
 
-  const canvas =
-    metadata && typeof metadata.canvas === "object" && metadata.canvas !== null
-      ? (metadata.canvas as Record<string, unknown>)
-      : null;
-  const width =
-    (typeof metadata?.width === "number" && metadata.width) ||
-    (typeof canvas?.natural_width === "number" && canvas.natural_width) ||
-    stageSize?.width ||
-    null;
-  const height =
-    (typeof metadata?.height === "number" && metadata.height) ||
-    (typeof canvas?.natural_height === "number" && canvas.natural_height) ||
-    stageSize?.height ||
-    null;
-
-  const palettes = extractPaletteNames(metadata);
-  const defaultPalette =
-    typeof metadata?.defaultPalette === "string" && palettes.includes(metadata.defaultPalette)
-      ? metadata.defaultPalette
-      : null;
+  const { width, height } = documentOf(metadata)?.canvas ?? stageSize ?? {};
+  const palettes = extractAuthorPalettes(metadata).map((p) => p.id.slice("author:".length));
+  const preferred = documentOf(metadata)?.variables?.defaults?.palette;
+  const defaultPalette = preferred && palettes.includes(preferred) ? preferred : null;
 
   return {
     fileName,
     fileSizeFormatted: formatFileSize(fileSizeBytes),
     dimensionsLabel: width && height ? `${width} × ${height} px` : "Responsive",
-    schemaVersion: String(metadata?.oim ?? metadata?.version ?? "1.0"),
+    schemaVersion: typeof metadata?.oim === "string" ? metadata.oim : null,
     slotsCount: capabilities.slotsCount,
     slotTypes: capabilities.slotTypes,
-    reeditPolicy: permissionOf((metadata ?? {}) as { reedit?: unknown; reedicion?: unknown }),
+    reeditPolicy: permissionOf((metadata ?? {}) as { reedit?: unknown }),
     palettes,
     defaultPalette,
     capabilities,

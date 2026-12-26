@@ -615,7 +615,7 @@ export class FloatingToolbar {
               ${this.t("Ajustes", "Settings")}
             </span>
             <span style="font-family: ui-monospace, monospace; font-size: 10px; color: #71717a;">
-              ${s.slotsCount} ${this.t("slots", "slots")}
+              ${s.slotsCount} ${this.t("capas", "layers")}
             </span>
           </div>
 
@@ -841,7 +841,7 @@ export class FloatingToolbar {
           <span style="font-size: 11px; font-weight: 700; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.06em;">
             ${this.t("Ficha Técnica", "Technical Specs")}
           </span>
-          <span style="font-family: ui-monospace, monospace; font-size: 10px; color: #71717a;">v${esc(s.schemaVersion)}</span>
+          <span style="font-family: ui-monospace, monospace; font-size: 10px; color: #71717a;">${s.schemaVersion ? `v${esc(s.schemaVersion)}` : ""}</span>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 9px; font-size: 11px;">
@@ -872,6 +872,7 @@ export class FloatingToolbar {
             <span style="color: #f4f4f5;">${s.dimensionsLabel}</span>
           </div>
 
+          ${s.schemaVersion ? `
           <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px;">
             <span style="color: #71717a; flex-shrink: 0;">${this.t("Esquema OIM", "OIM Schema")}</span>
             <span style="color: #f4f4f5; font-family: ui-monospace, monospace;">v${esc(s.schemaVersion)}</span>
@@ -886,6 +887,7 @@ export class FloatingToolbar {
               ${reeditLabel}
             </span>
           </div>
+          ` : ""}
 
           <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px;">
             <span style="color: #71717a; flex-shrink: 0;">${this.t("Firma", "Signature")}</span>

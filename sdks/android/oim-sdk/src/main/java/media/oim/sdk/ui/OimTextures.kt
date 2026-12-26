@@ -32,8 +32,11 @@ class OimTextureDef(
     val tileHeight: Int,
     val defaultBlend: String,
     val defaultIntensity: Float,
-    val coverage: () -> FloatArray
-)
+    generate: () -> FloatArray
+) {
+    /** Generated once. It takes long enough to freeze the screen: the parser asks for it, away from the main thread. */
+    val coverage: FloatArray by lazy(generate)
+}
 
 object OimTextures {
     // shortcut: seeded value noise stands in for feTurbulence (same character, not pixel parity); upgrade only if a vector needs it.
@@ -54,7 +57,8 @@ object OimTextures {
         val y0 = floor(y).toInt()
         val fx = smooth(x - x0)
         val fy = smooth(y - y0)
-        fun at(i: Int, j: Int) = hash(Math.floorMod(i, px), Math.floorMod(j, py), seed)
+        // u and v are in 0..1, so only the next cell can fall off the edge.
+        fun at(i: Int, j: Int) = hash(if (i >= px) 0 else i, if (j >= py) 0 else j, seed)
         val top = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * fx
         val bot = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * fx
         return top + (bot - top) * fy
@@ -101,11 +105,11 @@ object OimTextures {
     /** One pass of the dust/scratches filter: noise whose alpha is stretched by `a' = gain * a - bias`. */
     private class Pass(val alpha: Float, val lum: Float)
 
-    private fun dustPass(x: Int, y: Int, size: Int, fx: Float, fy: Float, octaves: Int, seed: Int, gain: Float, bias: Float) =
-        Pass(
-            (gain * fractal(x, y, size, fx, fy, octaves, seed + 303) - bias).coerceIn(0f, 1f),
-            lumNoise(x, y, size, fx, fy, octaves, seed)
-        )
+    private fun dustPass(x: Int, y: Int, size: Int, fx: Float, fy: Float, octaves: Int, seed: Int, gain: Float, bias: Float): Pass {
+        val alpha = (gain * fractal(x, y, size, fx, fy, octaves, seed + 303) - bias).coerceIn(0f, 1f)
+        // Most pixels carry no dust: their light is never seen.
+        return Pass(alpha, if (alpha > 0f) lumNoise(x, y, size, fx, fy, octaves, seed) else 0f)
+    }
 
     private val dustScratches: () -> FloatArray = {
         val size = 256
@@ -154,7 +158,7 @@ object OimTextures {
         val def = catalog[preset] ?: return null
         val a = ((color ushr 24) / 255f) * opacity.coerceIn(0.01f, 1f)
         val rgb = color and 0xFFFFFF
-        val cov = def.coverage()
+        val cov = def.coverage
         return IntArray(cov.size) { i -> ((cov[i] * a * 255f).roundToInt().coerceIn(0, 255) shl 24) or rgb }
     }
 

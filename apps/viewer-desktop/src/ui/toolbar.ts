@@ -869,7 +869,7 @@ export class FloatingToolbar {
 
           <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px;">
             <span style="color: #71717a; flex-shrink: 0;">${this.t("Resolución", "Dimensions")}</span>
-            <span style="color: #f4f4f5;">${s.dimensionsLabel}</span>
+            <span style="color: #f4f4f5;">${esc(s.dimensionsLabel)}</span>
           </div>
 
           ${s.schemaVersion ? `

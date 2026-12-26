@@ -270,7 +270,8 @@ export function buildSpecsSummary(
   const capabilities = detectOimCapabilities(metadata);
   const palettePreview = buildPalettePreview(metadata);
 
-  const { width, height } = documentOf(metadata)?.canvas ?? stageSize ?? {};
+  const canvas = documentOf(metadata)?.canvas;
+  const size = Number.isFinite(canvas?.width) && Number.isFinite(canvas?.height) ? canvas : stageSize;
   const palettes = extractAuthorPalettes(metadata).map((p) => p.id.slice("author:".length));
   const preferred = documentOf(metadata)?.variables?.defaults?.palette;
   const defaultPalette = preferred && palettes.includes(preferred) ? preferred : null;
@@ -278,7 +279,7 @@ export function buildSpecsSummary(
   return {
     fileName,
     fileSizeFormatted: formatFileSize(fileSizeBytes),
-    dimensionsLabel: width && height ? `${width} × ${height} px` : "Responsive",
+    dimensionsLabel: size?.width && size.height ? `${size.width} × ${size.height} px` : "Responsive",
     schemaVersion: typeof metadata?.oim === "string" ? metadata.oim : null,
     slotsCount: capabilities.slotsCount,
     slotTypes: capabilities.slotTypes,

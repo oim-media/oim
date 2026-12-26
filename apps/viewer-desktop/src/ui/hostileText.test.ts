@@ -27,7 +27,7 @@ describe("text from a file or the server is never markup", () => {
       "en"
     );
     const specs = buildSpecsSummary(
-      { oim: `2.${HOSTILE}`, languages: ["en", HOSTILE], variables: { modes: { palette: [HOSTILE] }, values: { primary: { [HOSTILE]: "#111111" } } }, layers: [{ id: "1", type: HOSTILE }] },
+      { oim: `2.${HOSTILE}`, languages: ["en", HOSTILE], variables: { modes: { palette: [HOSTILE] }, values: { primary: { [HOSTILE]: "#111111" } } }, canvas: { width: HOSTILE, height: HOSTILE }, layers: [{ id: "1", type: HOSTILE }] },
       HOSTILE, 1, null
     );
     toolbar.setLanguages(["en", HOSTILE], HOSTILE);

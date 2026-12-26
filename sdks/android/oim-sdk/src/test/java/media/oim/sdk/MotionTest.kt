@@ -180,10 +180,10 @@ class MotionTest {
     }
 
     @Test fun lettersEndWhereTheStillTextIs() {
-        val json = text("""{"on":"load","target":"chars","preset":"bounce-chars","duration":0,"stagger":50}""", "Hola que tal estamos hoy")
+        val json = text("""{"on":"load","target":"chars","preset":"fade-chars","duration":0,"stagger":50}""", "Hola que tal estamos hoy")
         var still = emptySet<Pair<Int, Int>>()
-        // Every letter is in; they are still drawn one by one.
-        val drawn = shot(json, 1750) { still = it.ink().toSet() }.ink().toSet()
+        // The last letter (1150 to 1500 ms) is almost in: they are still drawn one by one.
+        val drawn = shot(json, 1450) { still = it.ink().toSet() }.ink().toSet()
         assertTrue("the text is drawn", drawn.size > 500)
         assertTrue("on more than one line", drawn.maxOf { it.second } - drawn.minOf { it.second } > 60)
         assertTrue("${(drawn - still).size + (still - drawn).size} pixels of ${still.size} differ", (drawn - still).size + (still - drawn).size < still.size / 50)

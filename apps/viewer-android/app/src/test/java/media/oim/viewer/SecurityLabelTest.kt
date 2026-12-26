@@ -6,18 +6,16 @@
 package media.oim.viewer
 
 import media.oim.sdk.model.SecurityStatus
-import media.oim.viewer.ui.screens.securityLabelRes
+import media.oim.viewer.ui.screens.infoTitle
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class SecurityLabelTest {
-    // The shield is read out as the file's state, not as the inspector button beside it.
+    // The shield is read out as the state of the file.
     @Test fun eachSignatureStateHasItsOwnSpokenLabel() {
-        val labels = SecurityStatus.entries.associateWith { securityLabelRes(it) }
-        assertEquals(R.string.security_verified_trusted, labels[SecurityStatus.VERIFIED_TRUSTED])
-        assertEquals(R.string.security_refused_tampered, labels[SecurityStatus.REFUSED_TAMPERED])
+        val labels = SecurityStatus.entries.associateWith { infoTitle(it) }
+        assertEquals(R.string.info_original, labels[SecurityStatus.VERIFIED_TRUSTED])
+        assertEquals(R.string.info_altered, labels[SecurityStatus.REFUSED_TAMPERED])
         assertEquals(SecurityStatus.entries.size, labels.values.toSet().size)
-        labels.values.forEach { assertNotEquals(R.string.inspector_title, it) }
     }
 }

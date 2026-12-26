@@ -32,18 +32,22 @@ export function getTouchDistance(touches: TouchList): number {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
+const firstText = (l: Layer): Layer['text'] => l.text ?? l.children?.map(firstText).find(Boolean);
+
 /** A 2.0 layer as the screen-reader reading takes it: its box's corner, its words, its alt. */
-function a11ySlots(layers: Layer[], isHidden: (id: string) => boolean, out: object[] = []): object[] {
+function a11ySlots(layers: Layer[], marked: (id: string, mark: string) => boolean, out: object[] = []): object[] {
   for (const l of layers) {
+    const isInteractive = !!l.interactions?.length || marked(l.id, 'press');
     out.push({
       id: l.id,
-      type: l.type,
+      // A group is only a box, unless it is pressed: then it is a button named by its first words.
+      type: isInteractive && l.children ? 'text' : l.type,
       position: [l.box?.x ?? 0, l.box?.y ?? 0],
-      content: l.text?.content,
-      isInteractive: !!l.interactions?.length,
-      style: { isVisible: !isHidden(l.id), alt: l.a11y?.alt, decorative: l.a11y?.decorative, marks: (l.text as { marks?: unknown } | undefined)?.marks },
+      content: (isInteractive ? firstText(l) : l.text)?.content,
+      isInteractive,
+      style: { isVisible: !marked(l.id, 'hidden'), alt: l.a11y?.alt, decorative: l.a11y?.decorative, marks: (l.text as { marks?: unknown } | undefined)?.marks },
     });
-    if (l.children) a11ySlots(l.children, isHidden, out);
+    if (l.children) a11ySlots(l.children, marked, out);
   }
   return out;
 }
@@ -127,7 +131,8 @@ export class EngineShell {
   /**
    * The reading a screen reader gets: a figure named after the work, and a hidden box with
    * its words, described images and buttons in visual order. Built from the document; a
-   * layer the scene marks hidden (`data-oim-hidden`) is read as hidden.
+   * layer the scene marks hidden (`data-oim-hidden`) is read as hidden, and one its states
+   * wait a press on (`data-oim-press`) as a button.
    */
   _buildA11y(): void {
     const viewport = this._viewport;
@@ -136,8 +141,8 @@ export class EngineShell {
     const principal = doc.languages?.[0] || this.lang;
     const overlay = this._overlay;
     const nodeOf = (id: string) => overlay?.querySelector('[data-oim-id="' + CSS.escape(id) + '"]') as HTMLElement | null;
-    const isHidden = (id: string) => !!nodeOf(id)?.hasAttribute('data-oim-hidden');
-    const nodes = a11yNodes(a11ySlots(doc.layers, isHidden) as never, this.lang, principal, !this.disableActions);
+    const marked = (id: string, mark: string) => !!nodeOf(id)?.hasAttribute('data-oim-' + mark);
+    const nodes = a11yNodes(a11ySlots(doc.layers, marked) as never, this.lang, principal, !this.disableActions);
     if (overlay) overlay.setAttribute('aria-hidden', 'true');
     viewport.setAttribute('role', 'figure');
     viewport.setAttribute('aria-label', artworkLabel(doc as { description?: Record<string, string> }, nodes, this.lang, principal));
@@ -148,30 +153,33 @@ export class EngineShell {
       box.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap';
       viewport.appendChild(box);
     }
+    // An action rebuilds the reading: the button that ran it keeps the focus.
+    const focused = this.host.shadowRoot?.activeElement?.id;
     box.textContent = '';
     for (const n of nodes) {
-      let el: HTMLElement;
+      const el = document.createElement(n.type === 'text' ? 'p' : n.type === 'image' ? 'span' : 'button');
       if (n.type === 'text') {
-        el = document.createElement('p');
-        el.setAttribute('lang', n.lang);
+        el.lang = n.lang;
         el.textContent = n.text;
       } else if (n.type === 'image') {
-        el = document.createElement('span');
         el.setAttribute('role', 'img');
         el.setAttribute('aria-label', n.label);
       } else {
-        el = document.createElement('button');
         el.setAttribute('type', 'button');
+        el.id = n.slotId;
         el.textContent = n.label;
         // Same action as clicking the painted layer: forward the click to it.
         const fire = () => nodeOf(n.slotId)?.click();
-        el.addEventListener('click', fire);
+        el.onclick = fire;
         // preventDefault stops the browser's own synthetic click, so Enter fires once.
-        el.addEventListener('keydown', (e: KeyboardEvent) => {
+        el.onkeydown = (e) => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(); }
-        });
+        };
+        // This box is clipped: the focus is shown on the painted layer.
+        el.onfocus = el.onblur = (e) => { const p = nodeOf(n.slotId); if (p) p.style.outline = e.type === 'focus' ? '3px solid' : ''; };
       }
       box.appendChild(el);
+      if (el.id === focused) el.focus();
     }
   }
 }

@@ -1,13 +1,13 @@
 # oim_flutter
 
 Native Dart and Flutter SDK for `.oim` interactive images. It reads the file,
-verifies its signature and image seal offline, and renders it with the
-`OimPlayer` widget. It passes the same conformance vectors as
+verifies its signature and image seal offline, and shows it: `OimImage` where you
+would use an `Image`, `OimPlayer` for full control. It passes the same conformance vectors as
 `@oim-media/player-oim` (`packages/spec/vectors`).
 
 ## Install
 
-Requirements: Dart 3, Flutter 3.10+. Works on Android, iOS, web and desktop.
+Requirements: Dart 3, Flutter 3.10+. Works on Android, iOS and desktop; on the web use the `<oim-player>` element (`@oim-media/player-oim`).
 
 ```bash
 flutter pub add oim_flutter
@@ -21,12 +21,41 @@ The SDK is a viewer, like the web player, so it depends on as little as it can:
 
 | Package | Why |
 |---|---|
-| `pointycastle` | ECDSA P-256 signature check and the SHA-256 image seal. |
+| `pointycastle` | ECDSA P-256 signature check. |
+| `crypto` | SHA-256: the image seal and the signed text. |
 | `lottie` | Lottie layers. |
 | `brotli` | Embedded WOFF2 fonts. |
 | `flutter_svg` | SVG paths and pattern tiles. |
 
-It makes no network calls: you load the bytes however you like (`http`, `dio`, an asset, a file picker) and hand them over.
+Only `OimImage.network` uses the network, and only for the address you give it. `OimPlayer` never does: you load the bytes however you like and hand them over.
+
+## Show it as an image
+
+```dart
+import 'package:oim_flutter/oim_flutter.dart';
+
+OimImage.network('https://example.com/offer.oim.png', width: 320, fit: BoxFit.cover)
+```
+
+Also `OimImage.asset`, `OimImage.file` and `OimImage.memory`. It takes the size, `fit` and `alignment` an `Image` takes, and costs about the same in a list:
+
+- The file is read and verified away from the interface, and downloaded once however many widgets show it.
+- It is still by default. Its pictures decode at the size they are seen, and once painted only one image of the whole work stays in memory.
+- Works that fly past in a fast scroll are not loaded.
+
+| Parameter | Default | What it does |
+|---|---|---|
+| `width`, `height`, `fit`, `alignment` | the work's size, `contain`, centre | As in `Image`. |
+| `interactive` | `false` | `true` plays the animations and answers taps, hovers and page states. Use it for the one work the user is looking at. |
+| `language` | the app's | Language to show; falls back through the file's languages. |
+| `palette` | file default | Palette name to apply. |
+| `semanticLabel` | the file's description or title | What a screen reader says. `excludeFromSemantics: true` for a decorative one. |
+| `loadingBuilder`, `errorBuilder` | nothing | Shown while the file arrives, or when it cannot be shown (an altered one gives `OimRefusedException`). |
+| `headers` (network) | none | Sent with the request. That file is then kept only in memory. |
+
+`OimCache.instance` holds what is kept: up to 32 MB of files and 48 MB of finished pictures in memory, and 64 MB on disk, in the system's folder for temporary files. The server's `Cache-Control`, `ETag` and `Last-Modified` are followed; without them a file is asked about again after 6 hours. With no connection the last copy is shown. Its limits can be changed, and `evict(url)` and `clear()` forget.
+
+To read a file yourself in the background, `await OimFile.load(bytes)` and give it to `OimPlayer.file(file)`.
 
 ## Render a file
 
@@ -44,7 +73,7 @@ OimPlayer(
 
 | Parameter | Default | What it does |
 |---|---|---|
-| `bytes` | required | The whole `.oim.png`. |
+| `bytes` | required | The whole `.oim.png`. It is read on the spot; `OimPlayer.file` takes one read in the background. |
 | `language` | English | Language to show; falls back through the file's languages. |
 | `palette` | file default | Palette name to apply. |
 | `prefersDark` | app theme | Picks the file's dark or light palette when no `palette` is given. |

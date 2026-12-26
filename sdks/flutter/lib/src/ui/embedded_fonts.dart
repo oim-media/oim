@@ -86,11 +86,17 @@ const _formats = {'woff', 'woff2'};
 /// Registers every WOFF entry of [fonts] under its name; each name loads once per process.
 /// Entries sharing a name are faces of one family (like @font-face rules with the same
 /// font-family and different weights), so they load together and the engine picks by weight.
-Future<void> loadEmbeddedFonts(List<dynamic>? fonts) async {
+Future<void> loadEmbeddedFonts(List<dynamic>? fonts) => registerFonts(unwrapFonts(fonts, _loaded));
+
+/// The names already registered: [unwrapFonts] needs them when it runs in another isolate.
+Set<String> get loadedFonts => {..._loaded};
+
+/// The sfnts of every entry of [fonts] whose name is not in [skip]. Plain work, for any isolate.
+Map<String, List<Uint8List>> unwrapFonts(List<dynamic>? fonts, Set<String> skip) {
   final faces = <String, List<Uint8List>>{};
   for (final f in fonts?.whereType<Map>() ?? const <Map>[]) {
     final name = f['name']?.toString(), data = f['data'];
-    if (!_formats.contains(f['format']) || name == null || data is! String || _loaded.contains(name)) continue;
+    if (!_formats.contains(f['format']) || name == null || data is! String || skip.contains(name)) continue;
     try {
       final bytes = base64.decode(data.replaceAll(RegExp(r'\s+'), ''));
       final sfnt = f['format'] == 'woff2' ? woff2ToSfnt(bytes) : woffToSfnt(bytes);
@@ -99,6 +105,10 @@ Future<void> loadEmbeddedFonts(List<dynamic>? fonts) async {
       // A broken entry is skipped; its siblings still load.
     }
   }
+  return faces;
+}
+
+Future<void> registerFonts(Map<String, List<Uint8List>> faces) async {
   for (final MapEntry(key: name, value: sfnts) in faces.entries) {
     if (!_loaded.add(name)) continue;
     try {

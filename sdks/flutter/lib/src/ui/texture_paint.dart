@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import 'grain.dart';
 import 'texture.dart';
+import 'picture.dart';
 
 // A drawn texture paint (dots, lines, rings, grain): core `texture-css.ts` drawn on a canvas.
 // 1.x files and the editor name the kinds in Spanish; 2.0 reads both.
@@ -35,9 +36,10 @@ class _TexturePaintFillState extends State<TexturePaintFill> {
     super.initState();
     if (texturePaintKind(widget.texture) == 'grain') {
       final rgb = widget.color.toARGB32() & 0xffffff;
-      decodeStraightRgba(noiseTilePixels('paint-grain', rgb, widget.color.a, 128, 128), 128, 128).then((img) {
+      final grain = decodeStraightRgba(noiseTilePixels('paint-grain', rgb, widget.color.a, 128, 128), 128, 128).then((img) {
         if (mounted) setState(() => _grain = img);
       });
+      StillWork.of(context)?.waitFor(grain);
     }
   }
 

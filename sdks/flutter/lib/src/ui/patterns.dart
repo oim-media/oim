@@ -15,6 +15,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'color_util.dart';
 import 'dynamic_colors.dart';
 import 'svg_path.dart';
+import 'picture.dart';
 
 const double kPatternTile = 160;
 
@@ -431,7 +432,7 @@ class _OimPatternFillState extends State<OimPatternFill> with TickerProviderStat
     final px = (_tileSize * ui.PlatformDispatcher.instance.implicitView!.devicePixelRatio).round().clamp(16, _spread > 1 ? 2048 : 1024);
     _tile = buildPatternTile(widget.style, widget.palette, px, _spread);
     final generation = ++_generation;
-    storedPatternTile(widget.style, widget.palette, px).then((stored) {
+    final late = storedPatternTile(widget.style, widget.palette, px).then((stored) {
       if (stored == null) return;
       if (!mounted || generation != _generation) return stored.dispose();
       setState(() {
@@ -439,6 +440,7 @@ class _OimPatternFillState extends State<OimPatternFill> with TickerProviderStat
         _tile = stored;
       });
     });
+    StillWork.of(context)?.waitFor(late);
     final s = widget.style;
     num? speed;
     if (widget.background) {

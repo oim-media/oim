@@ -6,6 +6,9 @@
 
 library oim_flutter;
 
+export 'src/oim_cache.dart' show OimCache;
+export 'src/oim_file.dart';
+export 'src/ui/oim_image.dart';
 export 'src/binary/oim_extractor.dart';
 export 'src/binary/zlib_decompressor.dart';
 export 'src/security/canonical.dart';

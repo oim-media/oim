@@ -12,6 +12,7 @@ dependencies:
   flutter:
     sdk: flutter
   pointycastle: ^3.9.1
+  crypto: ^3.0.3
   lottie: ^3.7.0
   brotli: ^0.6.0
   flutter_svg: ^2.3.2

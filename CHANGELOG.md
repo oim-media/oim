@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- Flutter: `OimImage` shows a work the way `Image` shows a picture: `OimImage.network(url)`, `.asset`, `.file` or `.memory`, with `fit`, `alignment`, a loading and an error widget. It downloads once and keeps the file in memory and on disk, reads and verifies it away from the interface, decodes its pictures at the size they are seen, and ends as a single image. Still by default; `interactive: true` plays it. `OimFile.load` and `OimPlayer.file` do the reading in the background for those who want the player.
+- Flutter: a file is read and verified several times faster. SHA-256 comes from `crypto`, about six times as fast as before.
 - Android viewer app: a new home and a new viewer. The home is one screen, with the last works opened, the library and a button to open a file. In the viewer the work fills the screen on the colour of its own edge; a tap hides the controls, wide works turn the phone, and a panel changes colours and language while the work stays in sight. What the signature says is told in plain words, with the technical data behind a button. Works can be shared.
 - Android, Flutter: every generated background is drawn as on the web (bars, blurred fields, rings, rays, triangles, blobs, scatters, cubes, gradients and their mixes). All but the waves, peaks, steps, zigzag and soft mesh came out as waves.
 - Core: rings painted with a reversed palette of three or more colours, or with a single one, no longer throw, and a very tall, very thin box no longer asks for millions of cells.

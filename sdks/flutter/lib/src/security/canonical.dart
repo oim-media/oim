@@ -114,11 +114,20 @@ String _formatDouble(double d, {required bool normalize}) {
   return s.endsWith('.') ? s.substring(0, s.length - 1) : s;
 }
 
+final _escaped = RegExp(r'["\\\x00-\x1f\ud800-\udfff]');
+
 /// `JSON.stringify` string escaping: quotes, backslash, short forms for
 /// \b \f \n \r \t, lowercase \u00xx for the rest below 0x20, and lone
 /// surrogates as \udxxx. Everything else is emitted as is.
 void _writeString(StringBuffer b, String s) {
   b.write('"');
+  // Nearly every string, and the long base64 ones above all, goes out as it is.
+  if (!_escaped.hasMatch(s)) {
+    b
+      ..write(s)
+      ..write('"');
+    return;
+  }
   final units = s.codeUnits;
   for (var i = 0; i < units.length; i++) {
     final c = units[i];

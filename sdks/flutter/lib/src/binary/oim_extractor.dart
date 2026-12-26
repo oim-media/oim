@@ -6,7 +6,7 @@
 
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:pointycastle/digests/sha256.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'zlib_decompressor.dart';
 
 const List<int> pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -21,6 +21,12 @@ class OimExtractionResult {
     required this.imageBytes,
     this.imageHash,
   });
+}
+
+Uint8List _join(List<Uint8List> parts) {
+  final out = BytesBuilder(copy: false);
+  parts.forEach(out.add);
+  return out.takeBytes();
 }
 
 /// Extracts OIM metadata JSON and IDAT hash from raw PNG bytes.
@@ -97,7 +103,7 @@ OimExtractionResult extractOIM(Uint8List pngBytes) {
         }
       }
     } else if (typeStr == 'IDAT') {
-      idatChunks.add(pngBytes.sublist(dataOffset, dataOffset + length));
+      idatChunks.add(Uint8List.sublistView(pngBytes, dataOffset, dataOffset + length));
     }
 
     // Move to next chunk: length (4) + type (4) + data (length) + CRC (4)
@@ -111,14 +117,8 @@ OimExtractionResult extractOIM(Uint8List pngBytes) {
   // Compute imageHash from concatenated IDAT chunks
   String? imageHash;
   if (idatChunks.isNotEmpty) {
-    int totalLen = idatChunks.fold(0, (acc, c) => acc + c.length);
-    final allIdat = Uint8List(totalLen);
-    int at = 0;
-    for (final c in idatChunks) {
-      allIdat.setRange(at, at + c.length, c);
-      at += c.length;
-    }
-    imageHash = SHA256Digest().process(allIdat).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    final all = idatChunks.length == 1 ? idatChunks.first : _join(idatChunks);
+    imageHash = sha256.convert(all).toString();
   }
 
   return OimExtractionResult(

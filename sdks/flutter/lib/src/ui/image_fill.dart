@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'geo_shapes.dart';
+import 'picture.dart';
 
 // Decoded data URIs, so every rebuild hands Image.memory the same bytes: MemoryImage compares by
 // identity, and fresh bytes each build re-decode the picture (dropped frames, a flickering layer).
@@ -74,28 +75,29 @@ class OimImageFillWidget extends StatelessWidget {
     Widget? imageWidget;
 
     if (imageBytes != null) {
-      imageWidget = Image.memory(
-        imageBytes!,
+      imageWidget = OimPicture(
+        bytes: imageBytes,
         fit: BoxFit.cover,
         alignment: _alignment,
+        zoom: _zoom,
+        gapless: false,
         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
       );
     } else if (imageUrl != null && imageUrl!.isNotEmpty) {
       final decoded = decodeDataUri(imageUrl);
       if (decoded != null) {
-        imageWidget = Image.memory(
-          decoded,
+        imageWidget = OimPicture(
+          bytes: decoded,
           fit: BoxFit.cover,
           alignment: _alignment,
-          gaplessPlayback: true,
+          zoom: _zoom,
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         );
       } else if (imageUrl!.startsWith('http://') || imageUrl!.startsWith('https://')) {
-        imageWidget = Image.network(
-          imageUrl!,
+        imageWidget = OimPicture(
+          url: imageUrl,
           fit: BoxFit.cover,
           alignment: _alignment,
-          gaplessPlayback: true,
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         );
       }

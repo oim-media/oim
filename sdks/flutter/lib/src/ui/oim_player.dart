@@ -40,6 +40,8 @@ import 'patterns.dart';
 import 'text_animation.dart';
 import 'text_effects.dart';
 import '../v2/v2_adapter.dart';
+import 'picture.dart';
+import '../oim_file.dart';
 
 /// Interactive native Flutter widget to render OIM files.
 class OimPlayer extends StatefulWidget {
@@ -83,7 +85,30 @@ class OimPlayer extends StatefulWidget {
     this.onSecurityStatus,
     this.statesController,
     this.onState,
-  });
+  }) : file = null;
+
+  /// A file already read ([OimFile.load]), so nothing is read or verified here.
+  OimPlayer.file(
+    OimFile this.file, {
+    super.key,
+    this.language,
+    this.palette,
+    this.prefersDark,
+    this.allowDynamicColors = true,
+    this.isInteractive = true,
+    this.showBaseImage = true,
+    this.allowLottie = true,
+    this.disableAnimations = false,
+    this.fontFamily,
+    this.errorBuilder,
+    this.onSecurityStatus,
+    this.statesController,
+    this.onState,
+  })  : bytes = file.bytes,
+        verifySignature = file.status != null,
+        keys = oimEmbeddedKeys;
+
+  final OimFile? file;
 
   /// Fires named events into the file's page states (experimental `oim:states`).
   final OimStatesController? statesController;
@@ -207,15 +232,14 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
 
   void _parseOim() {
     try {
-      final res = extractOIM(widget.bytes);
-      var posterOnly = false;
-      if (widget.verifySignature) {
-        final status = verifyOim(res, keys: widget.keys);
-        widget.onSecurityStatus?.call(status);
-        if (isRefused(status)) throw OimRefusedException(status);
-        posterOnly = !_paintsLayers.contains(status);
-      }
-      final renderMeta = normalizeV2Metadata(res.metadata);
+      final given = widget.file;
+      final file = given ??
+          OimFile.read(widget.bytes, verifySignature: widget.verifySignature, keys: widget.keys, onStatus: widget.onSecurityStatus);
+      final status = file.status;
+      if (given != null && status != null) widget.onSecurityStatus?.call(status);
+      final res = file.result;
+      final posterOnly = status != null && !_paintsLayers.contains(status);
+      final renderMeta = file.scene;
       setState(() {
         _resetInteraction(renderMeta);
         _extractionResult = res;
@@ -225,9 +249,10 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
         _startStates();
       });
       // Text repaints in the embedded fonts once FontLoader has them.
-      loadEmbeddedFonts(renderMeta['fonts'] as List<dynamic>?).then((_) {
+      final fonts = registerFonts(file.fonts).then((_) {
         if (mounted) setState(() {});
       });
+      StillWork.of(context)?.waitFor(fonts);
     } catch (e) {
       setState(() {
         _error = e;
@@ -314,7 +339,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final naturalHeight = (canvas?['natural_height'] as num?)?.toDouble() ?? 600.0;
     final aspectRatio = naturalWidth / naturalHeight;
     if (_posterOnly) {
-      return AspectRatio(aspectRatio: aspectRatio, child: Image.memory(widget.bytes, fit: BoxFit.contain, gaplessPlayback: true));
+      return AspectRatio(aspectRatio: aspectRatio, child: OimPicture(bytes: widget.bytes, fit: BoxFit.contain));
     }
 
     final currentLang = _lang;
@@ -378,11 +403,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
                       // A 2.0 PNG without an oim:base layer is only a poster (the web fades it out): under the layers its baked text doubles theirs.
                       if (widget.showBaseImage && res.imageBytes.isNotEmpty && meta['_v2HasBaseLayer'] != false)
                         Positioned.fill(
-                          child: Image.memory(
-                            res.imageBytes,
-                            fit: BoxFit.fill,
-                            gaplessPlayback: true,
-                          ),
+                          child: OimPicture(bytes: res.imageBytes, fit: BoxFit.fill),
                         ),
                       ..._buildSlots(
                         meta,
@@ -1124,7 +1145,12 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     } else if (style['fillType'] == 'generative' && style['fillGenerative'] is Map) {
       final gen = style['fillGenerative'] as Map, unit = _unit;
       Widget paint(ui.Image? grain) => RepaintBoundary(child: CustomPaint(isComplex: true, size: Size.infinite, painter: GenerativeFillPainter(gen, unit, grain: grain)));
-      fillLayer = generativeGrain(gen) > 0 ? FutureBuilder(future: generativeGrainTile, builder: (_, tile) => paint(tile.data)) : paint(null);
+      fillLayer = generativeGrain(gen) > 0
+          ? Awaited(builder: (_, done) => FutureBuilder(future: generativeGrainTile, builder: (_, tile) {
+                if (tile.connectionState == ConnectionState.done) done();
+                return paint(tile.data);
+              }))
+          : paint(null);
     } else if (style['fillType'] == 'pattern' && style['fillPatternType'] != null) {
       fillLayer = OimPatternFill(style: style, palette: activePalette, unit: _unit, disableAnimations: widget.disableAnimations);
     } else if (style['fillType'] == 'image' && style['fillImage'] is String && (style['fillImage'] as String).trim().startsWith('data:image/')) {
@@ -1404,9 +1430,10 @@ class _GrainState extends State<_Grain> {
 
   void _load() {
     _ratio = MediaQuery.maybeDevicePixelRatioOf(context)?.clamp(1, 3).roundToDouble() ?? 1;
-    grainTile(widget.style['grainSize'] as num?, _ratio).then((img) {
+    final tile = grainTile(widget.style['grainSize'] as num?, _ratio).then((img) {
       if (mounted) setState(() => _tile = img);
     });
+    StillWork.of(context)?.waitFor(tile);
   }
 
   @override
@@ -1472,9 +1499,10 @@ class _TextureState extends State<_Texture> {
     final key = '$preset|$px|$intensity|${color.toARGB32()}';
     if (key == _key) return;
     _key = key;
-    textureTile(preset, color, intensity, px)?.then((img) {
+    final tile = textureTile(preset, color, intensity, px)?.then((img) {
       if (mounted && key == _key) setState(() => _tile = img);
     });
+    if (tile != null) StillWork.of(context)?.waitFor(tile);
   }
 
   @override
@@ -1652,14 +1680,6 @@ const _paintsLayers = {
   OimSecurityStatus.verifiedAuthorless,
   OimSecurityStatus.imageUnsealed,
 };
-
-/// Thrown into [OimPlayer.errorBuilder] when a file fails its signature or seal.
-class OimRefusedException implements Exception {
-  final OimSecurityStatus status;
-  const OimRefusedException(this.status);
-  @override
-  String toString() => 'OIM file refused: ${status.name}';
-}
 
 /// `strokeDash` [dash, gap] in canvas px, or null when absent or malformed.
 List<double>? strokeDashOf(Map<String, dynamic> style, double unit) {

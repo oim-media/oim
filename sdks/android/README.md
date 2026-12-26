@@ -38,6 +38,29 @@ The SDK is not on Maven yet. Build it from source with a Gradle composite build:
 
 Gradle swaps `media.oim:oim-sdk` for the `:oim-sdk` project. [`apps/viewer-android`](../../apps/viewer-android) is wired exactly this way.
 
+## Show it as an image
+
+```kotlin
+OimImage("https://example.com/offer.oim.png", contentDescription = "Offer", contentScale = ContentScale.Crop)
+```
+
+The first parameter also takes a `Uri` (`content://`, `file://`, `file:///android_asset/…`), a `File`, a `ByteArray` or a raw resource (`R.raw.offer`). It is sized, scaled and aligned as `Image` is, and costs about the same in a list:
+
+- The file is read, verified and its fonts unpacked away from the main thread, and downloaded once however many places show it.
+- It is still by default. Its pictures decode near the size they are seen, and once drawn only one image of the whole work stays in memory.
+- When every place that wanted a file has left the screen, its loading stops.
+
+| Parameter | Default | What it does |
+|---|---|---|
+| `contentDescription` | required | What a screen reader says; `null` when it only decorates. |
+| `alignment`, `contentScale` | centre, `Fit` | As in `Image`. |
+| `interactive` | `false` | `true` plays the animations and answers taps and page states. Use it for the one work the user is looking at. |
+| `language` | the app's | Language to show; falls back through the file's languages. |
+| `palette` | file default | Palette name to apply. |
+| `loading`, `error` | nothing | Shown while the file arrives, or when it cannot be shown. An altered one gives `OimLoadError.SecurityRefused`. |
+
+Call `OimSdk.getInstance(context).trimMemory(level)` from your `onTrimMemory` to give memory back. For more control, load the file and use `OimPlayerView`:
+
 ## Show a file
 
 ```kotlin
@@ -91,7 +114,8 @@ Other sources: `loadFromUri(context, uri)` for a file picked by the user, `loadF
 | `maxDiskCacheBytes` | 64 MB | Disk cache (L2). |
 | `maxRemotePayloadBytes` | 25 MB | Larger downloads are refused. |
 | `defaultTtlMs` | 6 h | When a cached file is revalidated (ETag / Last-Modified). |
-| `allowStaleCacheOnNetworkError` | `true` | Serve the cached copy as `DegradedFromCache` when the network fails. |
+| `allowStaleCacheOnNetworkError` | `true` | Serve the cached copy as `DegradedFromCache` when the network or the server fails. An answer that will not change (403, 404, 410) removes the copy. |
+| `maxPictureCacheBytes` | 48 MB | Finished pictures of the still works `OimImage` shows. |
 | `frequencyPromotionThreshold` | `3` | Opens before a file is promoted in the cache. |
 
 Signatures: the SDK embeds the current public keys (`v1` and standby `v2`) and verifies signatures 100% offline out of the box without any outbound network call. Optionally, a host app can explicitly call `sdk.syncPublicKeys()` (which fetches `https://api.oim.media/v1/media/keys`) if it chooses to refresh keys. A file that fails verification loads with `asset.verification.isRefused = true`; `OimPlayerView` then shows a refusal notice instead of the work. A file with no signature, or signed with an unknown or expired key, is not refused, but `OimPlayerView` shows only its PNG and paints no layer (`asset.verification.status.paintsLayers` is `false`), as the web player does.

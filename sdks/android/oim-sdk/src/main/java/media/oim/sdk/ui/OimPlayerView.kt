@@ -247,12 +247,11 @@ fun OimPlayerView(
         if (asset.verification.status.paintsLayers) asset.document
         else asset.bitmap?.let { pngOnlyDocument(it.width, it.height) }
     }
-    val bitmapAspect = asset.bitmap?.let { bmp ->
-        if (bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else null
-    }
-    val aspectRatio = doc?.canvas?.aspectRatio ?: bitmapAspect ?: (4f / 3f)
+    val aspectRatio = doc?.canvas?.aspectRatio ?: (4f / 3f)
 
-    if (asset.verification.isRefused || asset.bitmap == null || doc == null) {
+    // Read only when it is painted: reading it decodes it.
+    val png = if (asset.paintsPicture) asset.bitmap else null
+    if (asset.verification.isRefused || (png == null && asset.paintsPicture) || doc == null) {
         OimRefusedSecurityGate(
             reason = asset.verification.reason,
             computedHash = asset.verification.computedImageHash,
@@ -286,9 +285,9 @@ fun OimPlayerView(
 
     val context = LocalContext.current
     val prefersDark = isSystemInDarkTheme()
-    val imageBitmap = remember(asset.bitmap) { asset.bitmap.asImageBitmap() }
-    val embeddedFonts = remember(doc.fonts) { OimFontLoader.resolveEmbeddedFonts(context, doc.fonts) }
-    val embeddedTypefaces = remember(doc.fonts) { OimFontLoader.resolveEmbeddedTypefaces(context, doc.fonts) }
+    val imageBitmap = remember(png) { png?.asImageBitmap() }
+    val embeddedFonts = remember(doc.fonts) { OimFontLoader.resolveEmbeddedFonts(OimFontLoader.fontDir(context), doc.fonts) }
+    val embeddedTypefaces = remember(doc.fonts) { OimFontLoader.resolveEmbeddedTypefaces(OimFontLoader.fontDir(context), doc.fonts) }
     val resolvedPalette = remember(doc.palettes, doc.defaultPalette, selectedPalette, prefersDark) {
         OimCanonicalizerAndVerifier.resolvePalette(
             palettes = doc.palettes,
@@ -500,10 +499,7 @@ fun OimPlayerView(
                 }
                 // A picture fill sits above the canvas colour and gradient, as on the web (scene fills.ts).
                 doc.canvas.imageFill?.let { fill ->
-                    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = fill.src) {
-                        value = withContext(imageDecodeDispatcher) { decodeDataUriBitmap(fill.src) }
-                    }
-                    bitmap?.let {
+                    rememberPicture(fill.src, canvasWidthPx * fill.cropZoom, canvasHeightPx * fill.cropZoom)?.let {
                         Box(Modifier.fillMaxSize()) {
                             OimCroppedImage(
                                 bitmap = it,
@@ -516,7 +512,7 @@ fun OimPlayerView(
                     }
                 }
                 // A 2.0 poster is not part of the picture: the layers draw everything (ImageEngine's _posterFade).
-                if (doc.pngIsBase) Image(
+                if (doc.pngIsBase && imageBitmap != null) Image(
                     bitmap = imageBitmap,
                     contentDescription = docDescription.ifBlank { null },
                     contentScale = ContentScale.FillBounds,
@@ -1397,12 +1393,8 @@ private fun OimLayerNode(
                 customFrameShape(outline, layer.style.svgViewBox) ?: buildGeoClipShape(geoKindStr, shape)
             }
             val imageFill = layer.style.imageFill
-            val fillBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = imageFill?.src) {
-                val src = imageFill?.src
-                value = if (!src.isNullOrBlank()) {
-                    withContext(imageDecodeDispatcher) { decodeDataUriBitmap(src) }
-                } else null
-            }
+            val fillZoom = density.density * (imageFill?.cropZoom ?: 1f)
+            val fillBitmap = rememberPicture(imageFill?.src, (widthDp?.value ?: 0f) * fillZoom, (heightDp?.value ?: 0f) * fillZoom)
             val fillColorFilter = remember(imageFill?.filters, layer.style.filter) {
                 buildComposeColorFilter(imageFill?.filters ?: layer.style.filter)
             }
@@ -1614,11 +1606,8 @@ private fun OimLayerNode(
         OimLayerKind.IMAGE -> {
             val layerImageFill = layer.style.imageFill
             val imgSrc = layerImageFill?.src ?: resolvedText
-            val embeddedBmp by produceState<ImageBitmap?>(initialValue = null, key1 = imgSrc) {
-                value = if (imgSrc.startsWith("data:image/")) {
-                    withContext(imageDecodeDispatcher) { decodeDataUriBitmap(imgSrc) }
-                } else null
-            }
+            val imgZoom = density.density * (layerImageFill?.cropZoom ?: 1f)
+            val embeddedBmp = rememberPicture(imgSrc, (widthDp?.value ?: 0f) * imgZoom, (heightDp?.value ?: 0f) * imgZoom)
             val effectiveFill = layerImageFill ?: OimImageFill(
                 src = imgSrc,
                 fit = layer.style.objectFit ?: "cover",
@@ -1720,10 +1709,12 @@ private fun OimLayerNode(
             val src = layer.lottieSrc
             if (src != null && widthDp != null && heightDp != null) {
                 val spec = if (src.trimStart().startsWith("{")) LottieCompositionSpec.JsonString(remember(src) { forwardPolystars(src) }) else LottieCompositionSpec.Url(src)
-                val composition by rememberLottieComposition(spec)
+                val lottie = rememberLottieComposition(spec)
+                val composition by lottie
+                AwaitedByStillWork(done = lottie.isComplete)
                 // With the system's animations off, rest on the middle frame like the web (frame 0
                 // is empty in most Lotties, and lottie-compose would otherwise jump to the empty end).
-                if (ValueAnimator.areAnimatorsEnabled()) {
+                if (ValueAnimator.areAnimatorsEnabled() && !disableAnimations) {
                     LottieAnimation(
                         composition = composition,
                         iterations = if (layer.lottieLoop) LottieConstants.IterateForever else 1,
@@ -3115,16 +3106,48 @@ private fun buildMarkedAnnotatedString(
 @VisibleForTesting
 internal var imageDecodeDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default
 
-private fun decodeDataUriBitmap(content: String): ImageBitmap? = traced("oim:decode-image") { decodeDataUriBitmapUntraced(content) }
+/**
+ * The picture in [src], a `data:` URI. In a still work it is decoded near the [width] by [height] px it is seen at
+ * (0: not known); anywhere else whole, because the reader may zoom in.
+ */
+@Composable
+private fun rememberPicture(src: String?, width: Float, height: Float): ImageBitmap? {
+    val still = LocalStillWork.current != null
+    val w = if (still) width else 0f
+    val h = if (still) height else 0f
+    val loaded by produceState<Pair<String, ImageBitmap?>?>(initialValue = null, src, w, h) {
+        if (!src.isNullOrBlank()) value = src to withContext(imageDecodeDispatcher) { decodeDataUriBitmap(src, w, h) }
+    }
+    AwaitedByStillWork(done = src.isNullOrBlank() || loaded?.first == src)
+    return loaded?.takeIf { it.first == src }?.second
+}
 
-private fun decodeDataUriBitmapUntraced(content: String): ImageBitmap? {
+private fun decodeDataUriBitmap(content: String, width: Float, height: Float): ImageBitmap? =
+    traced("oim:decode-image") { decodeDataUriBitmapUntraced(content, width, height) }
+
+/** The largest halving that still covers [width] by [height]. */
+internal fun sampleSize(sourceWidth: Int, sourceHeight: Int, width: Float, height: Float): Int {
+    if (width <= 0f || height <= 0f) return 1
+    var n = 1
+    while (sourceWidth / (n * 2) >= width && sourceHeight / (n * 2) >= height) n *= 2
+    return n
+}
+
+private fun decodeDataUriBitmapUntraced(content: String, width: Float, height: Float): ImageBitmap? {
     if (!content.startsWith("data:image/")) return null
     val commaIdx = content.indexOf(',')
     if (commaIdx < 0) return null
     return try {
         val b64 = content.substring(commaIdx + 1)
         val bytes = Base64Codec.decode(b64)
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        val options = BitmapFactory.Options()
+        if (width > 0f && height > 0f) {
+            options.inJustDecodeBounds = true
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            options.inSampleSize = sampleSize(options.outWidth, options.outHeight, width, height)
+            options.inJustDecodeBounds = false
+        }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
     } catch (_: Exception) {
         null
     }

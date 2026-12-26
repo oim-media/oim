@@ -58,6 +58,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.KeyPair
+import media.oim.sdk.model.Unheld
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.zip.CRC32
@@ -274,10 +275,11 @@ object OimBinaryCodec {
 
         // Per OIM spec (`is_refused`), do NOT decode/expose raster bitmap when refused!
         val tBitmapStart = System.nanoTime()
-        val bitmap: Bitmap? = if (verification.isRefused || !decodeBitmap) {
-            null
-        } else {
-            decodePngBitmapSafe(bytes)
+        // Most 2.x works never paint their PNG: a poster for whoever cannot read the layers.
+        val picture = when {
+            verification.isRefused || !decodeBitmap -> lazyOf(null)
+            !verification.status.paintsLayers || document.pngIsBase -> lazyOf(decodePngBitmapSafe(bytes))
+            else -> Unheld { decodePngBitmapSafe(bytes) }
         }
         val bitmapDecodeUs = (System.nanoTime() - tBitmapStart) / 1000L
 
@@ -298,7 +300,7 @@ object OimBinaryCodec {
         return OimLoadedAsset(
             sourceLabel = sourceLabel,
             rawBytes = bytes,
-            bitmap = bitmap,
+            picture = picture,
             document = document,
             rawJson = rawJsonString,
             chunks = finalizedChunks,

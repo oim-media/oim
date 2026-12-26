@@ -97,7 +97,9 @@ data class OimRequest(
     val priority: OimCachePriority = OimCachePriority.NORMAL,
     val ttlMs: Long? = null,
     val forceRefresh: Boolean = false,
-    val retryPolicy: OimRetryPolicy = OimRetryPolicy()
+    val retryPolicy: OimRetryPolicy = OimRetryPolicy(),
+    /** false: kept only in memory. */
+    val storeOnDisk: Boolean = true
 )
 
 sealed interface OimLoadState {

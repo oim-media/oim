@@ -14,7 +14,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.Inflater
 import kotlin.math.abs
@@ -35,8 +34,10 @@ internal object OimFontLoader {
     private val loadedTypefaces = ConcurrentHashMap<String, FontFamily>()
     private val loadedNativeTypefaces = ConcurrentHashMap<String, Typeface>()
 
+    fun fontDir(context: Context) = File(context.cacheDir, "oim_fonts")
+
     fun resolveEmbeddedFonts(
-        context: Context,
+        fontDir: File,
         fonts: List<OimEmbeddedFont>
     ): Map<String, List<Pair<Int, FontFamily>>> {
         if (fonts.isEmpty()) return emptyMap()
@@ -44,7 +45,7 @@ internal object OimFontLoader {
         fonts.forEach { font ->
             val familyKey = font.family.trim().lowercase()
             if (familyKey.isEmpty()) return@forEach
-            val resolved = loadSingleFont(context, font)
+            val resolved = loadSingleFont(fontDir, font)
             if (resolved != null) {
                 result.getOrPut(familyKey) { mutableListOf() }.add(font.weight to resolved)
             }
@@ -53,7 +54,7 @@ internal object OimFontLoader {
     }
 
     fun resolveEmbeddedTypefaces(
-        context: Context,
+        fontDir: File,
         fonts: List<OimEmbeddedFont>
     ): Map<String, List<Pair<Int, Typeface>>> {
         if (fonts.isEmpty()) return emptyMap()
@@ -61,7 +62,7 @@ internal object OimFontLoader {
         fonts.forEach { font ->
             val familyKey = font.family.trim().lowercase()
             if (familyKey.isEmpty()) return@forEach
-            val resolved = loadSingleTypeface(context, font)
+            val resolved = loadSingleTypeface(fontDir, font)
             if (resolved != null) {
                 result.getOrPut(familyKey) { mutableListOf() }.add(font.weight to resolved)
             }
@@ -89,23 +90,23 @@ internal object OimFontLoader {
         return candidates.minByOrNull { (w, _) -> abs(w - requestedWeight) }?.second
     }
 
-    private fun loadSingleFont(context: Context, font: OimEmbeddedFont): FontFamily? {
-        val rawB64 = font.dataBase64?.takeIf { it.isNotBlank() } ?: return null
-        val key = sha256Hex("sfnt2|${font.family}|${font.weight}|${font.style}|$rawB64").take(24)
+    private fun loadSingleFont(fontDir: File, font: OimEmbeddedFont): FontFamily? {
+        if (font.dataBase64.isNullOrBlank()) return null
+        val key = font.cacheKey
         loadedTypefaces[key]?.let { return it }
 
-        val typeface = loadSingleTypeface(context, font) ?: return null
+        val typeface = loadSingleTypeface(fontDir, font) ?: return null
         val fontFamily = FontFamily(typeface)
         loadedTypefaces[key] = fontFamily
         return fontFamily
     }
 
-    private fun loadSingleTypeface(context: Context, font: OimEmbeddedFont): Typeface? {
+    private fun loadSingleTypeface(fontDir: File, font: OimEmbeddedFont): Typeface? {
         val rawB64 = font.dataBase64?.takeIf { it.isNotBlank() } ?: return null
         val format = font.format.trim().lowercase()
         if (format != "woff" && format != "woff2" && format != "ttf" && format != "otf") return null
 
-        val key = sha256Hex("sfnt2|${font.family}|${font.weight}|${font.style}|$rawB64").take(24)
+        val key = font.cacheKey
         loadedNativeTypefaces[key]?.let { return it }
 
         return runCatching {
@@ -116,7 +117,7 @@ internal object OimFontLoader {
                 else -> rawBytes
             } ?: return null
 
-            val fontDir = File(context.cacheDir, "oim_fonts").apply { mkdirs() }
+            fontDir.mkdirs()
             val outFile = File(fontDir, "$key.ttf")
             if (!outFile.exists() || outFile.length() == 0L) {
                 outFile.writeBytes(sfntBytes)
@@ -212,10 +213,5 @@ internal object OimFontLoader {
             System.arraycopy(headerAndDir, 0, this, 0, headerAndDir.size)
             System.arraycopy(dataBytes, 0, this, headerAndDir.size, dataBytes.size)
         }
-    }
-
-    private fun sha256Hex(value: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
     }
 }

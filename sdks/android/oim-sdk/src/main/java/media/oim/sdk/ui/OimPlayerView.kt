@@ -990,13 +990,15 @@ private fun rememberKeyframeState(layer: OimLayer, playTrigger: Int, disableAnim
     val then = layer.animation.then?.takeUnless { disableAnimations }
 
     val durationSec = (layer.animation.durationMs / 1000.0).coerceAtLeast(0.05)
-    var state by remember(layer.id, keyframes) {
-        mutableStateOf(OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, 0.0))
+    var state by remember(layer.id, keyframes, still) {
+        // A loop that fades in would stay invisible at its first frame.
+        val rest = if (still && layer.animation.trigger != "action") OimKeyframeSampler.restTime(keyframes) else 0.0
+        mutableStateOf(OimKeyframeSampler.sampleKeyframes(keyframes, durationSec, rest))
     }
     // Where the animation is now, so a second play can take it back from there.
     val lastT = remember(layer.id, keyframes) { doubleArrayOf(0.0) }
 
-    LaunchedEffect(layer.id, keyframes, playTrigger) {
+    LaunchedEffect(layer.id, keyframes, playTrigger, still) {
         if (still || (layer.animation.trigger == "action" && playTrigger == 0)) return@LaunchedEffect
         // Every second play undoes the first, as the web's toggle: once runs back, forever eases to rest.
         if (layer.animation.trigger == "action" && playTrigger % 2 == 0) {

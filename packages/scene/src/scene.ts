@@ -90,18 +90,14 @@ function languageOf(languages: string[], reader: string | undefined): string {
     ?? languages[0];
 }
 
-/** Where in its run (0..1) a keyframe list is most opaque; the first such frame. A list without opacity, 0. */
+/**
+ * Where in its run (0..1) a keyframe list is first at full opacity, or nearest to it; 0 without opacity.
+ * Nearest and not highest: an elastic entrance passes 1 while its size overshoots too, and settles at exactly 1.
+ */
 const mostVisibleOffset = (frames: Keyframe[]): number => {
-  let best = 0;
-  let bestOpacity = -1;
-  frames.forEach((f, i) => {
-    if (f.opacity === undefined || f.opacity === null) return;
-    const opacity = Number(f.opacity);
-    if (opacity <= bestOpacity) return;
-    bestOpacity = opacity;
-    best = typeof f.offset === "number" ? f.offset : frames.length > 1 ? i / (frames.length - 1) : 0;
-  });
-  return best;
+  const away = frames.map((f) => Math.abs(1 - +(f.opacity ?? 9)));
+  const i = away.indexOf(Math.min(...away));
+  return frames[i].offset ?? (i && i / (frames.length - 1));
 };
 
 export function mount(container: HTMLElement, input: OimDocument, _options: SceneOptions = {}): Scene {

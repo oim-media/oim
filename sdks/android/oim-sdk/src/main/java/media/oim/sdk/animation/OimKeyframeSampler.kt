@@ -97,6 +97,10 @@ object OimKeyframeSampler {
         return list.last().values
     }
 
+    /** Where a loop rests when nothing may move, in seconds: its first keyframe at full opacity, or nearest to it, as on the web. */
+    fun restTime(keyframes: List<OimKeyframe>): Double =
+        keyframes.filter { it.o != null }.sortedBy { it.t }.minByOrNull { kotlin.math.abs(1 - it.o!!) }?.t ?: 0.0
+
     fun sampleKeyframes(keyframes: List<OimKeyframe>, durationSec: Double, timeSec: Double): KeyframeState {
         if (keyframes.isEmpty()) return KeyframeState(0f, 0f, 0f, 1f, 1f, 0f)
         val p = if (durationSec > 0.0) max(0.0, min(1.0, timeSec / durationSec)) else 1.0

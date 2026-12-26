@@ -35,6 +35,22 @@ describe("load", () => {
     mount(document.createElement("div"), doc([shape({ id: "s", animations: [{ on: "load", repeat: "forever", tracks: [spin], duration: 1000 }] } as Partial<Layer>)]));
     expect(calls.find((c) => c.id === "s")?.timing.iterations).toBe(Infinity);
   });
+  it("a loop that waits behind an entrance leaves the layer to it: holding its first frame hid the slide", () => {
+    const slide = { property: "y" as const, keyframes: [{ t: 0, v: 35 }, { t: 1, v: 0 }] };
+    const float = { property: "y" as const, keyframes: [{ t: 0, v: 0 }, { t: 0.5, v: 8 }, { t: 1, v: 0 }] };
+    const enter = { on: "load" as const, repeat: "once" as const, tracks: [slide], duration: 1000 };
+    const loop = { on: "load" as const, repeat: "forever" as const, tracks: [float], duration: 2500, delay: 1000 };
+    stub();
+    const fills = (animations: unknown[]) => {
+      calls.length = 0;
+      mount(document.createElement("div"), doc([shape({ id: "s", animations } as Partial<Layer>)]));
+      return calls.map((c) => c.timing.fill);
+    };
+    expect(fills([enter, loop])).toEqual(["both", "forwards"]);
+    // Alone, or two entrances one after the other: the first frame is where the layer starts.
+    expect(fills([loop])).toEqual(["both"]);
+    expect(fills([enter, { ...enter, delay: 1000 }])).toEqual(["both", "both"]);
+  });
 });
 
 describe("press with repeat once", () => {

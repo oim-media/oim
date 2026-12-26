@@ -385,10 +385,12 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   };
   const bindAnimations = (el: HTMLElement, layer: Layer) => {
     bindTextAnimations(el, layer);
-    for (const a of animationsOf(layer, "load")) {
-      if (isTimedText(a) || isEntrance(a)) continue;
-      animateLayer(el, layer, a, animationTiming(a));
-    }
+    animationsOf(layer, "load").filter((a) => !isTimedText(a) && !isEntrance(a)).forEach((a, i) => {
+      const timing = animationTiming(a);
+      // A loop waiting behind an entrance must not hold its first frame: it would hide the entrance.
+      if (i && timing.iterations === Infinity) timing.fill = "forwards";
+      animateLayer(el, layer, a, timing);
+    });
     // A press without a repeat plays once, from the pointer's first touch, and leaves no end state behind.
     for (const a of animationsOf(layer, "press")) {
       if (a.repeat !== undefined) {

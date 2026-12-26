@@ -34,11 +34,12 @@ class OimFile {
 
   const OimFile._(this.result, this.status, this.scene, this.fonts, this.weight);
 
-  static int _textIn(Object? v) => switch (v) {
-        String() => v.length,
-        List() => v.fold(0, (n, x) => n + _textIn(x)),
-        Map() => v.values.fold(0, (n, x) => n + _textIn(x)),
-        _ => 0,
+  // Every value has a cost of its own: a file of many small ones holds far more than its text.
+  static int _heldBy(Object? v) => switch (v) {
+        String() => 32 + v.length * 2,
+        List() => v.fold(64, (n, x) => n + _heldBy(x)),
+        Map() => v.entries.fold(64, (n, e) => n + _heldBy(e.key) + _heldBy(e.value)),
+        _ => 16,
       };
 
   Uint8List get bytes => result.imageBytes;
@@ -70,7 +71,7 @@ class OimFile {
     final scene = normalizeV2Metadata(result.metadata);
     final fonts = unwrapFonts(scene['fonts'] as List<dynamic>?, knownFonts ?? loadedFonts);
     final sfnts = fonts.values.expand((faces) => faces).fold(0, (n, f) => n + f.length);
-    return OimFile._(result, status, scene, fonts, bytes.length + _textIn(scene) + sfnts);
+    return OimFile._(result, status, scene, fonts, bytes.length + _heldBy(scene) + sfnts);
   }
 
   /// As [OimFile.read], away from the interface's isolate: no frame waits for it.

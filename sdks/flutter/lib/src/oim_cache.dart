@@ -213,6 +213,8 @@ class OimCache {
       await part.writeAsBytes((BytesBuilder(copy: false)..add(head)..add(bytes)).takeBytes(), flush: true);
       if (round != _round) return await _delete(part);
       await part.rename(file.path);
+      // Forgotten while it was being renamed.
+      if (round != _round) return await _delete(file);
       await _trim(file.parent);
     } catch (_) {
       await _delete(part);

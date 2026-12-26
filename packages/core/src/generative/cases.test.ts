@@ -29,6 +29,9 @@ const CONFIGS: GenerativeConfig[] = [
   ...GENERATOR_CATALOG.filter((g) => g.layers.every((l) => l.primitive !== "layer-stack")).map((g, i) => config(g.id, 7 + i)),
   config("bullseye-gradient", 88, { count: 9 }, "radial"),
   config("bullseye-gradient", 88, { count: 9 }, "reverse"),
+  // The fewest rings reach furthest below the first colour.
+  config("bullseye-gradient", 88, { count: 3 }, "reverse"),
+  { ...config("bullseye-gradient", 88), colors: { mode: "palette", stops: ["#FF4E68"], direction: "forward" } } as GenerativeConfig,
   config("wintery-sunburst", 4, { count: 7 }, "reverse", "monochrome"),
   config("low-poly-grid", 5, { resolution: 5, distortion: 0.3, borderWidth: 0 }),
   config("blob-scene", 0, { count: 4, points: 6, anchor: "center", irregularity: 0.9 }),
@@ -128,6 +131,13 @@ function drawn(cfg: GenerativeConfig) {
   for (const l of layers) if (l.marks.length > 10) l.marks = [...l.marks.slice(0, 5), ...l.marks.slice(-5)];
   return { config: cfg, layers, ...(grain !== undefined && { grain }) };
 }
+
+it("caps the cells of a very tall, very thin box", () => {
+  for (const id of ["low-poly-grid", "hollowed-boxes"]) {
+    const svg = decodeURIComponent(renderGenerativeSVG(config(id, 1), { width: 1, height: 100_000 }));
+    expect(svg.match(/<(polygon|rect x)/g)).toHaveLength(8 * 400 * 2);
+  }
+});
 
 it("draws what the SDKs' shared cases say", () => {
   const cases = { width: WIDTH, height: HEIGHT, cases: CONFIGS.map(drawn) };

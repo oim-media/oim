@@ -260,10 +260,13 @@ private fun drawBlob(p: Params, c: Ctx): Drawn {
     })
 }
 
+/** Capped as in core: a very tall, very thin box would ask for millions of cells. */
+private fun gridRows(cols: Int, c: Ctx) = (cols * (c.h / c.w)).roundToInt().coerceIn(3, 400)
+
 /** primitives/mesh.ts */
 private fun drawMesh(p: Params, c: Ctx): Drawn {
     val cols = p.num("resolution", 8.0).toInt()
-    val rows = max(3, (cols * (c.h / c.w)).roundToInt())
+    val rows = gridRows(cols, c)
     val distortion = p.num("distortion", 0.6)
     val border = p.num("borderWidth", 0.5).toFloat()
     val stepX = c.w / cols
@@ -325,7 +328,7 @@ private fun drawGradient(p: Params, c: Ctx): Drawn {
 /** primitives/iso-grid.ts */
 private fun drawIsoGrid(p: Params, c: Ctx): Drawn {
     val cols = p.num("cols", 8.0).coerceIn(4.0, 20.0).toInt()
-    val rows = max(3, (cols * (c.h / c.w)).roundToInt())
+    val rows = gridRows(cols, c)
     val extrude = p.num("extrude", 0.6)
     val sx = c.w / cols
     val sy = c.h / rows

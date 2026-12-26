@@ -72,7 +72,7 @@ Color _layerColor(String mode, List<String> stops, String direction, int i, int 
   var t = i / (total - 1);
   if (direction == 'reverse') t = 1 - t;
   if (direction == 'radial') t = (t - 0.5).abs() * 2;
-  if (mode == 'monochrome' || stops.length == 2) return oklabMix(stops.first, stops.last, t);
+  if (mode == 'monochrome' || stops.length <= 2) return oklabMix(stops.first, stops.last, t);
   final segs = stops.length - 1;
   final st = t * segs;
   // A ring counts one past the last colour: reversed, that is below 0.
@@ -96,7 +96,8 @@ const _specs = {
 
 double _num(Map p, String k, num d) {
   final v = p[k];
-  return v is num ? v.toDouble() : (v is String ? double.tryParse(v) ?? d.toDouble() : d.toDouble());
+  final n = v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
+  return n == null || !n.isFinite ? d.toDouble() : n;
 }
 
 /// The layer-stack paths of `@oim-media/core/src/generative/primitives/layer-stack.ts`, in a w x h box.
@@ -352,9 +353,12 @@ Path _smooth(Offset from, List<Offset> pts) {
   ], 0);
 }
 
+/// Capped as in core: a very tall, very thin box would ask for millions of cells.
+int _gridRows(int cols, _Ctx c) => (cols * (c.h / c.w)).round().clamp(3, 400);
+
 /// primitives/mesh.ts
 (List<GenerativeMark>, double) _mesh(Map p, _Ctx c) {
-  final cols = _num(p, 'resolution', 8).toInt(), rows = math.max(3, (cols * (c.h / c.w)).round());
+  final cols = _num(p, 'resolution', 8).toInt(), rows = _gridRows(cols, c);
   final distortion = _num(p, 'distortion', 0.6), border = _num(p, 'borderWidth', 0.5);
   final sx = c.w / cols, sy = c.h / rows;
   final grid = [
@@ -425,7 +429,7 @@ Path _smooth(Offset from, List<Offset> pts) {
 
 /// primitives/iso-grid.ts
 (List<GenerativeMark>, double) _isoGrid(Map p, _Ctx c) {
-  final cols = _num(p, 'cols', 8).clamp(4.0, 20.0).toInt(), rows = math.max(3, (cols * (c.h / c.w)).round());
+  final cols = _num(p, 'cols', 8).clamp(4.0, 20.0).toInt(), rows = _gridRows(cols, c);
   final extrude = _num(p, 'extrude', 0.6), hollow = p['hollow'] == true;
   final sx = c.w / cols, sy = c.h / rows;
   final end = c.ramp(1, 2), face = GenerativeGradient(const [0, 0, 1, 1], [(0, c.ramp(0, 2)), (1, end)]);

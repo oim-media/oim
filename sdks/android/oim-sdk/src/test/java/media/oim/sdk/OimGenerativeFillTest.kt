@@ -234,6 +234,19 @@ class OimGenerativeFillTest {
     }
 
     @Test
+    fun aHostileFile_neitherThrowsNorAsksForMillionsOfCells() {
+        fun fill(id: String, vararg params: Pair<String, Any>) =
+            OimGenerativeFill(generatorId = id, seed = 7, params = mapOf(*params), colorMode = "palette", colorStops = listOf("#000000"))
+        for (id in listOf("low-poly-grid", "hollowed-boxes")) {
+            assertEquals(8 * 400 * 2, buildGenerativeLayers(fill(id), 1f, 100_000f)!!.single().marks.size)
+        }
+        assertEquals(12, buildGenerativeLayers(fill("prism-bars", "count" to "NaN"), 100f, 100f)!!.single().marks.size)
+        for (n in listOf("NaN", "1e999", Double.POSITIVE_INFINITY)) {
+            assertEquals(5, buildLayerStackPaths(fill("stacked-waves", "layers" to n), 100f, 100f).size)
+        }
+    }
+
+    @Test
     fun filmGrain_isLaidOverTheGeneratorThatAsksForIt() {
         val bitmap = render("polvo", emptyMap(), listOf("#808080", "#808080"))
         assertTrue((0 until 200).map { bitmap.getPixel(it, 100) }.toSet().size > 20)

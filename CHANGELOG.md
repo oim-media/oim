@@ -6,7 +6,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 ## Unreleased
 
 - Android, Flutter: every generated background is drawn as on the web (bars, blurred fields, rings, rays, triangles, blobs, scatters, cubes, gradients and their mixes). All but the waves, peaks, steps, zigzag and soft mesh came out as waves.
-- Core: rings painted with a reversed palette of three or more colours no longer throw.
+- Core: rings painted with a reversed palette of three or more colours, or with a single one, no longer throw, and a very tall, very thin box no longer asks for millions of cells.
 
 ## 1.52.5
 

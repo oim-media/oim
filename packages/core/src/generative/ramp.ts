@@ -104,7 +104,7 @@ export function createColorRamp(options: RampOptions): (i: number, total: number
       t = Math.abs(t - 0.5) * 2;
     }
 
-    if (mode === 'monochrome' || validStops.length === 2) {
+    if (mode === 'monochrome' || validStops.length <= 2) {
       const c1 = validStops[0];
       const c2 = validStops[validStops.length - 1];
       return interpolateOklab(c1, c2, t);

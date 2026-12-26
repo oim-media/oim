@@ -84,6 +84,16 @@ void main() {
     expect(await pixels(dust, grain: await generativeGrainTile), isNot(await pixels(dust)));
   });
 
+  test('a hostile file neither throws nor asks for millions of cells', () {
+    for (final id in ['low-poly-grid', 'hollowed-boxes']) {
+      expect(generativeLayers(gen(id, {}, ['#000000']), 1, 100000)!.single.marks.length, 8 * 400 * 2);
+    }
+    expect(generativeLayers(gen('prism-bars', {'count': 'NaN'}, ['#000000']), 100, 100)!.single.marks.length, 12);
+    for (final n in ['NaN', '1e999', double.infinity]) {
+      expect(layerStackPaths(gen('stacked-waves', {'layers': n}, ['#000000']), 100, 100).length, 5);
+    }
+  });
+
   // packages/spec/generative-cases.json is what the web draws (core generative/cases.test.ts).
   final shared = jsonDecode(File('../../packages/spec/generative-cases.json').readAsStringSync()) as Map;
   final w = (shared['width'] as num).toDouble(), h = (shared['height'] as num).toDouble();

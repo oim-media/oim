@@ -133,13 +133,14 @@ internal fun resolveGenerativeColor(
         "radial" -> t = abs(t - 0.5) * 2.0
     }
 
-    if (mode == "monochrome" || validStops.size == 2) {
+    if (mode == "monochrome" || validStops.size <= 2) {
         return interpolateOklabHex(validStops.first(), validStops.last(), t)
     }
 
     val segmentCount = validStops.size - 1
     val scaledT = t * segmentCount
-    val segmentIndex = min(scaledT.toInt(), segmentCount - 1)
+    // A ring counts one past the last colour: reversed, that is below 0.
+    val segmentIndex = min(scaledT.toInt(), segmentCount - 1).coerceAtLeast(0)
     val segmentT = scaledT - segmentIndex
     return interpolateOklabHex(validStops[segmentIndex], validStops[segmentIndex + 1], segmentT)
 }
@@ -170,9 +171,9 @@ private val LAYER_STACK_SPECS = mapOf(
 internal fun paramNumber(params: Map<String, Any>, key: String, fallback: Double): Double =
     when (val v = params[key]) {
         is Number -> v.toDouble()
-        is String -> v.toDoubleOrNull() ?: fallback
-        else -> fallback
-    }
+        is String -> v.toDoubleOrNull()
+        else -> null
+    }?.takeIf { it.isFinite() } ?: fallback
 
 /** Generates paths matching `@oim-media/core/src/generative/primitives/layer-stack.ts`. */
 internal fun buildLayerStackPaths(

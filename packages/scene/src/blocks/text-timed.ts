@@ -6,6 +6,7 @@
 
 // Text animations that redraw the words themselves: a wave per character, typed letters, a glitch.
 import { WAVE_KEYFRAMES_NAME, WAVE_PERIOD_SECONDS, waveCharAnimationDelay } from './waveText.js';
+import { splitWords } from './presets.js';
 import { calculateTypewriterState } from './typewriterText.js';
 import { calculateGlitchState, glitchLayers } from '../../../core/src/glitch.js';
 
@@ -23,26 +24,13 @@ export function applyWaveText(
   speed: number,
   delay: number
 ): void {
-  hoverWrap.textContent = '';
-  const chars = Array.from(text);
-  for (let i = 0; i < chars.length; i++) {
-    const ch = chars[i];
-    if (ch === '\n') {
-      hoverWrap.appendChild(document.createElement('br'));
-      continue;
-    }
-    const span = document.createElement('span');
-    // A normal space inside an inline-block collapses and the next letter
-    // sticks to it; the no-breaking space keeps the gap.
-    span.textContent = ch === ' ' ? '\u00A0' : ch;
-    span.style.display = 'inline-block';
+  splitWords(hoverWrap, text, Array.from, (span, i) => {
     span.style.animationName = WAVE_KEYFRAMES_NAME;
     span.style.animationDuration = WAVE_PERIOD_SECONDS + 's';
     span.style.animationTimingFunction = 'linear';
     span.style.animationIterationCount = 'infinite';
     span.style.animationDelay = waveCharAnimationDelay(i, speed, delay) + 's';
-    hoverWrap.appendChild(span);
-  }
+  });
 }
 
 /**

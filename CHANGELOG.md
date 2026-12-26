@@ -5,6 +5,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- Player: a text that comes in letter by letter, or waves, keeps its words whole. A line could break between any two letters («gift / s, wrapped i / n light»).
 - Android, Flutter: a layer comes in and then loops, as on the web. Android played only the loop, and Flutter only the last animation of the list.
 - Flutter: a keyframed loop waits for its `delay`, and keyframes move and blur at the scale the work is shown at. They moved in screen pixels, too far in a small view.
 

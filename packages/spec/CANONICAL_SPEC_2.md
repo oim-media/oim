@@ -288,6 +288,11 @@ A **scalar** (a colour, or a length such as `text.font.size`, a stroke `width`, 
 
 Effects apply in array order to the whole layer.
 
+A `shadow` or a `glow` is cast by the pixels the layer paints, not by its box. On a `text` layer they are CSS
+`text-shadow`s, where the standard deviation of the blur is half of `blur`; on the rest they are `drop-shadow()`
+filters, where it is `blur` itself. A `glow` is two of them, without offset: one of 0.4 × `radius` and one of
+`radius`.
+
 ### 3.7. Geometry and corners
 
 `geometry` (required on `shape`) is discriminated by `kind`. Every kind may carry `trim`

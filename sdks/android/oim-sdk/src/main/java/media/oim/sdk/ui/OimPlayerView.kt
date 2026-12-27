@@ -1192,8 +1192,9 @@ private fun OimLayerNode(
     } else {
         Color.Transparent
     }
-    // CSS drop-shadow: the blur length is twice the standard deviation.
-    val shadowBlurSigmaPx = layer.style.shadowBlur.coerceAtLeast(0f) / 2f * scaleFactor
+    // Texts cast a CSS text-shadow and the rest a drop-shadow, which measure their blur differently.
+    val sigmaPerBlur = cssShadowSigmaPerBlur(layer.kind)
+    val shadowBlurSigmaPx = layer.style.shadowBlur.coerceAtLeast(0f) * sigmaPerBlur * scaleFactor
     val shadowBlurDp = with(density) { cssSigmaToBlurRadius(shadowBlurSigmaPx).toDp() }
     val shadowDxDp = with(density) { (layer.style.shadowOffsetX * scaleFactor).toDp() }
     val shadowDyDp = with(density) { (layer.style.shadowOffsetY * scaleFactor).toDp() }
@@ -1208,10 +1209,10 @@ private fun OimLayerNode(
         Color.Transparent
     }
     val glowRadiusPx = layer.style.glowRadiusPx.coerceAtLeast(0f)
-    val glowOuterSigmaPx = glowRadiusPx * 0.7f * scaleFactor
-    val glowInnerSigmaPx = glowRadiusPx * 0.3f * scaleFactor
-    val glowOuterBlurDp = with(density) { glowOuterSigmaPx.toDp() }
-    val glowInnerBlurDp = with(density) { glowInnerSigmaPx.toDp() }
+    val glowOuterSigmaPx = glowRadiusPx * sigmaPerBlur * scaleFactor
+    val glowInnerSigmaPx = glowRadiusPx * 0.4f * sigmaPerBlur * scaleFactor
+    val glowOuterBlurDp = with(density) { cssSigmaToBlurRadius(glowOuterSigmaPx).toDp() }
+    val glowInnerBlurDp = with(density) { cssSigmaToBlurRadius(glowInnerSigmaPx).toDp() }
 
     val famLower = layer.style.fontFamily?.trim()?.lowercase().orEmpty()
     val fontFamily = OimFontLoader.findBestFont(embeddedFonts, layer.style.fontFamily, layer.style.fontWeight) ?: when {
@@ -3447,6 +3448,10 @@ private fun Modifier.blendLayer(mode: BlendMode): Modifier = drawWithContent {
  * Android turns a blur radius into sigma = 0.57735 * radius + 0.5 (HWUI Blur::convertRadiusToSigma).
  */
 internal fun cssSigmaToBlurRadius(sigma: Float): Float = if (sigma <= 0.5f) sigma else (sigma - 0.5f) / 0.57735f
+
+/** The standard deviation of a blur of 1: in CSS, half in `text-shadow` and whole in `drop-shadow()`. */
+internal fun cssShadowSigmaPerBlur(kind: OimLayerKind): Float =
+    if (kind == OimLayerKind.TEXT || kind == OimLayerKind.ARTISTIC_TEXT) 0.5f else 1f
 
 /** languageOf in @oim-media/scene: the file's tag equal to the reader's, else one with its main subtag, else the file's first. */
 internal fun documentLanguage(languages: List<String>, reader: String): String {

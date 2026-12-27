@@ -276,11 +276,11 @@ Widget layerEffects(Widget child, Map<String, dynamic> style, OimPalette? palett
   if (effects is! List) return child;
   num n(dynamic v, num d) => v is num ? v : d;
   var w = child;
-  Widget cast(Widget src, Color c, Offset offset, double blurRadius) {
-    // drop-shadow() blur radius is twice the Gaussian sigma (unlike blur()).
+  Widget cast(Widget src, Color c, Offset offset, double sigma) {
+    // The blur of drop-shadow() is the standard deviation itself; the one of text-shadow is twice it.
     Widget s = ColorFiltered(colorFilter: ColorFilter.mode(c, BlendMode.srcIn), child: src);
-    if (blurRadius > 0) {
-      s = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: blurRadius / 2, sigmaY: blurRadius / 2, tileMode: TileMode.decal), child: s);
+    if (sigma > 0) {
+      s = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.decal), child: s);
     }
     return Stack(fit: StackFit.passthrough, clipBehavior: Clip.none, children: [Transform.translate(offset: offset, child: s), src]);
   }

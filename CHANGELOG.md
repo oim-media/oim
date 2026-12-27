@@ -6,6 +6,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 ## Unreleased
 
 - Contract: four things that no reader uses are no longer written: the list of languages repeated in `variables.modes`, a shadow's `spread` when it is 0, and, by the signer and the editor, `timestamp` and `text.runs`. Files that carry them stay valid and look the same; nothing has to be signed again. The Android SDK no longer reads `runs`, which it never painted.
+- Spec: `filter-presets.json` lists what each named image filter does, and the specification says the order, the units and the limits of the settings. A new reader no longer has to copy them from our code.
 
 ## 1.52.6
 

@@ -10,11 +10,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:oim_flutter/oim_flutter.dart';
 import 'package:path/path.dart' as p;
 
+Map<String, dynamic> specTable(String name) =>
+    jsonDecode(File(p.normalize(p.join(Directory.current.path, '..', '..', 'packages', 'spec', name))).readAsStringSync());
+
 void main() {
   test('the preset table matches the spec copy of @oim-media/core', () {
-    final spec = jsonDecode(File(p.normalize(p.join(Directory.current.path, '..', '..', 'packages', 'spec', 'gradient-presets.json')))
-        .readAsStringSync());
-    expect(jsonDecode(jsonEncode(oimGradientPresets)), spec);
+    expect(jsonDecode(jsonEncode(oimGradientPresets)), specTable('gradient-presets.json'));
+  });
+
+  test('the filter table matches the spec copy of @oim-media/core', () {
+    final css = specTable('filter-presets.json').map((name, ops) => MapEntry(name, [
+          for (final step in ops as List) "${step['op']}(${step['amount']}${step['op'] == 'hue-rotate' ? 'deg' : ''})",
+        ].join(' ')));
+    expect(filterPresetCss, css);
   });
 
   test('a preset gradient fills a shape, not only artistic text', () {

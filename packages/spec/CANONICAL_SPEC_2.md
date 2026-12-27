@@ -309,8 +309,19 @@ corner; a drawing trims each of its paths. A dashed or dotted stroke keeps its d
 
 `filters` (in an image paint, an image block, and in `backdrop` and `filter` effects) is
 `{ preset?, blur?, brightness?, contrast?, saturate?, hueRotate? }`: `preset` is a name ≤64; the numbers are
-≥0 except `hueRotate`. Presets: `grayscale`, `sepia`, `high-contrast`, `vintage`, `cool`, `warm`, `faded`,
-`cinema`, `nordic`, `sunset`, `noir`, `dramatic`, `cyberpunk`, `pastel`, `vhs`. An unknown preset is ignored.
+≥0 except `hueRotate`. `blur` is a standard deviation in design pixels and `hueRotate` is in degrees; in both, 0
+changes nothing. `brightness`, `contrast` and `saturate` are factors: 1 changes nothing, 1.2 is 20 % more. Factors
+above 5 count as 5, a blur above 100 as 100, and `hueRotate` is held to 0..360.
+
+A reader applies them in this order: preset, blur, brightness, contrast, saturate, hue rotation. Each one is the
+CSS filter function of that name (W3C Filter Effects Module Level 1), computed on sRGB values, and its result is
+held to the visible range before the next. A blur of an image paint does not spill out of the picture's box.
+
+Presets: `grayscale`, `sepia`, `high-contrast`, `vintage`, `cool`, `warm`, `faded`, `cinema`, `nordic`, `sunset`,
+`noir`, `dramatic`, `cyberpunk`, `pastel`, `vhs`. `filter-presets.json` lists the functions of each one, in order:
+`op` is the CSS name and `amount` its argument, in degrees for `hue-rotate` and as a factor for the rest. An unknown
+preset is ignored. A `backdrop` has one more, `duotone`, alone: every pixel's grey (0.33 of each channel) picks a
+colour between `#1e1b4b` (black) and `#fbbf24` (white); the other settings are ignored with it.
 
 ### 3.9. Text
 

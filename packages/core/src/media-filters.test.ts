@@ -4,9 +4,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { FILTER_PRESET_CSS, mediaFilterCss, hasMediaFilter } from "./media-filters";
 import { minVersionFor } from "./compatibility";
+
+describe("filter-presets.json of the spec", () => {
+  it("is the table every reader can use, step by step", () => {
+    type Step = { op: string; amount: number };
+    const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "spec", "filter-presets.json"), "utf8")) as Record<string, Step[]>;
+    const css = Object.fromEntries(Object.entries(spec).map(([name, steps]) =>
+      [name, steps.map(({ op, amount }) => `${op}(${amount}${op === "hue-rotate" ? "deg" : ""})`).join(" ")]));
+    expect(css).toEqual(FILTER_PRESET_CSS);
+  });
+});
 
 describe("mediaFilterCss", () => {
   it("returns undefined when all the adjustments are neutral", () => {

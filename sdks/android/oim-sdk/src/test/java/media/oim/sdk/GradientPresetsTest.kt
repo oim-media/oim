@@ -7,6 +7,7 @@ package media.oim.sdk
 
 import media.oim.sdk.parser.OIM_GRADIENT_PRESETS
 import media.oim.sdk.parser.OimBinaryCodec
+import media.oim.sdk.ui.FILTER_PRESET_CSS
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -24,6 +25,18 @@ class GradientPresetsTest {
     fun presetTableMatchesTheSpecCopyOfCore() {
         val spec = JSONObject(File(specDir, "gradient-presets.json").readText())
         assertEquals(spec.toString(), OIM_GRADIENT_PRESETS.toString())
+    }
+
+    @Test
+    fun filterTableMatchesTheSpecCopyOfCore() {
+        val spec = JSONObject(File(specDir, "filter-presets.json").readText())
+        val css = spec.keys().asSequence().associateWith { name ->
+            val ops = spec.getJSONArray(name)
+            (0 until ops.length()).map(ops::getJSONObject).joinToString(" ") {
+                "${it.getString("op")}(${it.get("amount")}${if (it.getString("op") == "hue-rotate") "deg" else ""})"
+            }
+        }
+        assertEquals(css, FILTER_PRESET_CSS)
     }
 
     @Test

@@ -402,11 +402,7 @@ OimPlayerElement.attributeChangedCallback = function (this: any, name: string, o
     // true"- ignored the precedence: `mode` stopped governing as soon as a
     // single attribute was touched once.
     if (this._engine) {
-      const reducedMotion = typeof window !== 'undefined' && window.matchMedia
-        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const mode = resolveMode(this, this._oimOptions || {}, !!reducedMotion);
-      this._engine.disableAnimations = mode.disableAnimations;
-      this._engine.disableActions = mode.disableActions;
+      Object.assign(this._engine, resolveMode(this, this._oimOptions || {}, this._engine._prefersLessMotion()));
       if (this._engine.renderSlots) this._engine.renderSlots();
     }
   } else if (name === 'show-slots' && oldVal !== newVal) {

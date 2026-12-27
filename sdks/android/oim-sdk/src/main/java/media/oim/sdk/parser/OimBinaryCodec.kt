@@ -44,9 +44,7 @@ import media.oim.sdk.model.OimSlotStates
 import media.oim.sdk.model.OimStateAction
 import media.oim.sdk.model.OimSvgPathItem
 import media.oim.sdk.model.OimTextAlign
-import media.oim.sdk.model.OimTextLine
 import media.oim.sdk.model.OimTextMarkStyle
-import media.oim.sdk.model.OimTextRun
 import media.oim.sdk.model.OimVerificationReport
 import media.oim.sdk.model.PngChunkRecord
 import media.oim.sdk.model.ReeditPermission
@@ -1429,8 +1427,7 @@ object OimBinaryCodec {
                         ?.takeIf { it.optBoolean("enabled", false) }?.optInt("lines", 2) ?: 0,
                     dropCapColorHex = textObj?.optJSONObject("dropCap")?.optString("color", "")?.ifBlank { null },
                     dropCapMarginRight = textObj?.optJSONObject("dropCap")?.optDouble("marginRight", 8.0)?.toFloat() ?: 8f,
-                    textDecoration = textObj?.optString("decoration", "")?.ifBlank { null },
-                    textRuns = parseTextRuns(textObj?.optJSONObject("runs"))
+                    textDecoration = textObj?.optString("decoration", "")?.ifBlank { null }
                 ),
                 animation = animSpec,
                 isInteractive = states != null,
@@ -2164,38 +2161,6 @@ object OimBinaryCodec {
                 }
             }
             else -> null
-        }
-    }
-
-    private fun parseTextRuns(obj: JSONObject?): Map<String, OimTextRun> {
-        if (obj == null) return emptyMap()
-        return buildMap {
-            val keys = obj.keys()
-            while (keys.hasNext()) {
-                val lang = keys.next()
-                val runObj = obj.optJSONObject(lang) ?: continue
-                val linesArr = runObj.optJSONArray("lines") ?: continue
-                val lines = buildList {
-                    for (i in 0 until linesArr.length()) {
-                        val l = linesArr.optJSONObject(i) ?: continue
-                        add(
-                            OimTextLine(
-                                text = l.optString("text", ""),
-                                width = l.optDouble("width", 0.0),
-                                yOffset = l.optDouble("yOffset", 0.0)
-                            )
-                        )
-                    }
-                }
-                put(
-                    lang,
-                    OimTextRun(
-                        fontSize = if (runObj.has("fontSize")) runObj.optDouble("fontSize") else null,
-                        lineHeight = if (runObj.has("lineHeight")) runObj.optDouble("lineHeight") else null,
-                        lines = lines
-                    )
-                )
-            }
         }
     }
 

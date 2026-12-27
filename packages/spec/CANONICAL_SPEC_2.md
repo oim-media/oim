@@ -155,7 +155,7 @@ its default; no object carries a switched-off value.
 |---|---|---|---|
 | `oim` | string | yes | Version, section 1.3. |
 | `id` | string 0..128 | no | Document identifier. No `<`, `>`, `"` or control characters. |
-| `name` | string ≤256 | no | Title of the work. |
+| `name` | string ≤256 | no | Title of the work, when its author gives it one. A writer SHOULD NOT put the name of a project or a file here: anyone who has the work can read it. |
 | `description` | map language → string ≤1000 | no | What the whole work shows, for screen readers. |
 | `canvas` | object | yes | `width`, `height`: positive numbers in design pixels. `fills`: array of paints, ≤8, the background (section 3.4). |
 | `languages` | string[] 1..64 | yes | Languages of the document, each 1..16 characters. The first is the default. |
@@ -168,7 +168,7 @@ its default; no object carries a switched-off value.
 | `extensionsRequired` | string[] (each ≤64) | no | Section 3.17. |
 | `extensions` | open map | no | Section 3.17. |
 | `image_hash`, `image_hash_alg`, `signature`, `key_version`, `signed_at` | string | signed files | Section 6. |
-| `timestamp` | string | no | ISO 8601, the time of packaging, written by the signer. Outside the signature (6.3); a reader MUST ignore it. |
+| `timestamp` | string | no | ISO 8601, the time of packaging, written by signers up to 1.52. Outside the signature (6.3); a reader MUST ignore it, and a writer SHOULD NOT write it: `signed_at` is the date that can be trusted. |
 
 Example of a minimal document (unsigned):
 
@@ -327,7 +327,7 @@ The `text` block of a `text` layer:
 | `decoration` | string ≤64 | |
 | `maxWidth` | length | |
 | `marks` | map name → mark | Styles for `{name}…{/name}` spans of `content`; literal braces are doubled (`{{`, `}}`). A mark is `{ color, colorRole, bold, italic, underline, highlight }`; `colorRole` is one of `primary`, `on-primary`, `secondary`, `on-secondary`, `surface`, `on-surface`, `outline`, `accent`, `text-primary`, `text-secondary`, `text-muted`, `text-on-accent`; `highlight` is `{ style: marker \| box \| pill \| underline-thick, color, colorRole, paddingX, paddingY, borderRadius }` (padding and radius 0..64). |
-| `runs` | map language → `{ fontSize, lineHeight, lines: [{ text, width, yOffset }] }` | Precalculated lines (≤500 per language) for readers with no paragraph layout. A reader that lays out text itself ignores them. |
+| `runs` | map language → `{ fontSize, lineHeight, lines: [{ text, width, yOffset }] }` | Precalculated lines (≤500 per language) for readers with no paragraph layout. A reader that lays out text itself ignores them, so a writer SHOULD leave them out unless it knows its reader needs them. |
 | `highlight` | `{ enabled, color, style, paddingX, paddingY, borderRadius }` | Whole-text highlight. |
 | `dropCap` | `{ enabled, lines: 2 \| 3, fontFamily, color, marginRight }` | |
 | `artistic` | `{ preset (≤64), curve: { type: arc \| wave \| arch, amount }, extrusion: { depth ≥0, angle, color, shading } }` | Artistic text. |
@@ -429,8 +429,9 @@ local effect does not run. `disable-actions` removes interactions altogether.
 
 `variables` is `{ modes?, defaults?, values? }`:
 
-- `modes`: map mode name → 1..64 option names (each 1..64 characters). Two modes are meaningful:
-  `palette` (the named palettes) and `language`.
+- `modes`: map mode name → 1..64 option names (each 1..64 characters). `palette` (the named palettes) is the
+  one with a meaning. Files written up to 1.52 also carry `language`, a copy of the root `languages`: a reader
+  MUST ignore it, and a writer SHOULD NOT write it.
 - `defaults`: map mode → option, for example `{ "palette": "dark" }`.
 - `values`: map variable name → a string ≤256 or a number, or a map option → string ≤256 or number.
 

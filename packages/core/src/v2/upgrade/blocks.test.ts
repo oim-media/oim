@@ -638,7 +638,7 @@ describe("variables", () => {
 
   it("named palettes become variables with one value per palette", () => {
     expect(run({}, "geo", { root: { palettes, defaultPalette: "night" } }).document.variables).toEqual({
-      modes: { palette: ["day", "night"], language: ["es", "en"] },
+      modes: { palette: ["day", "night"] },
       defaults: { palette: "night" },
       values: { accent: { day: "#f59e0b", night: "#fbbf24" }, surface: { day: "#fff", night: "#18181b" } },
     });

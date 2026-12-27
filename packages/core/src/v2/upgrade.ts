@@ -143,7 +143,7 @@ export function upgrade(input: unknown): UpgradeResult {
     document.layers = [...document.layers].sort((a, b) => rank(a) - rank(b));
   }
 
-  const variables = convertVariables(ctx, meta, document.languages);
+  const variables = convertVariables(ctx, meta);
   if (variables) document.variables = variables;
 
   const background = canvasFills(ctx, meta);

@@ -51,7 +51,7 @@ describe("effects", () => {
       { type: "blur", radius: 9, enabled: false },
     ];
     expect(layer({ effects }).effects).toEqual([
-      { kind: "shadow", color: "#1F1714", x: 6, y: 6, blur: 0, spread: 0 },
+      { kind: "shadow", color: "#1F1714", x: 6, y: 6, blur: 0 },
       { kind: "glow", radius: 24, color: "#f59e0b", intensity: 50 },
       { kind: "blur", radius: 5 },
       { kind: "color-grade", preset: "cyberpunk", intensity: 40 },

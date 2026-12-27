@@ -11,7 +11,7 @@
 import type { Variables } from "../schema.js";
 import { asObject, type UpgradeContext, type V1Object } from "./context.js";
 
-export function convertVariables(ctx: UpgradeContext, meta: V1Object, languages: string[]): Variables | undefined {
+export function convertVariables(ctx: UpgradeContext, meta: V1Object): Variables | undefined {
   const palettes = asObject(ctx.take(meta, "palettes")) ?? {};
   const preferred = ctx.take(meta, "defaultPalette");
 
@@ -24,7 +24,7 @@ export function convertVariables(ctx: UpgradeContext, meta: V1Object, languages:
       if (typeof color === "string" && color) (values[role] ??= {})[name] = color;
     }
   }
-  const variables: Variables = { modes: { palette: names, language: languages }, values };
+  const variables: Variables = { modes: { palette: names }, values };
   if (typeof preferred === "string" && names.includes(preferred)) variables.defaults = { palette: preferred };
   return variables;
 }

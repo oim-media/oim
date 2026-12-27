@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Contract: four things that no reader uses are no longer written: the list of languages repeated in `variables.modes`, a shadow's `spread` when it is 0, and, by the signer and the editor, `timestamp` and `text.runs`. Files that carry them stay valid and look the same; nothing has to be signed again. The Android SDK no longer reads `runs`, which it never painted.
+
 ## 1.52.6
 
 - Desktop viewer (Tauri): text from a file or from the library can no longer become part of the page: palettes, languages, versions and names are escaped, the window has a content security policy, and the unused permission to read files is gone. Downloads are HTTPS only and stop at 100 MB as they arrive. Files open without blocking the window and travel to it as bytes, not as text; one that cannot be opened now says so.

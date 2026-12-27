@@ -31,6 +31,7 @@ import { applyEntrance, ENTRANCE_MS, entranceFrames } from "./blocks/presets.js"
 import type { EntranceEffect } from "../../core/src/text-effects.js";
 import { bindInteractions, resolveActions, type StateAction } from "./blocks/interactions.js";
 import { applyLoop } from "./blocks/motion.js";
+import { prefersReducedMotion } from "./runtime/device-tier.js";
 import { TRACK_CLASS } from "../../core/src/parallaxCss.js";
 import { REVEAL_DEFAULT, revealFrames } from "../../core/src/reveal.js";
 import { unsupportedUse } from "./coverage.js";
@@ -255,6 +256,9 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   // --- time: every animation is WAAPI or CSS, so play/pause reach them all and no frame loop is left running.
   const still = !!_options.disableAnimations;
   let paused = still || !!_options.paused;
+  // A CSS animation (a moving pattern, an infinite layer) starts once its element is shown, so there is
+  // nothing to pause yet: the player's style sheet leaves a still scene without any.
+  if (still) root.className += " oim-still";
   const timers: TimedTextAnimation[] = [];
   // The text timers of each element, so a repaint of that text (a language change) can replace them.
   const timersOf = new Map<HTMLElement, TimedTextAnimation[]>();
@@ -325,10 +329,11 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   };
   /**
    * The animations that rebuild a text's content in units (timed text, entrances).
-   * They run again whenever the text is repainted, which drops those units.
+   * They run again whenever the text is repainted, which drops those units. A still text has none:
+   * units drop the marks of the words, and typed letters start with no words at all.
    */
   const textAnimationsOf = (layer: Layer) =>
-    animationsOf(layer, "load").filter((a) => isTimedText(a) || isEntrance(a));
+    still ? [] : animationsOf(layer, "load").filter((a) => isTimedText(a) || isEntrance(a));
   const bindTextAnimations = (el: HTMLElement, layer: Layer) => {
     for (const run of timersOf.get(el) ?? []) {
       run.stop();
@@ -543,14 +548,13 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   let destroyed = false;
   const statesDoc = readStates(document);
   if (statesDoc && !_options.disableActions) {
-    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     void import("./blocks/states.js").then(({ bindStates }) => {
       if (destroyed) return;
       statesRun = bindStates(statesDoc, {
         elementOf: (id) => entries.get(id)?.el ?? null,
         len: canvasLen,
         kindOf: (id) => entries.get(id)?.layer.type,
-        still: reduced || !!_options.disableAnimations,
+        still: still || prefersReducedMotion(),
         onState: _options.onState,
       });
       _options.onStatesReady?.();
@@ -588,7 +592,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
         if (keys.length) paintBlocks(el, layer, new Set(keys));
         // The repaint dropped the units a text animation runs on: they run again on the new text,
         // from where the scene is, instead of the text losing its animation or starting it over.
-        if (layer.type !== "text" || still || !textAnimationsOf(layer).length) continue;
+        if (layer.type !== "text" || !textAnimationsOf(layer).length) continue;
         bindTextAnimations(el, layer);
         if (!started) continue;
         const units = (el.getAnimations?.({ subtree: true }) ?? []).filter((run) => (run.effect as KeyframeEffect | null)?.target !== el);

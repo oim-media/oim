@@ -12,6 +12,7 @@ export function getStylesText(): string {
     ':host(.oim-player-paused) { pointer-events: none !important; }',
     ':host(.oim-player-paused[activate-on="hover"]) { pointer-events: auto !important; }',
     ':host(.oim-player-paused) * { animation-play-state: paused !important; transition: none !important; }',
+    '.oim-still * { animation: none !important; }',
     // The entrance fade is exempt: paused at its first frame it is opacity 0,
     // and a player that went quiet before the fade ended (off screen, hidden
     // tab) kept its layers invisible. More specific than the rule above, so

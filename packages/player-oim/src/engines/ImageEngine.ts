@@ -192,11 +192,10 @@ export class ImageEngine extends EngineShell {
     this.allowDynamicColors =
       options.allowDynamicColors !== false && host.getAttribute('allow-dynamic-colors') !== 'false';
     
-    const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The two flags come from `core/modos.ts`, which is the ONLY place where they are decided.
     // Having it here too would mean the player is configured one way when mounted and another
     // way when one of its attributes is changed on the fly.
-    const mode = resolveMode(host as any, options, prefersReducedMotion);
+    const mode = resolveMode(host as any, options, this._prefersLessMotion());
     this.disableAnimations = mode.disableAnimations;
     this.disableActions = mode.disableActions;
     this.dropdownBlur = options.dropdownBlur !== false && host.getAttribute('dropdown-blur') !== 'false';

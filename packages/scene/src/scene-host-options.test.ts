@@ -13,6 +13,7 @@ vi.mock("./blocks/fonts.js", async (real) => ({
   registerEmbeddedFonts: async () => { registered.calls++; },
 }));
 import { mount } from "./index.js";
+import { getStylesText } from "./runtime/styles.js";
 
 const shape = (o: Partial<Layer>): Layer => ({ type: "shape", box: { x: 0, y: 0, width: 100, height: 100 }, geometry: { kind: "rect" }, ...o } as Layer);
 const doc = (layers: Layer[], extra: object = {}): OimDocument =>
@@ -104,6 +105,31 @@ describe("what the host decides", () => {
     runs.length = 0;
     mount(document.createElement("div"), doc([loop]), { paused: true });
     expect(runs[0].currentTime).toBeNull();
+  });
+
+  it("disableAnimations: CSS animations never start, and a text keeps its words and marks", () => {
+    const pattern = shape({ id: "p", fills: [{ kind: "pattern", pattern: { figures: ["●"], motion: { direction: "left", period: 10 } } }] } as unknown as Partial<Layer>);
+    const text = (preset: string) => ({
+      id: preset, type: "text", box: { x: 0, y: 0 }, animations: [{ on: "load", preset, target: "chars" }],
+      text: { content: { en: "All {m}good{/m}" }, marks: { m: { color: "#ff0000" } } },
+    }) as unknown as Layer;
+    const layers = [pattern, text("wave-chars"), text("typewriter"), text("fade-chars")];
+    const container = document.body.appendChild(document.createElement("div"));
+    const still = mount(container, doc(layers), { disableAnimations: true });
+    // The test page computes no animations: the rule that turns them off is what can be seen here.
+    expect(getStylesText()).toContain(".oim-still * { animation: none !important; }");
+    expect(still.elementOf("p")!.closest(".oim-still")).not.toBeNull();
+    for (const { id } of layers.slice(1)) {
+      expect(still.elementOf(id)!.textContent).toBe("All good");
+      expect(still.elementOf(id)!.querySelector<HTMLElement>("span")!.style.color).toBe("#ff0000");
+    }
+    still.destroy();
+
+    // Paused only for now, the same work has them.
+    const paused = mount(container, doc(layers), { paused: true });
+    expect(paused.elementOf("p")!.closest(".oim-still")).toBeNull();
+    expect(paused.elementOf("wave-chars")!.querySelectorAll("span").length).toBeGreaterThan(4);
+    container.remove();
   });
 
   it("registerFonts: false leaves the fonts to the host", () => {

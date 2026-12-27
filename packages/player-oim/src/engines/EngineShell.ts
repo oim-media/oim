@@ -7,7 +7,7 @@
 // The player around the picture: its state, its motion policy and what a screen reader
 // hears. The layers are painted by the scene (`@oim-media/scene`); nothing here paints.
 
-import type { DeviceProfile } from '../../../scene/src/runtime/device-tier.js';
+import { prefersReducedMotion, type DeviceProfile } from '../../../scene/src/runtime/device-tier.js';
 import { a11yNodes, artworkLabel } from '../../../scene/src/runtime/a11y.js';
 import type { Layer, OimDocument } from '../../../core/src/v2/schema.js';
 
@@ -119,13 +119,7 @@ export class EngineShell {
   }
 
   _prefersLessMotion(): boolean {
-    try {
-      return typeof window !== 'undefined'
-        && typeof window.matchMedia === 'function'
-        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch (e) {
-      return false;
-    }
+    return prefersReducedMotion();
   }
 
   /**

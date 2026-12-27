@@ -68,6 +68,7 @@ function listedEffect(ctx: UpgradeContext, value: unknown, defaults: ListDefault
         if (n !== undefined) shadow[key] = key === "blur" ? Math.max(0, n) : n;
       }
       if (!shadow.x) delete shadow.x;
+      if (!shadow.spread) delete shadow.spread;
       return shadow;
     }
     case "glow": {

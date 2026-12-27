@@ -265,18 +265,6 @@ data class OimCornerRadii(
     val bottomStart: OimDimension
 )
 
-data class OimTextLine(
-    val text: String,
-    val width: Double,
-    val yOffset: Double
-)
-
-data class OimTextRun(
-    val fontSize: Double? = null,
-    val lineHeight: Double? = null,
-    val lines: List<OimTextLine> = emptyList()
-)
-
 data class OimEmbeddedFont(
     val family: String,
     val name: String,
@@ -460,8 +448,7 @@ data class OimLayerStyle(
     val imageFill: OimImageFill? = null,
     val artistic: OimArtisticStyle? = null,
     val textMarks: Map<String, OimTextMarkStyle> = emptyMap(),
-    val objectFit: String? = null,
-    val textRuns: Map<String, OimTextRun> = emptyMap()
+    val objectFit: String? = null
 )
 
 data class OimAnimationSpec(

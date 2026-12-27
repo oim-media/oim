@@ -10,11 +10,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+use std::io::Read;
 use std::path::Path;
 use std::sync::Mutex;
+use tauri::ipc::Response;
 use tauri::{Emitter, Manager, State};
 
 const MAX_OIM_FILE_BYTES: u64 = 100 * 1024 * 1024;
+const TOO_BIG: &str = "File exceeds 100 MB safety limit";
 
 struct InitialFile(Mutex<Option<String>>);
 
@@ -31,32 +34,45 @@ fn take_initial_file(state: State<'_, InitialFile>) -> Option<String> {
     state.0.lock().ok().and_then(|mut guard| guard.take())
 }
 
-#[tauri::command]
-fn read_oim_file(path: String) -> Result<Vec<u8>, String> {
-    if !is_allowed_oim_path(&path) {
+/// The bytes reach the window as an ArrayBuffer (a `Vec<u8>` would travel as JSON text, four times the size),
+/// and off the main thread, so the window never waits for the disk.
+#[tauri::command(async)]
+fn read_oim_file(path: String) -> Result<Response, String> {
+    read_checked(&path).map(Response::new)
+}
+
+fn read_checked(path: &str) -> Result<Vec<u8>, String> {
+    if !is_allowed_oim_path(path) {
         return Err("Unsupported file extension (expected .oim or .png)".into());
     }
-    let meta = std::fs::metadata(&path).map_err(|e| format!("Cannot read file metadata: {e}"))?;
+    let meta = std::fs::metadata(path).map_err(|e| format!("Cannot read file metadata: {e}"))?;
     if !meta.is_file() {
         return Err("Path is not a regular file".into());
     }
     if meta.len() > MAX_OIM_FILE_BYTES {
-        return Err("File exceeds 100 MB safety limit".into());
+        return Err(TOO_BIG.into());
     }
-    std::fs::read(&path).map_err(|e| format!("Cannot read file bytes: {e}"))
+    let file = std::fs::File::open(path).map_err(|e| format!("Cannot open file: {e}"))?;
+    let mut bytes = Vec::with_capacity(meta.len() as usize);
+    // It may grow after it was measured.
+    file.take(MAX_OIM_FILE_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("Cannot read file bytes: {e}"))?;
+    if bytes.len() as u64 > MAX_OIM_FILE_BYTES {
+        return Err(TOO_BIG.into());
+    }
+    Ok(bytes)
 }
 
 #[tauri::command]
-async fn read_remote_oim_file(url: String) -> Result<Vec<u8>, String> {
-    if !url.starts_with("https://") && !url.starts_with("http://") {
-        return Err("Only HTTP/HTTPS URLs are allowed".into());
-    }
+async fn read_remote_oim_file(url: String) -> Result<Response, String> {
     let client = reqwest::Client::builder()
+        .https_only(true)
         .timeout(std::time::Duration::from_secs(30))
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {e}"))?;
 
-    let res = client
+    let mut res = client
         .get(&url)
         .send()
         .await
@@ -66,18 +82,23 @@ async fn read_remote_oim_file(url: String) -> Result<Vec<u8>, String> {
         return Err(format!("Remote server returned HTTP {}", res.status()));
     }
 
-    let bytes = res
-        .bytes()
-        .await
-        .map_err(|e| format!("Failed to read response body: {e}"))?;
-
-    if bytes.len() > 100 * 1024 * 1024 {
-        return Err("Remote file exceeds 100 MB limit".into());
+    if res.content_length().is_some_and(|n| n > MAX_OIM_FILE_BYTES) {
+        return Err(TOO_BIG.into());
     }
-
-    Ok(bytes.to_vec())
+    let mut bytes = Vec::new();
+    // Counted as it arrives: the server may not say its size, or lie.
+    while let Some(chunk) = res
+        .chunk()
+        .await
+        .map_err(|e| format!("Failed to read response body: {e}"))?
+    {
+        if (bytes.len() + chunk.len()) as u64 > MAX_OIM_FILE_BYTES {
+            return Err(TOO_BIG.into());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(Response::new(bytes))
 }
-
 
 #[tauri::command]
 async fn set_window_fullscreen(window: tauri::WebviewWindow, fullscreen: bool) -> Result<bool, String> {
@@ -130,7 +151,6 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
             take_initial_file,
             read_oim_file,
@@ -156,10 +176,10 @@ mod tests {
 
     #[test]
     fn read_oim_file_rejects_disallowed_extension_and_missing_files() {
-        let err = read_oim_file("notes.txt".into()).unwrap_err();
+        let err = read_checked("notes.txt").unwrap_err();
         assert!(err.contains("Unsupported file extension"));
 
-        let missing = read_oim_file("nonexistent-test-vector.oim.png".into()).unwrap_err();
+        let missing = read_checked("nonexistent-test-vector.oim.png").unwrap_err();
         assert!(missing.contains("Cannot read file metadata"));
     }
 
@@ -168,8 +188,14 @@ mod tests {
         let icon_path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("icons")
             .join("32x32.png");
-        let bytes = read_oim_file(icon_path.to_string_lossy().into_owned())
+        let bytes = read_checked(&icon_path.to_string_lossy())
             .expect("should read valid .png file");
         assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+
+    #[test]
+    fn remote_files_come_only_over_https() {
+        let r = tauri::async_runtime::block_on(read_remote_oim_file("http://127.0.0.1:9/a.oim.png".into()));
+        assert!(r.err().is_some_and(|e| e.contains("HTTP request failed")));
     }
 }

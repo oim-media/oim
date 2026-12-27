@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { esc } from "./escape.js";
 import {
   iconCheck,
   iconChevronDown,
@@ -444,7 +445,7 @@ export class FloatingToolbar {
           white-space: nowrap;
           min-width: 0;
           max-width: 140px;
-        " title="${fileName}">${compactTitle}</span>
+        " title="${esc(fileName)}">${esc(compactTitle)}</span>
 
 
 
@@ -614,7 +615,7 @@ export class FloatingToolbar {
               ${this.t("Ajustes", "Settings")}
             </span>
             <span style="font-family: ui-monospace, monospace; font-size: 10px; color: #71717a;">
-              ${s.slotsCount} ${this.t("slots", "slots")}
+              ${s.slotsCount} ${this.t("capas", "layers")}
             </span>
           </div>
 
@@ -686,7 +687,7 @@ export class FloatingToolbar {
                     .map((l) => {
                       const active = l.toLowerCase() === this.selectedLang.toLowerCase();
                       return `
-                      <button class="insp-lang-opt" type="button" data-lang="${l.toLowerCase()}" style="
+                      <button class="insp-lang-opt" type="button" data-lang="${esc(l.toLowerCase())}" style="
                         padding: 3px 9px;
                         border-radius: 5px;
                         font-size: 11px;
@@ -696,7 +697,7 @@ export class FloatingToolbar {
                         color: ${active ? "#09090b" : "#d4d4d8"};
                         cursor: pointer;
                         transition: background 0.12s ease, color 0.12s ease;
-                      ">${l.toUpperCase()}</button>
+                      ">${esc(l.toUpperCase())}</button>
                     `;
                     })
                     .join("")}
@@ -741,7 +742,7 @@ export class FloatingToolbar {
                       `
                           : "";
                       return `
-                      <button class="insp-palette-card" type="button" data-palette-id="${p.id}" style="
+                      <button class="insp-palette-card" type="button" data-palette-id="${esc(p.id)}" style="
                         padding: 5px 6px;
                         border-radius: 6px;
                         border: 1px solid ${active ? "#ffffff" : "rgba(255, 255, 255, 0.08)"};
@@ -760,7 +761,7 @@ export class FloatingToolbar {
                           overflow: hidden;
                           text-overflow: ellipsis;
                           white-space: nowrap;
-                        ">${this.t(p.name[0], p.name[1])}</span>
+                        ">${esc(this.t(p.name[0], p.name[1]))}</span>
                       </button>
                     `;
                     })
@@ -840,7 +841,7 @@ export class FloatingToolbar {
           <span style="font-size: 11px; font-weight: 700; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.06em;">
             ${this.t("Ficha Técnica", "Technical Specs")}
           </span>
-          <span style="font-family: ui-monospace, monospace; font-size: 10px; color: #71717a;">v${s.schemaVersion}</span>
+          <span style="font-family: ui-monospace, monospace; font-size: 10px; color: #71717a;">${s.schemaVersion ? `v${esc(s.schemaVersion)}` : ""}</span>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 9px; font-size: 11px;">
@@ -856,8 +857,8 @@ export class FloatingToolbar {
           }
           <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px;">
             <span style="color: #71717a; flex-shrink: 0;">${this.t("Archivo", "File")}</span>
-            <span style="color: #f4f4f5; font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;" title="${s.fileName}">
-              ${s.fileName}
+            <span style="color: #f4f4f5; font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;" title="${esc(s.fileName)}">
+              ${esc(s.fileName)}
             </span>
           </div>
 
@@ -868,12 +869,13 @@ export class FloatingToolbar {
 
           <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px;">
             <span style="color: #71717a; flex-shrink: 0;">${this.t("Resolución", "Dimensions")}</span>
-            <span style="color: #f4f4f5;">${s.dimensionsLabel}</span>
+            <span style="color: #f4f4f5;">${esc(s.dimensionsLabel)}</span>
           </div>
 
+          ${s.schemaVersion ? `
           <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px;">
             <span style="color: #71717a; flex-shrink: 0;">${this.t("Esquema OIM", "OIM Schema")}</span>
-            <span style="color: #f4f4f5; font-family: ui-monospace, monospace;">v${s.schemaVersion}</span>
+            <span style="color: #f4f4f5; font-family: ui-monospace, monospace;">v${esc(s.schemaVersion)}</span>
           </div>
 
           <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px;">
@@ -885,6 +887,7 @@ export class FloatingToolbar {
               ${reeditLabel}
             </span>
           </div>
+          ` : ""}
 
           <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px;">
             <span style="color: #71717a; flex-shrink: 0;">${this.t("Firma", "Signature")}</span>
@@ -904,7 +907,7 @@ export class FloatingToolbar {
                   .map(
                     ([type, count]) => `
                   <span style="padding: 2px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.05); color: #d4d4d8; font-size: 10px; font-family: ui-monospace, monospace;">
-                    ${type.toUpperCase()} <strong style="color: #ffffff;">${count}</strong>
+                    ${esc(type.toUpperCase())} <strong style="color: #ffffff;">${count}</strong>
                   </span>
                 `
                   )
@@ -1032,7 +1035,7 @@ export class FloatingToolbar {
           transition: background 0.12s ease;
         ">
           <span style="display: flex; align-items: center; color: #a1a1aa;">${iconGlobe}</span>
-          <span style="letter-spacing: 0.03em;">${this.selectedLang.toUpperCase()}</span>
+          <span style="letter-spacing: 0.03em;">${esc(this.selectedLang.toUpperCase())}</span>
           <span style="display: flex; align-items: center; color: #71717a;">${iconChevronDown}</span>
         </button>
 
@@ -1058,7 +1061,7 @@ export class FloatingToolbar {
             .map((l) => {
               const isSelected = l.toLowerCase() === this.selectedLang.toLowerCase();
               return `
-              <button class="lang-opt" type="button" data-lang="${l.toLowerCase()}" style="
+              <button class="lang-opt" type="button" data-lang="${esc(l.toLowerCase())}" style="
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -1074,7 +1077,7 @@ export class FloatingToolbar {
                 text-align: left;
                 width: 100%;
               ">
-                <span>${l.toUpperCase()}</span>
+                <span>${esc(l.toUpperCase())}</span>
                 <span style="display: flex; align-items: center; opacity: ${isSelected ? "1" : "0"};">
                   ${iconCheck}
                 </span>
@@ -1127,7 +1130,7 @@ export class FloatingToolbar {
           transition: background 0.12s ease;
         ">
           <span style="display: flex; align-items: center; color: #a1a1aa;">${iconPalette}</span>
-          <span style="max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${activePaletteLabel}</span>
+          <span style="max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${esc(activePaletteLabel)}</span>
           <span style="display: flex; align-items: center; color: #71717a;">${iconChevronDown}</span>
         </button>
 
@@ -1154,7 +1157,7 @@ export class FloatingToolbar {
               const isSelected = p.id === this.activePaletteId;
               const rawName = p.id === "original" ? "" : p.id.startsWith("author:") ? p.id.slice("author:".length) : p.id;
               return `
-              <button class="palette-opt" type="button" data-palette="${rawName}" data-palette-id="${p.id}" style="
+              <button class="palette-opt" type="button" data-palette="${esc(rawName)}" data-palette-id="${esc(p.id)}" style="
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -1170,7 +1173,7 @@ export class FloatingToolbar {
                 width: 100%;
                 text-align: left;
               ">
-                <span>${this.t(p.name[0], p.name[1])}</span>
+                <span>${esc(this.t(p.name[0], p.name[1]))}</span>
                 <span style="display: flex; align-items: center; opacity: ${isSelected ? "1" : "0"};">
                   ${iconCheck}
                 </span>

@@ -28,9 +28,12 @@ describe("package versions follow the contract", () => {
       true,
     ]);
     expect(tauriConf.version).toBe(contract);
-    // Tauri v2's asset handler injects a style-src nonce when `csp` is non-null,
-    // which makes WebView2 ignore `'unsafe-inline'` and block `<oim-player>` styles.
-    expect(tauriConf.app?.security?.csp).toBeNull();
+    // Tauri v2 injects a style-src nonce, which makes WebView2 ignore `'unsafe-inline'`
+    // and block `<oim-player>` styles, unless it is told to leave style-src alone.
+    const { csp, dangerousDisableAssetCspModification } = tauriConf.app.security;
+    expect(csp["script-src"]).toBe("'self'");
+    expect(csp["style-src"]).toContain("'unsafe-inline'");
+    expect(dangerousDisableAssetCspModification).toEqual(["style-src"]);
     expect(cargoVersion).toBe(contract);
   });
 

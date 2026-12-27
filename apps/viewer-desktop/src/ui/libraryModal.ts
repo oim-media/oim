@@ -6,6 +6,7 @@ import "@oim-media/player-oim";
  */
 
 import { iconClose, iconSearch } from "./icons.js";
+import { esc } from "./escape.js";
 import type { UiLang } from "./dropzone.js";
 import {
   type ShowcaseItem,
@@ -39,6 +40,11 @@ function repartirEnColumnas(items: ShowcaseItem[], numCols: number): ShowcaseIte
   }
   return columns;
 }
+
+const LOADING_VEIL = `
+  <div class="card-loading" style="position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.65);">
+    <div style="width: 20px; height: 20px; border: 2px solid rgba(255, 255, 255, 0.2); border-top-color: #ffffff; border-radius: 50%; animation: lib-spin 0.6s linear infinite;"></div>
+  </div>`;
 
 export class LibraryModal {
   private container: HTMLElement;
@@ -465,11 +471,10 @@ export class LibraryModal {
           <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
             ${col
               .map((item) => {
-                const isLoadingThis = this.activeLoadingId === item.id;
-                const ratio = item.aspect_ratio || "1/1";
+                const ratio = /^[\d.]+\s*\/\s*[\d.]+$/.test(item.aspect_ratio) ? item.aspect_ratio : "1/1";
 
                 return `
-                  <div class="library-card" data-id="${item.id}" role="button" tabindex="0" style="
+                  <div class="library-card" data-id="${esc(item.id)}" role="button" tabindex="0" style="
                     position: relative;
                     width: 100%;
                     aspect-ratio: ${ratio};
@@ -494,13 +499,12 @@ export class LibraryModal {
 
                     <!-- Optimized flattened thumbnail with natural aspect ratio -->
                     <img
-                      src="${item.thumbnail_url || item.media_url}"
+                      src="${esc(item.thumbnail_url || item.media_url)}"
+                      data-full="${esc(item.media_url)}"
                       alt=""
                       loading="lazy"
                       decoding="async"
                       draggable="false"
-                      onload="this.style.opacity = '1'; const s = this.previousElementSibling; if (s) s.style.opacity = '0';"
-                      onerror="if (this.src !== '${item.media_url}') { this.src = '${item.media_url}'; } else { const s = this.previousElementSibling; if (s) s.style.opacity = '0'; }"
                       style="
                         position: absolute;
                         inset: 0;
@@ -538,31 +542,6 @@ export class LibraryModal {
                         letter-spacing: -0.01em;
                       ">${this.t("Abrir", "Open")}</span>
                     </div>
-
-                    ${
-                      isLoadingThis
-                        ? `
-                      <div style="
-                        position: absolute;
-                        inset: 0;
-                        background: rgba(0, 0, 0, 0.65);
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        z-index: 10;
-                      ">
-                        <div style="
-                          width: 20px;
-                          height: 20px;
-                          border: 2px solid rgba(255, 255, 255, 0.2);
-                          border-top-color: #ffffff;
-                          border-radius: 50%;
-                          animation: lib-spin 0.6s linear infinite;
-                        "></div>
-                      </div>
-                    `
-                        : ""
-                    }
                   </div>
                 `;
               })
@@ -613,7 +592,7 @@ export class LibraryModal {
         if (!item) return;
 
         this.activeLoadingId = id;
-        this.renderBody();
+        card.insertAdjacentHTML("beforeend", LOADING_VEIL);
 
         try {
           const bytes = await this.client.fetchOimBytes(item.media_url);
@@ -625,21 +604,22 @@ export class LibraryModal {
           alert(this.t("No se pudo cargar la obra seleccionada.", "Could not load selected artwork."));
         } finally {
           this.activeLoadingId = null;
+          card.querySelector(".card-loading")?.remove();
         }
       };
 
-      card.addEventListener("mouseenter", () => {
-        const player = card.querySelector("oim-player") as (HTMLElement & { play?: () => void }) | null;
-        if (player && typeof player.play === "function") {
-          player.play();
-        }
+      const img = card.querySelector("img");
+      const skeleton = card.querySelector<HTMLElement>(".skeleton-placeholder");
+      img?.addEventListener("load", () => {
+        img.style.opacity = "1";
+        if (skeleton) skeleton.style.opacity = "0";
       });
-      card.addEventListener("mouseleave", () => {
-        const player = card.querySelector("oim-player") as (HTMLElement & { pause?: () => void }) | null;
-        if (player && typeof player.pause === "function") {
-          player.pause();
-        }
+      img?.addEventListener("error", () => {
+        const full = img.dataset.full;
+        if (full && img.getAttribute("src") !== full) img.src = full;
+        else if (skeleton) skeleton.style.opacity = "0";
       });
+
       card.addEventListener("click", () => void clickHandler());
       card.addEventListener("keydown", (e: Event) => {
         if ((e as KeyboardEvent).key === "Enter") {

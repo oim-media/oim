@@ -39,7 +39,7 @@ describe("contract 1.22.0: reveal, trigger and play", () => {
     expect(styleSchema.safeParse({ width: "10cqw" }).success).toBe(true);
   });
 
-  it("contract is 1.52.5", () => {
-    expect(CONTRACT_VERSION).toBe("1.52.5");
+  it("contract is 1.52.6", () => {
+    expect(CONTRACT_VERSION).toBe("1.52.6");
   });
 });

@@ -2,7 +2,7 @@
   "name": "@oim-media/viewer-desktop",
   "license": "Apache-2.0",
   "private": true,
-  "version": "1.52.5",
+  "version": "1.52.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,8 +16,7 @@
     "@oim-media/core": "workspace:*",
     "@oim-media/player-oim": "workspace:*",
     "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-dialog": "^2.9.0",
-    "@tauri-apps/plugin-fs": "^2.8.0"
+    "@tauri-apps/plugin-dialog": "^2.9.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",

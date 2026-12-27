@@ -21,7 +21,7 @@ export function palettesOf(variables: Variables | undefined): Record<string, Rec
   const palettes: Record<string, Record<string, string>> = Object.fromEntries(names.map((name) => [name, {}]));
   for (const [role, byPalette] of Object.entries(variables.values ?? {})) {
     for (const [name, color] of Object.entries(byPalette as Record<string, unknown>)) {
-      if (palettes[name] && typeof color === "string") palettes[name][role] = color;
+      if (names.includes(name) && typeof color === "string") palettes[name][role] = color;
     }
   }
   return palettes;

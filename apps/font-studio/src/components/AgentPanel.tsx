@@ -88,7 +88,7 @@ export function AgentPanel({ project, origins, steps, canUndo, locale, strings, 
                     type="button"
                     onClick={onUndo}
                     disabled={!canUndo}
-                    className="min-h-11 shrink-0 font-medium underline underline-offset-2 hover:opacity-80 disabled:opacity-40 md:min-h-0"
+                    className="-my-2 min-h-11 shrink-0 font-medium underline underline-offset-2 hover:opacity-80 disabled:opacity-40 md:my-0 md:min-h-0"
                   >
                     {t.undoStep}
                   </button>

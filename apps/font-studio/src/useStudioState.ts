@@ -10,6 +10,7 @@ import {
   MAX_PROOF_TEXT_LENGTH,
   type StudioDocument,
   type WeightKey,
+  unusedGlyphs,
 } from './document';
 import type { EngineExecutor } from './engine-client';
 import type { ExportFamilyInput, ExportFamilyResult } from './export-pipeline';
@@ -347,10 +348,13 @@ export function useStudioState({
       ? livePreview.validation
       : history?.present.validations[activeWeight] ?? EMPTY_VALIDATION;
 
-  const allIssues = useMemo(
-    () => [...activeValidation.errors, ...activeValidation.warnings],
-    [activeValidation]
-  );
+  const allIssues = useMemo(() => {
+    const { errors, warnings } = activeValidation;
+    // Errors always show: they stop the export.
+    if (!activeProject || warnings.length === 0) return [...errors, ...warnings];
+    const unused = unusedGlyphs(activeProject);
+    return [...errors, ...warnings.filter((w) => !unused.has(w.glyph))];
+  }, [activeValidation, activeProject]);
 
   const handEditedCount = useMemo(
     () =>

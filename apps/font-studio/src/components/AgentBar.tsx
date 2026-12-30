@@ -39,8 +39,8 @@ export function AgentBar({ working, title, detail, time, actions = [] }: AgentBa
       className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] px-3 py-1.5 text-[13px] md:flex-nowrap md:px-5"
     >
       <AgentMark size={24} working={working} />
-      {/* On a phone the buttons go below: next to them the text would have no room. */}
-      <p className="flex min-w-0 flex-1 basis-[calc(100%-44px)] flex-col md:basis-0 md:flex-row md:items-baseline md:gap-2">
+      {/* On a phone a long button goes below: next to it the text would have no room. */}
+      <p className="flex min-w-0 flex-1 basis-48 flex-col md:basis-0 md:flex-row md:items-baseline md:gap-2">
         <span role="status" className="min-w-0 md:truncate">
           <span className="font-semibold text-[var(--ui-fg)]">{title}</span>
           {detail && <span className="ml-2 text-[var(--ui-fg-secondary)]">{detail}</span>}

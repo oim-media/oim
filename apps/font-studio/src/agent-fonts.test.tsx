@@ -9,7 +9,7 @@ import type { DesignLetter } from '@oim-media/font-studio';
 import App from './App';
 import { compileAgentDraft, diffDrafts, startOf, type AgentDraft } from './agent-draft';
 import { agentFontsClient, type AgentFontsClient, type AgentFontsFailure } from './agent-fonts-client';
-import { createStudioDocument } from './document';
+import { createStudioDocument, unusedGlyphs } from './document';
 import { executeEngineRequest } from './engine.worker';
 import { getStrings } from './i18n';
 import { parseStudioDocumentFile, serializeStudioDocument } from './project-file';
@@ -103,6 +103,15 @@ afterEach(() => {
 });
 
 describe('what a draft holds', () => {
+  it('leaves the small letters of a font of capitals out of the warnings, and keeps its accents', () => {
+    const project = compileAgentDraft(draftOf([drawn('A')])).document.weights[400];
+    const unused = unusedGlyphs(project);
+    expect(unused).toContain('b');
+    for (const name of ['A', 'Aacute', '.notdef', ...(project.glyphs.Aacute!.components ?? []).map((c) => c.glyph)]) {
+      expect(unused).not.toContain(name);
+    }
+  });
+
   it('tells the letters made, the ones built from them and the ones still to make', () => {
     const { document: doc, origins } = compileAgentDraft(draftOf([drawn('N'), drawn('A')]));
     const { made, followers, pending } = origins[400]!;
@@ -307,6 +316,18 @@ describe('following an agent', () => {
     const { lists } = state;
     await tick(POLL_IDLE_MS * 3);
     expect(state.lists).toBe(lists);
+  });
+
+  it('does not say that the agent is working once the session ends', async () => {
+    const { client, state } = account(draftOf([drawn('H')]));
+    window.history.replaceState(null, '', `/?draft=${ID}`);
+    await start(client);
+    await waitFor(() => expect(bar().getByText('Un agente está trabajando')).toBeTruthy());
+    state.failure = 'signed-out';
+    await tick(POLL_ACTIVE_MS);
+    expect(bar().getByText(/Tu sesión terminó/)).toBeTruthy();
+    expect(bar().queryByText('Un agente está trabajando')).toBeNull();
+    expect(bar().queryByText(/hace/)).toBeNull();
   });
 
   it('keeps what it shows if it cannot read a later step', async () => {

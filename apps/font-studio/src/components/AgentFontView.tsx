@@ -98,7 +98,9 @@ export function AgentFontView({
 
   const canUndo = Boolean(history?.past.length) && !busy && !gone;
   const canRedo = Boolean(history?.future.length) && !busy && !gone;
-  const working = Boolean(font?.working) && !gone;
+  const signedOut = notice === 'signed-out';
+  // Without a session nobody knows what the agent is doing.
+  const working = Boolean(font?.working) && !gone && !signedOut;
   const lastLine = step?.changes ? stepLines(step, false, locale, strings)[0] : undefined;
 
   const openCopy = async () => {
@@ -145,13 +147,23 @@ export function AgentFontView({
 
       <AgentBar
         working={working}
-        title={gone ? t.gone : working ? t.working : t.idle}
+        title={gone ? t.gone : signedOut ? t.notices['signed-out'] : working ? t.working : t.idle}
         detail={
-          copyFailed ? t.copyFailed : notice ? t.notices[notice] : gone ? undefined : working ? lastLine : t.idleDetail
+          copyFailed
+            ? t.copyFailed
+            : signedOut
+              ? undefined
+              : notice
+                ? t.notices[notice]
+                : gone
+                  ? undefined
+                  : working
+                    ? lastLine
+                    : t.idleDetail
         }
-        time={font && !gone && (working || !notice) ? t.ago((Date.now() - font.changedAt) / 1000) : undefined}
+        time={font && !gone && !notice && !copyFailed ? t.ago((Date.now() - font.changedAt) / 1000) : undefined}
         actions={[
-          ...(notice === 'signed-out' ? [{ label: t.signIn, onClick: () => window.location.reload() }] : []),
+          ...(signedOut ? [{ label: t.signIn, onClick: () => window.location.reload() }] : []),
           ...(step ? [{ label: t.openCopy, onClick: () => void openCopy() }] : []),
           ...(gone ? [{ label: t.backToMine, onClick: agents.close }] : []),
         ]}

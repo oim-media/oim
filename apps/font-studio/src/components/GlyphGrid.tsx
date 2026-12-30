@@ -92,7 +92,10 @@ export const GlyphGrid = memo(function GlyphGrid({
   }, [highlightedGlyph]);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[var(--ui-bg)] px-4 py-4 pb-56 md:px-6 md:py-5 md:pb-8">
+    // On a phone the panel covers the end of the list; the agent's one is taller and does not fold.
+    <div
+      className={`flex-1 overflow-y-auto bg-[var(--ui-bg)] px-4 py-4 ${pending ? 'pb-[48vh]' : 'pb-56'} md:px-6 md:py-5 md:pb-8`}
+    >
       <div className="space-y-5">
         {sections.map((section) => (
           <section key={section.id} aria-label={strings.sections[section.id]}>

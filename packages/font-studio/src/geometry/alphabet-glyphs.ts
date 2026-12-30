@@ -632,6 +632,8 @@ function buildContinuousJ(env: Env): BuiltGlyph {
   const yTermIn = yTermOut + H * 0.12;
   const midX = W * 0.44;
   const yBotIn = Math.round(H * 0.96 - ov);
+  // From stems of 135 a fixed handle passes midX and the curve doubles back in a notch, so it stays to the left of it.
+  const xBotHandle = Math.min(xTermIn + 46, midX - 9 - Math.max(0, V - 124) * 0.25);
 
   const pb = new PathBuilder();
   pb.M(xTermOut, yTermOut);
@@ -648,7 +650,7 @@ function buildContinuousJ(env: Env): BuiltGlyph {
   }
   pb.L(stemX, yCurveTop);
   pb.C(stemX, yBotIn + (yCurveTop - yBotIn) * 0.26, midX + (stemX - midX) * 0.6, yBotIn, midX, yBotIn);
-  pb.C(xTermIn + 46, yBotIn, xTermIn, yBotIn + (yTermIn - yBotIn) * 0.42, xTermIn, yTermIn);
+  pb.C(xBotHandle, yBotIn, xTermIn, yBotIn + (yTermIn - yBotIn) * 0.42, xTermIn, yTermIn);
   return finishDirect('J', [pb.close('ccw')], env);
 }
 

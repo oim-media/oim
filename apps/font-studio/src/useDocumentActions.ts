@@ -265,10 +265,9 @@ export function useDocumentActions({
     [commitDocumentState, historyRef]
   );
 
-  const onImportProjectBytes = useCallback(
-    async (raw: Uint8Array | string): Promise<void> => {
-      // Strictly validate untrusted file BEFORE touching the currently open document
-      const parsed = parseStudioDocumentFile(raw);
+  /** Opens a copy of `parsed` as one more document of this browser. */
+  const onOpenCopy = useCallback(
+    async (parsed: StudioDocument): Promise<void> => {
       await persistence.flushPendingSave();
       const existing = await persistence.storage.list();
       const uniqueFamily = makeUniqueFamilyName(
@@ -305,6 +304,12 @@ export function useDocumentActions({
       persistence,
       validateInWorker,
     ]
+  );
+
+  const onImportProjectBytes = useCallback(
+    // Strictly validate untrusted file BEFORE touching the currently open document
+    async (raw: Uint8Array | string): Promise<void> => onOpenCopy(parseStudioDocumentFile(raw)),
+    [onOpenCopy]
   );
 
   const onDeleteDocument = useCallback(
@@ -349,6 +354,7 @@ export function useDocumentActions({
     onCreateDocument,
     onRenameFamily,
     onUpdateExportMeta,
+    onOpenCopy,
     onImportProjectBytes,
     onDeleteDocument,
   };

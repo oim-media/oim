@@ -5,6 +5,8 @@
  */
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ControlsPanel } from './components/ControlsPanel';
+import { AgentFontView } from './components/AgentFontView';
+import { AgentBar } from './components/AgentBar';
 import { AboutDialog } from './components/AboutDialog';
 import { ExportDialog } from './components/ExportDialog';
 import { GlyphEditorView } from './components/GlyphEditorView';
@@ -27,9 +29,12 @@ import {
   toggleUiTheme,
   type UiTheme,
 } from './theme';
+import type { AgentFontsClient } from './agent-fonts-client';
+import { useAgentFonts } from './useAgentFonts';
 import { useStudioState, type StudioStateOptions } from './useStudioState';
 
-export interface AppProps extends StudioStateOptions {
+export interface AppProps extends Omit<StudioStateOptions, 'undoKeysPausedRef'> {
+  agentFontsClient?: AgentFontsClient;
   locale?: Locale;
   initialTheme?: UiTheme;
   /** Optional download interceptor for tests; defaults to browser Blob download. */
@@ -56,6 +61,7 @@ export default function App({
   locale: localeProp,
   initialTheme,
   onDownloadFile,
+  agentFontsClient,
   ...stateOptions
 }: AppProps) {
   const locale = localeProp ?? detectLocale();
@@ -70,7 +76,10 @@ export default function App({
   const [fileError, setFileError] = useState<string | null>(null);
   const warningsRef = useRef<HTMLDivElement | null>(null);
 
-  const studio = useStudioState(stateOptions);
+  const undoKeysPausedRef = useRef(false);
+  const studio = useStudioState({ ...stateOptions, undoKeysPausedRef });
+  const agents = useAgentFonts({ client: agentFontsClient, run: studio.runApart });
+  undoKeysPausedRef.current = agents.view !== null;
   const deferredGridProject = useDeferredValue(studio.activeProject);
   const downloadFile = onDownloadFile ?? triggerBrowserDownload;
 
@@ -159,6 +168,43 @@ export default function App({
     );
   }
 
+  const closeDialogsAndShowAgentFont = (id: string) => {
+    setEditingGlyph(null);
+    setFileError(null);
+    setExportOpen(false);
+    agents.open(id);
+  };
+
+  if (agents.view) {
+    return (
+      <AgentFontView
+        agents={agents}
+        theme={theme}
+        locale={locale}
+        strings={strings}
+        proofSize={proofSize}
+        savedList={studio.savedList}
+        aboutOpen={aboutOpen}
+        onAboutOpenChange={setAboutOpen}
+        onProofSizeChange={setProofSize}
+        onToggleTheme={handleToggleTheme}
+        onOpenCopy={studio.onOpenCopy}
+        onSelectDocument={(id) => {
+          void studio.onSelectDocument(id);
+          agents.close();
+        }}
+        onCreateDocument={() => {
+          studio.onCreateDocument();
+          agents.close();
+        }}
+        onOpenProjectFile={(file) => {
+          agents.close();
+          void handleOpenProjectFile(file);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--ui-bg)] text-[var(--ui-fg)]">
       <TopBar
@@ -203,7 +249,35 @@ export default function App({
           });
         }}
         onOpenExport={() => setExportOpen(true)}
+        agentFonts={agents.fonts}
+        onSelectAgentFont={closeDialogsAndShowAgentFont}
       />
+
+      {agents.notice === 'signed-out' || agents.notice === 'not-found' ? (
+        <AgentBar
+          working={false}
+          title={strings.agent.notices[agents.notice]}
+          actions={
+            agents.notice === 'signed-out'
+              ? [{ label: strings.agent.signIn, onClick: () => window.location.reload() }]
+              : [{ label: strings.close, onClick: agents.dismissNotice }]
+          }
+        />
+      ) : (
+        agents.elsewhere && (
+          <AgentBar
+            working
+            title={strings.agent.elsewhere(agents.elsewhere.family)}
+            time={strings.agent.ago((Date.now() - agents.elsewhere.changedAt) / 1000)}
+            actions={[
+              {
+                label: strings.agent.view,
+                onClick: () => closeDialogsAndShowAgentFont(agents.elsewhere!.id),
+              },
+            ]}
+          />
+        )
+      )}
 
       {fileError && (
         <div

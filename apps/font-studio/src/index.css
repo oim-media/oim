@@ -25,6 +25,7 @@
   --ui-active-bg: #ffffff;
   --ui-pill-track: #f1f1f2;
   --ui-hand-dot: #2563eb;
+  --ui-agent: #3f7f6d;
   --ui-neighbor-fill: #d4d4d8;
   --ui-glyph-fill: rgba(17, 17, 17, 0.14);
   --ui-warn-border: #d97706;
@@ -57,6 +58,7 @@
   --ui-active-bg: #292929;
   --ui-pill-track: #202020;
   --ui-hand-dot: #60a5fa;
+  --ui-agent: #5fa38f;
   --ui-neighbor-fill: #3f3f46;
   --ui-glyph-fill: rgba(245, 245, 245, 0.16);
   --ui-warn-border: #f59e0b;
@@ -240,4 +242,25 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--ui-scroll-thumb-hover);
+}
+
+/* The agent's mark: the same earthy colours as in OIM Studio. It turns only while the agent works. */
+.agent-mark {
+  background: conic-gradient(#d9825b, #e0b04f, #5fa38f, #5a82c9, #9b6fb8, #d9825b);
+}
+
+.agent-mark-working {
+  animation: agent-turn 6s linear infinite;
+}
+
+@keyframes agent-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-mark-working {
+    animation: none;
+  }
 }

@@ -8,6 +8,8 @@ import { ChevronDown, Download, FolderOpen, Info, Plus, Trash2 } from 'lucide-re
 import { MAX_FAMILY_NAME_LENGTH } from '../document';
 import type { StudioStrings } from '../i18n';
 import type { DocumentSummary } from '../storage';
+import type { AgentFont } from '../useAgentFonts';
+import { AgentMark } from './AgentBar';
 
 export interface FamilyMenuProps {
   family: string;
@@ -21,6 +23,10 @@ export interface FamilyMenuProps {
   onSaveCopy: () => void;
   onOpenProjectFile: (file: File) => void;
   onOpenAbout: () => void;
+  agentFonts?: readonly AgentFont[];
+  /** Set while one of them is on screen: the menu then has no document to rename or save. */
+  activeAgentFontId?: string | null;
+  onSelectAgentFont?: (id: string) => void;
 }
 
 /**
@@ -39,6 +45,9 @@ export function FamilyMenu({
   onSaveCopy,
   onOpenProjectFile,
   onOpenAbout,
+  agentFonts = [],
+  activeAgentFontId = null,
+  onSelectAgentFont,
 }: FamilyMenuProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [draftName, setDraftName] = useState(family);
@@ -103,7 +112,7 @@ export function FamilyMenu({
           role="menu"
           className="absolute left-0 top-full z-40 mt-1.5 w-72 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-2.5 shadow-lg"
         >
-          <div className="mb-2 border-b border-[var(--ui-border)] pb-2.5">
+          {!activeAgentFontId && <div className="mb-2 border-b border-[var(--ui-border)] pb-2.5">
             <label className="mb-1 block text-[11px] font-medium text-[var(--ui-fg-muted)]">
               {strings.familyNameLabel}
             </label>
@@ -126,7 +135,43 @@ export function FamilyMenu({
                 className="h-11 flex-1 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 text-[13px] text-[var(--ui-fg)] outline-none focus:border-[var(--ui-fg)] md:h-8"
               />
             </div>
-          </div>
+          </div>}
+
+          {agentFonts.length > 0 && (
+            <div className="mb-2 border-b border-[var(--ui-border)] pb-2">
+              <p className="mb-1 px-1 text-[11px] font-medium text-[var(--ui-fg-muted)]">
+                {strings.agent.menuTitle}
+              </p>
+              <ul className="max-h-44 space-y-0.5 overflow-y-auto">
+                {agentFonts.map((font) => (
+                  <li key={font.id}>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onSelectAgentFont?.(font.id);
+                        setMenuOpen(false);
+                        triggerRef.current?.focus();
+                      }}
+                      className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] md:min-h-8 ${
+                        font.id === activeAgentFontId
+                          ? 'bg-[var(--ui-hover)] font-semibold text-[var(--ui-fg)]'
+                          : 'text-[var(--ui-fg-secondary)] hover:bg-[var(--ui-hover)]'
+                      }`}
+                    >
+                      <AgentMark size={18} working={font.working} />
+                      <span className="min-w-0 flex-1 truncate">{font.family}</span>
+                      {font.working && (
+                        <span className="shrink-0 text-[11px] font-normal text-[var(--ui-fg-muted)]">
+                          {strings.agent.workingNow}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="mb-1.5 flex items-center justify-between px-1">
             <span className="text-[11px] font-medium text-[var(--ui-fg-muted)]">
@@ -148,7 +193,7 @@ export function FamilyMenu({
 
           <ul className="max-h-56 space-y-0.5 overflow-y-auto">
             {savedList.map((item) => {
-              const isCurrent = item.id === activeDocId;
+              const isCurrent = !activeAgentFontId && item.id === activeDocId;
               return (
                 <li key={item.id} className="flex items-center gap-1">
                   <button
@@ -170,7 +215,7 @@ export function FamilyMenu({
                       <span className="ml-2 text-[11px] text-[var(--ui-fg-muted)]">400/700</span>
                     )}
                   </button>
-                  {savedList.length > 1 && (
+                  {savedList.length > 1 && !activeAgentFontId && (
                     <button
                       type="button"
                       aria-label={`${strings.deleteFont} ${item.family}`}
@@ -186,7 +231,7 @@ export function FamilyMenu({
           </ul>
 
           <div className="mt-2 flex flex-col gap-0.5 border-t border-[var(--ui-border)] pt-2">
-            <button
+            {!activeAgentFontId && <button
               type="button"
               role="menuitem"
               onClick={() => {
@@ -198,7 +243,7 @@ export function FamilyMenu({
             >
               <Download className="h-3.5 w-3.5" />
               <span>{strings.saveCopy}</span>
-            </button>
+            </button>}
             <button
               type="button"
               role="menuitem"

@@ -21,6 +21,7 @@ export default defineConfig({
   },
   test: {
     environment: 'happy-dom',
+    setupFiles: ['src/test-setup.ts'],
     // The tests run the real engine, several seconds each on a busy computer.
     testTimeout: 20_000,
   },

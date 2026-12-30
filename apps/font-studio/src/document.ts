@@ -228,7 +228,8 @@ export function groupProjectGlyphs(project: FontProject): GlyphGroup[] {
 
   const takeIfPresent = (list: string[], target: string[]) => {
     for (const name of list) {
-      if (project.glyphs[name] && !placed.has(name)) {
+      // A font of capitals only keeps its small letters without a character to type them.
+      if (project.glyphs[name]?.codepoints.length && !placed.has(name)) {
         target.push(name);
         placed.add(name);
       }
@@ -265,6 +266,23 @@ export function groupProjectGlyphs(project: FontProject): GlyphGroup[] {
     { id: 'symbols', glyphNames: symbols },
   ];
   return groups.filter((g) => g.glyphNames.length > 0);
+}
+
+/**
+ * Glyphs nobody can type and no other glyph is built from, such as the small letters of a font of
+ * capitals only: they are not on screen, so a warning about them would lead nowhere.
+ */
+export function unusedGlyphs(project: FontProject): Set<string> {
+  const used = new Set<string>();
+  const use = (name: string) => {
+    if (used.has(name)) return;
+    used.add(name);
+    project.glyphs[name]?.components?.forEach((c) => use(c.glyph));
+  };
+  Object.values(project.glyphs)
+    .filter((g) => g.codepoints.length > 0 || g.name === '.notdef')
+    .forEach((g) => use(g.name));
+  return new Set(Object.keys(project.glyphs).filter((name) => !used.has(name)));
 }
 
 const INTERNAL_GLYPH_CHARS: Record<string, string> = {

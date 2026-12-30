@@ -20,6 +20,7 @@ import {
   type FontProject,
   type ValidationReport,
 } from '@oim-media/font-studio';
+import { compileAgentDraft, type AgentDraft, type CompiledAgentDraft } from './agent-draft';
 import {
   createBoldProjectFromRegular,
   createStudioDocument,
@@ -103,6 +104,11 @@ export type EngineWorkerRequest =
     }
   | {
       id: number;
+      type: 'compile-draft';
+      draft: AgentDraft;
+    }
+  | {
+      id: number;
       type: 'export-family';
       input: ExportFamilyInput;
     };
@@ -115,6 +121,7 @@ export type EngineWorkerResponse =
       validation: ValidationReport;
       document?: StudioDocument;
       exportResult?: ExportFamilyResult;
+      agentDraft?: CompiledAgentDraft;
     }
   | {
       id: number;
@@ -130,6 +137,11 @@ export function executeEngineRequest(req: EngineWorkerRequest): EngineWorkerResp
       const document = createStudioDocument(req.options);
       const validation = validateFont(document.weights[400]);
       return { id: req.id, ok: true, project: document.weights[400], validation, document };
+    }
+    if (req.type === 'compile-draft') {
+      const agentDraft = compileAgentDraft(req.draft);
+      const project = agentDraft.document.weights[400];
+      return { id: req.id, ok: true, project, validation: validateFont(project), agentDraft };
     }
     if (req.type === 'update-params') {
       const project = updateDesignParams(req.project, req.patch);

@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type { Contour, DesignParams, FontProject, ValidationReport } from '@oim-media/font-studio';
+import type { AgentDraft, CompiledAgentDraft } from './agent-draft';
 import type { CreateStudioDocumentOptions, StudioDocument, WeightKey } from './document';
 import type { EngineWorkerRequest } from './engine.worker';
 import type { ExportFamilyInput, ExportFamilyResult } from './export-pipeline';
@@ -75,6 +76,10 @@ export type EngineWorkerPayload =
       value: number | null;
     }
   | {
+      type: 'compile-draft';
+      draft: AgentDraft;
+    }
+  | {
       type: 'export-family';
       input: ExportFamilyInput;
     };
@@ -91,6 +96,7 @@ export interface EngineSuccess {
   validation: ValidationReport;
   document?: StudioDocument;
   exportResult?: ExportFamilyResult;
+  agentDraft?: CompiledAgentDraft;
 }
 
 export interface EngineErrorResult {
@@ -197,6 +203,7 @@ export class ParamUpdateQueue {
         validation: res.validation,
         document: res.document,
         exportResult: res.exportResult,
+        agentDraft: res.agentDraft,
       };
     }
     return {

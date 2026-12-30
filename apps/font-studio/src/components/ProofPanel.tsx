@@ -22,8 +22,11 @@ export interface ProofPanelProps {
   strings: StudioStrings;
   onProofTextChange: (next: string) => void;
   onProofSizeChange: (next: number) => void;
-  onSetKerningPair: (left: string, right: string, value: number | null) => void;
-  onAdjustKerningPair: (left: string, right: string, delta: number) => void;
+  /** Drawn dimmed: nobody has worked on them yet. */
+  pending?: ReadonlySet<string>;
+  /** Without it, the space between letters cannot be changed. */
+  onSetKerningPair?: (left: string, right: string, value: number | null) => void;
+  onAdjustKerningPair?: (left: string, right: string, delta: number) => void;
 }
 
 interface PairSlot {
@@ -40,7 +43,7 @@ interface RenderedLine {
   height: number;
   baselineY: number;
   scale: number;
-  items: Array<{ key: string; x: number; d: string }>;
+  items: Array<{ key: string; x: number; d: string; dim: boolean }>;
   pairSlots: PairSlot[];
 }
 
@@ -51,7 +54,8 @@ function buildLineRender(
   pathCache: Map<readonly Contour[], string>,
   text: string,
   size: number,
-  collectPairs: boolean
+  collectPairs: boolean,
+  pending?: ReadonlySet<string>
 ): RenderedLine {
   const safeText = text.length > 0 ? text : ' ';
   const { glyphs, endX } = layoutLine(project, cpMap, contourCache, safeText, 0, size, true);
@@ -61,7 +65,9 @@ function buildLineRender(
   const baselineY = Math.ceil(ascent + size * 0.06);
   const height = Math.ceil(baselineY + descent + size * 0.08);
 
-  const items: Array<{ key: string; x: number; d: string }> = [];
+  // The layout names no glyphs, but it takes the outlines of each from the cache.
+  const dimmed = new Set<readonly Contour[] | undefined>([...(pending ?? [])].map((name) => contourCache.get(name)));
+  const items: RenderedLine['items'] = [];
   for (let i = 0; i < glyphs.length; i++) {
     const g = glyphs[i];
     let d = pathCache.get(g.contours);
@@ -69,7 +75,7 @@ function buildLineRender(
       d = contoursToSvgPath(g.contours);
       pathCache.set(g.contours, d);
     }
-    if (d) items.push({ key: `${i}`, x: g.x, d });
+    if (d) items.push({ key: `${i}`, x: g.x, d, dim: dimmed.has(g.contours) });
   }
 
   const pairSlots: PairSlot[] = [];
@@ -116,6 +122,7 @@ export function ProofPanel({
   proofText,
   proofSize,
   strings,
+  pending,
   onProofTextChange,
   onProofSizeChange,
   onSetKerningPair,
@@ -125,6 +132,8 @@ export function ProofPanel({
   const [activePair, setActivePair] = useState<{ left: string; right: string } | null>(null);
   const [kernInput, setKernInput] = useState('0');
   const [kernDirty, setKernDirty] = useState(false);
+
+  const editable = Boolean(onSetKerningPair);
 
   const { primary, secondary } = useMemo(() => {
     const cpMap = buildCodepointMap(project);
@@ -137,7 +146,8 @@ export function ProofPanel({
       pathCache,
       proofText,
       proofSize,
-      true
+      editable,
+      pending
     );
     const secondarySize = Math.max(28, Math.round(proofSize * 0.42));
     const secondaryLine = buildLineRender(
@@ -147,10 +157,11 @@ export function ProofPanel({
       pathCache,
       SECONDARY_PROOF_TEXT,
       secondarySize,
-      false
+      false,
+      pending
     );
     return { primary: primaryLine, secondary: secondaryLine };
-  }, [project, proofText, proofSize]);
+  }, [project, proofText, proofSize, editable, pending]);
 
   const currentKern = activePair
     ? getKerningValue(project, activePair.left, activePair.right)
@@ -171,7 +182,7 @@ export function ProofPanel({
   const applyKernValue = (nextVal: number | null) => {
     if (!activePair) return;
     setKernDirty(false);
-    onSetKerningPair(activePair.left, activePair.right, nextVal);
+    onSetKerningPair?.(activePair.left, activePair.right, nextVal);
   };
 
   const commitKernInput = () => {
@@ -234,7 +245,7 @@ export function ProofPanel({
               key={item.key}
               transform={`translate(${item.x}, ${primary.baselineY}) scale(${primary.scale}, ${-primary.scale})`}
             >
-              <path d={item.d} fill="currentColor" />
+              <path d={item.d} fill="currentColor" opacity={item.dim ? 0.3 : undefined} />
             </g>
           ))}
 
@@ -285,7 +296,7 @@ export function ProofPanel({
       </div>
 
       {/* Inline kerning pair popover (Screen 3) */}
-      {activePair && (
+      {editable && activePair && (
         <div
           role="dialog"
           aria-label={strings.kerning.pairLabel(
@@ -311,7 +322,7 @@ export function ProofPanel({
               <button
                 key={delta}
                 type="button"
-                onClick={() => onAdjustKerningPair(activePair.left, activePair.right, delta)}
+                onClick={() => onAdjustKerningPair?.(activePair.left, activePair.right, delta)}
                 className="h-7 rounded-md border border-[var(--ui-border)] px-2 text-[12px] font-medium tabular-nums hover:bg-[var(--ui-hover)]"
               >
                 {delta}
@@ -335,7 +346,7 @@ export function ProofPanel({
               <button
                 key={delta}
                 type="button"
-                onClick={() => onAdjustKerningPair(activePair.left, activePair.right, delta)}
+                onClick={() => onAdjustKerningPair?.(activePair.left, activePair.right, delta)}
                 className="h-7 rounded-md border border-[var(--ui-border)] px-2 text-[12px] font-medium tabular-nums hover:bg-[var(--ui-hover)]"
               >
                 +{delta}
@@ -375,7 +386,7 @@ export function ProofPanel({
               key={item.key}
               transform={`translate(${item.x}, ${secondary.baselineY}) scale(${secondary.scale}, ${-secondary.scale})`}
             >
-              <path d={item.d} fill="currentColor" />
+              <path d={item.d} fill="currentColor" opacity={item.dim ? 0.3 : undefined} />
             </g>
           ))}
         </svg>

@@ -229,6 +229,12 @@ export function useEngineSession({
     return outcome;
   }, []);
 
+  /** For work that is not the open document's: its failure is not the document's either. */
+  const runApart = useCallback(
+    (payload: EngineWorkerPayload): Promise<EngineOutcome> => queueRef.current!.runOnce(payload),
+    []
+  );
+
   const retryWorker = useCallback(() => {
     workerHandleRef.current?.retry();
     setEngineError(null);
@@ -246,6 +252,7 @@ export function useEngineSession({
     cancelDocumentSessions,
     enqueueMutation,
     runOnce,
+    runApart,
     retryWorker,
     clearError,
   };

@@ -295,6 +295,16 @@ describe("a filter clips its backdrop to its figure", () => {
     expect(host.querySelector<HTMLElement>('[data-oim-id="m"]')!.style.backgroundColor).toBe("transparent");
   });
 
+  it("a window mask scoped to its group frames only its own box: the canvas around it stays uncovered", () => {
+    const host = document.createElement("div");
+    const m = shape({ id: "m", box: { x: 200, y: 120, width: 300, height: 200 }, geometry: { kind: "ellipse" }, fills: [{ kind: "color", value: "#111111" }], mask: { scope: "group" } } as Partial<Layer>);
+    mount(host, doc([m]));
+    const d = host.querySelector('[data-oim-id="m"] clipPath path')!.getAttribute("d")!;
+    const slot = { id: "m", type: "mask", style: { maskShape: "circle", maskCoverage: "container" }, x: 200, y: 120, width: 300, height: 200 };
+    expect(d).toBe(getWindowMaskCanvasD(slot, { width: 1000, height: 500 }));
+    expect(d.startsWith("M200 120H500V320H200Z")).toBe(true);
+  });
+
   it("a hidden layer takes no room and no pointer until something shows it", () => {
     const host = document.createElement("div");
     const scene = mount(host, doc([shape({ visible: false } as Partial<Layer>)]));

@@ -1044,6 +1044,9 @@ object OimBinaryCodec {
         val strokeColor = strokePair?.first ?: "#00000000"
         val strokeColorRole = strokePair?.second
         val strokeWidthPx = firstStroke?.opt("width")?.let { resolveV2Number(it, varDefaults) }?.toFloat() ?: 0f
+        // SVG has no conic gradient, so the web draws none on a stroke either.
+        val strokeGradient = firstStroke?.takeIf { strokeWidthPx > 0f && !it.has("align") }?.optJSONObject("paint")
+            ?.let { parseV2GradientFill(JSONArray().put(it), resources, varDefaults) }?.takeIf { it.type != "conic" }
 
         var shadowEnabled = false
         var shadowColorHex: String? = null
@@ -1369,6 +1372,7 @@ object OimBinaryCodec {
                     strokeColorRole = strokeColorRole,
                     borderWidthRatio = strokeWidthPx / canvasWidth.coerceAtLeast(1),
                     strokeWidthPx = strokeWidthPx.takeIf { it > 0f },
+                    strokeGradient = strokeGradient,
                     cornerRadiusRatio = 0f,
                     cornerRadii = cornerRadii,
                     textAlign = align,
@@ -1381,6 +1385,7 @@ object OimBinaryCodec {
                     strokeStyle = firstStroke?.optString("style", "")?.ifBlank { null },
                     maskMode = lObj.optJSONObject("mask")?.optString("mode", "window")?.ifBlank { "window" },
                     maskFeather = lObj.optJSONObject("mask")?.optDouble("feather", 0.0)?.toFloat()?.takeIf { it.isFinite() && it > 0f } ?: 0f,
+                    maskInBox = lObj.optJSONObject("mask")?.optString("scope") == "group",
                     blendMode = lObj.optString("blend", "").ifBlank { null },
                     backdropPreset = lObj.optJSONArray("effects")?.let { fx ->
                         (0 until fx.length()).mapNotNull { fx.optJSONObject(it) }

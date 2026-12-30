@@ -766,6 +766,13 @@ void _applyStrokes(dynamic rawStrokes, Map<String, dynamic> style, Map<String, d
     if (role != null) style['strokeColorRole'] = role;
     if (val != null) style['strokeColor'] = val;
   }
+  // A gradient on a shape's stroke; SVG has no conic one, so the web draws none either.
+  final width = s['width'];
+  if (paint is Map && paint['kind'] == 'gradient' && s['align'] == null && width is num && width > 0) {
+    final grad = paint['gradient'] ?? oimGradientPresets[paint['preset']];
+    final css = grad is Map && grad['type'] != 'conic' ? _gradientToCss(grad, varDefaults) : null;
+    if (css != null) style['strokeGradient'] = css;
+  }
 }
 
 void _applyMediaFilters(Map filters, Map<String, dynamic> style) {

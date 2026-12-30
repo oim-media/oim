@@ -6,8 +6,8 @@
 
 import { geometryOutline, type Layer, type Outline, type PaintColors } from "@oim-media/core/v2";
 import { silhouetteClip, silhouettePath } from "./silhouette-clip.js";
-import { drawingElement, drawingLink, drawingSvg, paintedByFillLayer } from "./drawing.js";
-import { colorStrokeOf } from "./strokes.js";
+import { drawingElement, drawingLink, drawingSvg, overlayPath, paintedByFillLayer, svgChild } from "./drawing.js";
+import { figureStrokeOf, strokeFigure, type FigureStroke } from "./strokes.js";
 import { trimDash } from "@oim-media/core/v2";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -15,13 +15,13 @@ const SVG = "http://www.w3.org/2000/svg";
 /**
  * The figure of a shape. A box (rectangle, or a shape with no outline yet) is the
  * element itself. Any other figure is an SVG drawn over the box, filled with the
- * colour of the first fill and stroked with the first colour stroke, as the player
+ * colour of the first fill and stroked with the first stroke, as the player
  * draws it. The element's own background is then transparent. Returns the outline,
  * so the caller knows whether the figure carries the stroke and rounds the box.
  */
-/** Half the width of the colour stroke a figure carries: the preset is drawn that far inside its box, so the stroke is not cut. */
+/** Half the width of the stroke a figure carries: the preset is drawn that far inside its box, so the stroke is not cut. */
 export function strokeInset(layer: Pick<Layer, "strokes">, colors: PaintColors): number {
-  return Number(colorStrokeOf({ strokes: (layer.strokes ?? []).filter((s) => !s.align) }, colors)?.width ?? 0) / 2;
+  return Number(figureStrokeOf(layer, colors)?.width ?? 0) / 2;
 }
 
 /** The trim dash of a layer: its `geometry.trim`, or a full dash a trim track animates; undefined when untrimmed. */
@@ -46,47 +46,34 @@ function setTrim(path: Element, dash: { dasharray: string; dashoffset: number })
 }
 
 function maskOf(path: Element): Element {
-  const doc = path.ownerDocument;
-  const mask = doc.createElementNS(SVG, "mask");
   const id = `oim-trim-${++maskIds}`;
-  mask.setAttribute("id", id);
-  mask.setAttribute("maskUnits", "userSpaceOnUse");
-  for (const [k, v] of Object.entries({ x: "-50%", y: "-50%", width: "200%", height: "200%" })) mask.setAttribute(k, v);
-  const cut = doc.createElementNS(SVG, "path");
-  cut.setAttribute("d", path.getAttribute("d") ?? "");
-  if (path.getAttribute("transform")) cut.setAttribute("transform", path.getAttribute("transform")!);
-  cut.setAttribute("fill", "none");
-  cut.setAttribute("stroke", "#fff");
-  // Wider than the stroke, so the mask never thins it; round caps so a dash at the cut is not clipped square.
-  cut.setAttribute("stroke-width", String(Number(path.getAttribute("stroke-width") ?? 1) * 2 + 2));
-  cut.setAttribute("stroke-linecap", "butt");
-  mask.appendChild(cut);
-  path.parentNode!.insertBefore(mask, path);
+  const mask = svgChild(path.parentElement!, "mask", { id, maskUnits: "userSpaceOnUse", x: "-50%", y: "-50%", width: "200%", height: "200%" });
+  const cut = svgChild(mask, "path", {
+    d: path.getAttribute("d") ?? "",
+    transform: path.getAttribute("transform") || undefined,
+    fill: "none",
+    stroke: "#fff",
+    // Wider than the stroke, so the mask never thins it; round caps so a dash at the cut is not clipped square.
+    "stroke-width": Number(path.getAttribute("stroke-width") ?? 1) * 2 + 2,
+    "stroke-linecap": "butt",
+  });
+  path.before(mask);
   path.setAttribute("mask", `url(#${id})`);
   return cut;
 }
 
-/** A rectangle's outline as a path, so a trim can draw part of it: inset by half the stroke, rounded by its corners. */
-function boxOutline(el: HTMLElement, layer: Pick<Layer, "box" | "corners">, stroke: { color: string; width?: unknown; style?: string }): SVGSVGElement {
-  const w = layer.box.width ?? 0, h = layer.box.height ?? 0, half = Number(stroke.width) / 2;
+/** A rectangle's outline as a path, `half` inside its box and rounded by its corners: for a trim, or a paint CSS cannot give a border. */
+function boxOutline(el: HTMLElement, layer: Pick<Layer, "box" | "corners">, stroke: FigureStroke, half: number): SVGSVGElement {
+  const w = layer.box.width ?? 0, h = layer.box.height ?? 0;
   // shortcut: four different corners round with the first; add per-corner arcs if a file needs them.
   const r = Math.max(0, Math.min([layer.corners ?? 0].flat()[0] ?? 0, w / 2, h / 2) - half);
   const [x0, y0, x1, y1] = [half, half, w - half, h - half];
   const d = r > 0
     ? `M${x0 + r} ${y0}H${x1 - r}A${r} ${r} 0 0 1 ${x1} ${y0 + r}V${y1 - r}A${r} ${r} 0 0 1 ${x1 - r} ${y1}H${x0 + r}A${r} ${r} 0 0 1 ${x0} ${y1 - r}V${y0 + r}A${r} ${r} 0 0 1 ${x0 + r} ${y0}Z`
     : `M${x0} ${y0}H${x1}V${y1}H${x0}Z`;
-  const svg = el.ownerDocument.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-  svg.setAttribute("preserveAspectRatio", "none");
-  Object.assign(svg.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", display: "block", overflow: "visible" });
-  const path = el.ownerDocument.createElementNS(SVG, "path");
-  path.setAttribute("d", d);
-  path.setAttribute("fill", "none");
-  path.setAttribute("stroke", stroke.color);
-  path.setAttribute("stroke-width", String(Number(stroke.width)));
-  path.setAttribute("stroke-linejoin", "round");
-  path.setAttribute("stroke-linecap", "round");
-  svg.appendChild(path);
+  const [svg, path] = overlayPath(el.ownerDocument, `0 0 ${w} ${h}`, d);
+  strokeFigure(svg, path, stroke);
+  svg.dataset.oimFigure = "";
   return svg;
 }
 
@@ -99,7 +86,7 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
   const moved = el.querySelectorAll(":scope > [data-oim-figure-fill]");
   if (moved.length) Object.assign(el.style, { backgroundClip: "", WebkitBackgroundClip: "" });
   moved.forEach((node) => node.remove());
-  const stroke = colorStrokeOf({ strokes: (layer.strokes ?? []).filter((s) => !s.align) }, ctx.colors);
+  const stroke = figureStrokeOf(layer, ctx.colors);
   const outline = geometryOutline(layer.geometry, layer.box, strokeInset(layer, ctx.colors));
   // A gradient, pattern or generative fill is painted by applyFills on the element: kept, and cut to the figure.
   // A window mask is not: it paints its fill as a frame around the outline (applyWindowMask).
@@ -109,12 +96,13 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
   const dash = trimOf(layer);
   // A trimmed rectangle draws its stroke as a path (the CSS border cannot be cut); the box keeps its fill.
   if (!figure && dash && stroke && (!layer.geometry || layer.geometry.kind === "rect")) {
-    const svg = boxOutline(el, layer, stroke);
-    setTrim(svg.firstElementChild!, dash);
-    svg.dataset.oimFigure = "";
+    const svg = boxOutline(el, layer, { ...stroke, style: undefined, join: undefined, cap: undefined }, Number(stroke.width) / 2);
+    setTrim(svg.querySelector(":scope > path")!, dash);
     el.appendChild(svg);
     return outline;
   }
+  // Nor can it be a gradient: the path sits on the edge, where the CSS stroke is.
+  if (!figure && stroke?.gradient && Number(stroke.width) > 0 && layer.geometry?.kind !== "paths") el.appendChild(boxOutline(el, layer, stroke, 0));
   if (!figure) {
     // Paths that paint themselves (an icon, an SVG) are no silhouette: each path brings its own colours.
     if (layer.geometry?.kind === "paths" && !outline.path) {
@@ -146,31 +134,16 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
     el.style.backgroundImage = "";
   }
 
-  const svg = el.ownerDocument.createElementNS(SVG, "svg");
+  const [svg, shape] = overlayPath(el.ownerDocument, figure.viewBox, figure.d!, fill);
   svg.dataset.oimFigure = "";
-  svg.setAttribute("viewBox", figure.viewBox);
-  svg.setAttribute("preserveAspectRatio", "none");
-  Object.assign(svg.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", display: "block", overflow: "visible" });
-  const shape = el.ownerDocument.createElementNS(SVG, "path");
-  svg.appendChild(shape);
-  shape.setAttribute("d", figure.d!);
-  shape.setAttribute("fill", fill ?? "none");
   // The layer's own colour: a state that changes `fill` paints this path (blocks/states.ts).
   if (fill) shape.dataset.oimFill = "";
   if (stroke) {
-    shape.setAttribute("stroke", stroke.color);
     // The stroke is in the figure's units, so it grows with the layer like everything else: in screen
     // pixels (non-scaling-stroke) its share of the figure changed with the display size (Josué, 21 Nov 2026).
     // shortcut: a figure stretched unevenly draws a slightly uneven stroke; fine until a file shows it.
     const [, , vbW, vbH] = figure.viewBox.trim().split(" ").map(Number);
-    const scale = ((vbW / (layer.box.width || vbW)) + (vbH / (layer.box.height || vbH))) / 2;
-    shape.setAttribute("stroke-width", String(+(Number(stroke.width) * scale).toFixed(4)));
-    shape.setAttribute("stroke-linejoin", stroke.join ?? "round");
-    shape.setAttribute("stroke-linecap", stroke.cap ?? "round");
-    // The dash is in px like the width: in the figure's units it is scaled the same way.
-    if (stroke.style === "dashed" && stroke.dash) shape.setAttribute("stroke-dasharray", stroke.dash.map((n) => +(n * scale).toFixed(4)).join(","));
-    else if (stroke.style === "dashed") shape.setAttribute("stroke-dasharray", "6,4");
-    else if (stroke.style === "dotted") shape.setAttribute("stroke-dasharray", "2,3");
+    strokeFigure(svg, shape, stroke, ((vbW / (layer.box.width || vbW)) + (vbH / (layer.box.height || vbH))) / 2);
     if (dash) setTrim(shape, dash);
   }
   el.appendChild(svg);

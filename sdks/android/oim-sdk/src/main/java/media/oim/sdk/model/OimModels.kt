@@ -382,6 +382,8 @@ data class OimLayerStyle(
     val strokeColorRole: String? = null,
     val borderWidthRatio: Float = 0f,
     val strokeWidthPx: Float? = null,
+    /** A shape's stroke painted with a gradient instead of [borderColorHex]; linear or radial. */
+    val strokeGradient: OimGradientFill? = null,
     val cornerRadiusRatio: Float = 0.014f,
     val cornerRadii: OimCornerRadii? = null,
     val textAlign: OimTextAlign = OimTextAlign.START,
@@ -399,6 +401,8 @@ data class OimLayerStyle(
     val maskMode: String? = null,
     /** `mask.feather` of a cutout: the edge's blur, a standard deviation in design px. */
     val maskFeather: Float = 0f,
+    /** `mask.scope: "group"`: a window mask frames its own box instead of the whole canvas. */
+    val maskInBox: Boolean = false,
     /** `preset` of the layer's first `backdrop` effect: duotone or a FILTER_PRESET_CSS name. */
     val backdropPreset: String? = null,
     /** `blur` of that backdrop effect, in design px. */

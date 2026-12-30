@@ -212,10 +212,11 @@ export function convertPaints(ctx: UpgradeContext, slot: V1Slot, layer: DraftLay
   const markup = drawsMarkup(slot);
   const tint = markup ? colorOf(ctx, style, "strokeColor", "strokeColorRole") : undefined;
   if (markup) ctx.take(style, "strokeWidth");
-  // The editor's `strokePaint: "gradient"` paints every stroke of the drawing with a gradient.
-  const gradientStroke = markup && ctx.take(style, "strokePaint") === "gradient" ? gradientOf(ctx, style, "strokeGradient", "style") : undefined;
-  if (markup) ctx.take(style, "strokeGradient");
-  let outline: Stroke | undefined = gradientStroke ? { paint: gradientStroke, width: 0 }
+  // The editor's `strokePaint: "gradient"` paints every stroke of the drawing, or the outline of a shape, with a gradient.
+  const painted = markup || (layer.type === "shape" && slot.type !== "mask");
+  const gradientStroke = painted && ctx.take(style, "strokePaint") === "gradient" ? gradientOf(ctx, style, "strokeGradient", "style") : undefined;
+  if (painted) ctx.take(style, "strokeGradient");
+  let outline: Stroke | undefined = gradientStroke && markup ? { paint: gradientStroke, width: 0 }
     : tint !== undefined ? { paint: { kind: "color", value: tint }, width: 0 }
     : strokeOf(ctx, style, "strokeColor", "strokeWidth", dashed, "strokeColorRole");
   // The scribble is an open stroke with no fill: 1.x gave it a stroke of its own when it had
@@ -224,6 +225,11 @@ export function convertPaints(ctx: UpgradeContext, slot: V1Slot, layer: DraftLay
     const width = typeof style.strokeWidth === "number" && style.strokeWidth > 0 ? style.strokeWidth : 2;
     const color = colorOf(ctx, style, "strokeColor", "strokeColorRole") ?? colorOf(ctx, style, "fillColor", "fillColorRole") ?? "#2563EB";
     outline = { paint: { kind: "color", value: color }, width, ...dashed };
+  }
+  // No reader draws a conic gradient on a stroke: the colour stays.
+  if (gradientStroke && !markup && "gradient" in gradientStroke && gradientStroke.gradient?.type !== "conic") {
+    const width = typeof style.strokeWidth === "number" ? style.strokeWidth : 0;
+    outline = width > 0 ? { ...outline, ...dashed, paint: gradientStroke, width } : outline && { ...outline, paint: gradientStroke };
   }
   const glyphs = textStrokeOf(ctx, style);
   // On a text the stroke is the outline of the letters. The box border 1.x drew

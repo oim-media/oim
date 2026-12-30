@@ -463,7 +463,9 @@ export function autoKernProject(project: FontProject): void {
   // Anti-collision pass: exact 2D polygon distance audit over every printable glyph pair.
   // Bounding-box filtering skips >95% of non-adjacent pairs instantly; any pair whose exact
   // 2D clearance falls below MIN_SAFE_CLEARANCE (e.g. overhanging `f` before `7`, capitals,
-  // ascenders, or accented letters) receives positive kerning so no two glyphs ever touch.
+  // ascenders, or accented letters) receives positive kerning so no two glyphs ever touch,
+  // except two joined letters, which are meant to.
+  const joined = new Set(project.joined);
   const printable = Object.values(project.glyphs)
     .filter((g) => g.codepoints.length > 0 && g.name !== '.notdef' && g.name !== 'space' && g.name !== 'nbspace')
     .map((g) => g.name);
@@ -484,6 +486,13 @@ export function autoKernProject(project: FontProject): void {
 
     for (const rName of printable) {
       if (manualKeys.has(`${lName}\t${rName}`)) continue;
+      if (joined.has(lName) && joined.has(rName)) {
+        // A pair of 0 also takes away what their kerning classes would add.
+        if (getKerningValue(project, lName, rName) !== 0) {
+          pairMap.set(`${lName}\t${rName}`, { left: lName, right: rName, value: 0 });
+        }
+        continue;
+      }
       const rb = bboxCache.get(rName);
       const rPolys = polyCache.get(rName);
       if (!rb || !rPolys || rPolys.length === 0) continue;

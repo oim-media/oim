@@ -144,6 +144,11 @@ export interface FontProject {
   params: DesignParams;
   glyphs: Record<string, GlyphData>;
   kerning: KerningData;
+  /**
+   * Glyphs that connect to their neighbours, as in a joined script. Between two of
+   * them there is no kerning and no minimum gap: their margins alone place them.
+   */
+  joined?: string[];
   author: string;
   license?: LicenseInfo;
   history: HistoryEntry[];

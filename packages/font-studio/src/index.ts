@@ -16,6 +16,7 @@ export * from './geometry/glyph-helpers.js';
 export * from './geometry/alphabet.js';
 export * from './spacing/metrics.js';
 export * from './spacing/kerning.js';
+export * from './design/font-design.js';
 export * from './export/sha256.js';
 export * from './export/license.js';
 export * from './export/provenance.js';

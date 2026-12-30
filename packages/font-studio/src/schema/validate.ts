@@ -266,6 +266,13 @@ export function validateProjectSchema(input: unknown): SchemaValidationResult {
     }
   }
 
+  if (input.joined !== undefined) {
+    const known = isObject(input.glyphs) ? input.glyphs : {};
+    if (!Array.isArray(input.joined) || !input.joined.every((n) => typeof n === 'string' && Object.hasOwn(known, n))) {
+      issues.push({ path: 'joined', message: 'joined must list existing glyph names' });
+    }
+  }
+
   if (!isObject(input.kerning)) {
     issues.push({ path: 'kerning', message: 'kerning must be an object' });
   } else {

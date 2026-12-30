@@ -22,8 +22,9 @@ export interface ProofPanelProps {
   strings: StudioStrings;
   onProofTextChange: (next: string) => void;
   onProofSizeChange: (next: number) => void;
-  onSetKerningPair: (left: string, right: string, value: number | null) => void;
-  onAdjustKerningPair: (left: string, right: string, delta: number) => void;
+  /** Without it, the space between letters cannot be changed. */
+  onSetKerningPair?: (left: string, right: string, value: number | null) => void;
+  onAdjustKerningPair?: (left: string, right: string, delta: number) => void;
 }
 
 interface PairSlot {
@@ -126,6 +127,8 @@ export function ProofPanel({
   const [kernInput, setKernInput] = useState('0');
   const [kernDirty, setKernDirty] = useState(false);
 
+  const editable = Boolean(onSetKerningPair);
+
   const { primary, secondary } = useMemo(() => {
     const cpMap = buildCodepointMap(project);
     const contourCache = new Map<string, Contour[]>();
@@ -137,7 +140,7 @@ export function ProofPanel({
       pathCache,
       proofText,
       proofSize,
-      true
+      editable
     );
     const secondarySize = Math.max(28, Math.round(proofSize * 0.42));
     const secondaryLine = buildLineRender(
@@ -150,7 +153,7 @@ export function ProofPanel({
       false
     );
     return { primary: primaryLine, secondary: secondaryLine };
-  }, [project, proofText, proofSize]);
+  }, [project, proofText, proofSize, editable]);
 
   const currentKern = activePair
     ? getKerningValue(project, activePair.left, activePair.right)
@@ -171,7 +174,7 @@ export function ProofPanel({
   const applyKernValue = (nextVal: number | null) => {
     if (!activePair) return;
     setKernDirty(false);
-    onSetKerningPair(activePair.left, activePair.right, nextVal);
+    onSetKerningPair?.(activePair.left, activePair.right, nextVal);
   };
 
   const commitKernInput = () => {
@@ -285,7 +288,7 @@ export function ProofPanel({
       </div>
 
       {/* Inline kerning pair popover (Screen 3) */}
-      {activePair && (
+      {editable && activePair && (
         <div
           role="dialog"
           aria-label={strings.kerning.pairLabel(
@@ -311,7 +314,7 @@ export function ProofPanel({
               <button
                 key={delta}
                 type="button"
-                onClick={() => onAdjustKerningPair(activePair.left, activePair.right, delta)}
+                onClick={() => onAdjustKerningPair?.(activePair.left, activePair.right, delta)}
                 className="h-7 rounded-md border border-[var(--ui-border)] px-2 text-[12px] font-medium tabular-nums hover:bg-[var(--ui-hover)]"
               >
                 {delta}
@@ -335,7 +338,7 @@ export function ProofPanel({
               <button
                 key={delta}
                 type="button"
-                onClick={() => onAdjustKerningPair(activePair.left, activePair.right, delta)}
+                onClick={() => onAdjustKerningPair?.(activePair.left, activePair.right, delta)}
                 className="h-7 rounded-md border border-[var(--ui-border)] px-2 text-[12px] font-medium tabular-nums hover:bg-[var(--ui-hover)]"
               >
                 +{delta}

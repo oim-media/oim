@@ -8,6 +8,7 @@ import type { WeightKey } from '../document';
 import type { StudioStrings } from '../i18n';
 import type { DocumentSummary } from '../storage';
 import type { UiTheme } from '../theme';
+import type { AgentFont } from '../useAgentFonts';
 import { FamilyMenu } from './FamilyMenu';
 
 export interface TopBarProps {
@@ -18,7 +19,8 @@ export interface TopBarProps {
   canRedo: boolean;
   saveStatus: 'saved' | 'saving' | 'error';
   saveError: string | null;
-  warningCount: number;
+  /** Without it there is no warnings button. */
+  warningCount?: number;
   savedList: DocumentSummary[];
   activeDocId: string;
   theme: UiTheme;
@@ -35,12 +37,20 @@ export interface TopBarProps {
   onToggleTheme: () => void;
   onOpenAbout: () => void;
   onJumpToWarnings: () => void;
-  onOpenExport: () => void;
+  /** Without it there is no export button. */
+  onOpenExport?: () => void;
+  /** Where the open font is kept, when that is not this browser. */
+  savedLabel?: string;
+  /** The agent's fonts, for the menu. */
+  agentFonts?: readonly AgentFont[];
+  activeAgentFontId?: string | null;
+  onSelectAgentFont?: (id: string) => void;
 }
 
 export function TopBar({
   family,
   activeWeight,
+  hasBold,
   canUndo,
   canRedo,
   saveStatus,
@@ -63,6 +73,10 @@ export function TopBar({
   onOpenAbout,
   onJumpToWarnings,
   onOpenExport,
+  savedLabel,
+  agentFonts,
+  activeAgentFontId = null,
+  onSelectAgentFont,
 }: TopBarProps) {
   const themeLabel = theme === 'dark' ? strings.switchToLight : strings.switchToDark;
 
@@ -118,6 +132,9 @@ export function TopBar({
           onSaveCopy={onSaveCopy}
           onOpenProjectFile={onOpenProjectFile}
           onOpenAbout={onOpenAbout}
+          agentFonts={agentFonts}
+          activeAgentFontId={activeAgentFontId}
+          onSelectAgentFont={onSelectAgentFont}
         />
 
         {/* Normal / Negrita segmented toggle */}
@@ -142,7 +159,8 @@ export function TopBar({
             type="button"
             aria-pressed={activeWeight === 700}
             onClick={() => onSelectWeight(700)}
-            className={`rounded-md px-3 py-1 text-[13px] font-medium transition-colors ${
+            disabled={activeAgentFontId !== null && !hasBold}
+            className={`disabled:opacity-40 rounded-md px-3 py-1 text-[13px] font-medium transition-colors ${
               activeWeight === 700
                 ? 'bg-[var(--ui-active-bg)] text-[var(--ui-fg)] shadow-xs'
                 : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
@@ -179,7 +197,7 @@ export function TopBar({
 
       {/* Right actions */}
       <div className="flex items-center gap-1.5 md:gap-2.5">
-        {saveStatus === 'error' ? (
+        {saveStatus === 'error' && !savedLabel ? (
           <span
             role="alert"
             className="max-w-[220px] truncate rounded-md border border-[var(--ui-error-border)] bg-[var(--ui-error-bg)] px-2 py-0.5 text-[12px] font-medium text-[var(--ui-error-fg)]"
@@ -192,7 +210,7 @@ export function TopBar({
             aria-live="polite"
             className="hidden text-[12.5px] text-[var(--ui-fg-muted)] lg:inline"
           >
-            {saveStatus === 'saving' ? strings.saving : strings.savedInBrowser}
+            {savedLabel ?? (saveStatus === 'saving' ? strings.saving : strings.savedInBrowser)}
           </span>
         )}
 
@@ -230,7 +248,7 @@ export function TopBar({
         </button>
 
         {/* Warning count button (desktop/tablet) */}
-        <button
+        {warningCount !== undefined && <button
           type="button"
           onClick={onJumpToWarnings}
           aria-live="polite"
@@ -246,17 +264,17 @@ export function TopBar({
             <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-75" />
           )}
           <span>{warningCount > 0 ? strings.warningsCount(warningCount) : strings.noWarnings}</span>
-        </button>
+        </button>}
 
         {/* Export button (44px tall on mobile) */}
-        <button
+        {onOpenExport && <button
           type="button"
           onClick={onOpenExport}
           className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-[var(--ui-accent)] px-4 text-[13px] font-semibold text-[var(--ui-accent-fg)] hover:opacity-90 md:h-9"
         >
           <Download aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           <span>{strings.exportButton}</span>
-        </button>
+        </button>}
       </div>
     </header>
   );

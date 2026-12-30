@@ -21,6 +21,11 @@ export interface GlyphGridProps {
   issues: readonly FontIssue[];
   highlightedGlyph: string | null;
   strings: StudioStrings;
+  /** Drawn dimmed: nobody has worked on them yet. */
+  pending?: ReadonlySet<string>;
+  /** Marked as just changed. */
+  changed?: ReadonlySet<string>;
+  /** Without it, the letters are only shown. */
   onSelectGlyph?: (glyphName: string) => void;
 }
 
@@ -40,9 +45,11 @@ export const GlyphGrid = memo(function GlyphGrid({
   issues,
   highlightedGlyph,
   strings,
+  pending,
+  changed,
   onSelectGlyph,
 }: GlyphGridProps) {
-  const tileRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const tileRefs = useRef<Map<string, HTMLElement>>(new Map());
 
   const issueGlyphs = useMemo(() => {
     const set = new Set<string>();
@@ -107,17 +114,25 @@ export const GlyphGrid = memo(function GlyphGrid({
                   borderClass = 'border-[2px] border-[var(--ui-hand-dot)] ring-2 ring-[var(--ui-hand-dot)]/20';
                 }
 
+                if (changed?.has(tile.name)) {
+                  borderClass = 'border-[2px] border-[var(--ui-agent)]';
+                }
+                const Tile = onSelectGlyph ? 'button' : 'div';
+
                 return (
-                  <button
+                  <Tile
                     key={tile.name}
-                    ref={(el) => {
+                    ref={(el: HTMLElement | null) => {
                       if (el) tileRefs.current.set(tile.name, el);
                       else tileRefs.current.delete(tile.name);
                     }}
-                    type="button"
+                    {...(onSelectGlyph
+                      ? { type: 'button' as const, onClick: () => onSelectGlyph(tile.name) }
+                      : { role: 'img' })}
                     data-glyph={tile.name}
+                    data-pending={pending?.has(tile.name) || undefined}
+                    data-changed={changed?.has(tile.name) || undefined}
                     aria-label={tile.label}
-                    onClick={() => onSelectGlyph?.(tile.name)}
                     className={`relative flex aspect-square items-center justify-center rounded-lg bg-[var(--ui-surface)] text-[var(--ui-fg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ui-hand-dot)] ${borderClass}`}
                   >
                     {tile.handEdited && (
@@ -129,13 +144,13 @@ export const GlyphGrid = memo(function GlyphGrid({
                     <svg
                       viewBox="0 0 1000 1000"
                       aria-hidden="true"
-                      className="h-[90%] w-[90%]"
+                      className={`h-[90%] w-[90%] ${pending?.has(tile.name) ? 'opacity-30' : ''}`}
                     >
                       <g transform={`translate(${tile.tx}, ${TILE_BASELINE_Y}) scale(${TILE_SCALE}, ${-TILE_SCALE})`}>
                         <path d={tile.d} fill="currentColor" />
                       </g>
                     </svg>
-                  </button>
+                  </Tile>
                 );
               })}
             </div>

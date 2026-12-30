@@ -45,7 +45,7 @@ const ALLOWED_DOC_KEYS = new Set([
 const ALLOWED_WEIGHT_KEYS = new Set(['400', '700']);
 const ALLOWED_PROJECT_KEYS = new Set([
   'schemaVersion', 'familyName', 'styleName', 'weight', 'italic', 'charset',
-  'metrics', 'params', 'glyphs', 'kerning', 'author', 'license', 'history',
+  'metrics', 'params', 'glyphs', 'kerning', 'author', 'license', 'history', 'joined',
 ]);
 const ALLOWED_METRICS_KEYS = new Set([
   'unitsPerEm', 'ascender', 'descender', 'capHeight', 'xHeight', 'lineGap',

@@ -16,11 +16,13 @@ import {
   type ExportAndFileStrings,
 } from './i18n-export';
 
+import { EN_AGENT_STRINGS, ES_AGENT_STRINGS, type AgentStrings } from './i18n-agent';
+
 export { translateExportFailure };
 
 export type Locale = 'es' | 'en';
 
-export interface StudioStrings extends ExportAndFileStrings, EditorGridAndMenuStrings {
+export interface StudioStrings extends ExportAndFileStrings, EditorGridAndMenuStrings, AgentStrings {
   appName: string;
   weightGroupLabel: string;
   regular: string;
@@ -122,6 +124,7 @@ export interface StudioStrings extends ExportAndFileStrings, EditorGridAndMenuSt
 const ES: StudioStrings = {
   ...ES_EXPORT_STRINGS,
   ...ES_GRID_STRINGS,
+  ...ES_AGENT_STRINGS,
   appName: 'Font Studio',
   weightGroupLabel: 'Peso',
   regular: 'Normal',
@@ -246,6 +249,7 @@ const ES: StudioStrings = {
 const EN: StudioStrings = {
   ...EN_EXPORT_STRINGS,
   ...EN_GRID_STRINGS,
+  ...EN_AGENT_STRINGS,
   appName: 'Font Studio',
   weightGroupLabel: 'Weight',
   regular: 'Regular',

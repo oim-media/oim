@@ -228,7 +228,8 @@ export function groupProjectGlyphs(project: FontProject): GlyphGroup[] {
 
   const takeIfPresent = (list: string[], target: string[]) => {
     for (const name of list) {
-      if (project.glyphs[name] && !placed.has(name)) {
+      // A font of capitals only keeps its small letters without a character to type them.
+      if (project.glyphs[name]?.codepoints.length && !placed.has(name)) {
         target.push(name);
         placed.add(name);
       }

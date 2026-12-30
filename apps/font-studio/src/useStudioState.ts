@@ -34,6 +34,8 @@ export interface StudioStateOptions {
   engineExecutor?: EngineExecutor;
   initialDocument?: StudioDocument;
   autosaveDebounceMs?: number;
+  /** While true, the undo keys belong to what covers the document. */
+  undoKeysPausedRef?: { readonly current: boolean };
 }
 
 const EMPTY_VALIDATION: ValidationReport = { ok: true, errors: [], warnings: [] };
@@ -65,6 +67,7 @@ export function useStudioState({
   engineExecutor,
   initialDocument,
   autosaveDebounceMs,
+  undoKeysPausedRef,
 }: StudioStateOptions) {
   const persistence = useDocumentPersistence({ storage, autosaveDebounceMs });
 
@@ -285,7 +288,7 @@ export function useStudioState({
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (document.querySelector('[aria-modal="true"]')) return;
+      if (undoKeysPausedRef?.current || document.querySelector('[aria-modal="true"]')) return;
       const t = ev.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') {
@@ -299,7 +302,7 @@ export function useStudioState({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onUndo, onRedo]);
+  }, [onUndo, onRedo, undoKeysPausedRef]);
 
   const onProofTextChange = useCallback(
     (nextText: string) => {
@@ -379,6 +382,7 @@ export function useStudioState({
     onRedo,
     onProofTextChange,
     onExportFamily,
+    runApart: engine.runApart,
     ...glyphActions,
     onRetryWorker: engine.retryWorker,
     ...docActions,

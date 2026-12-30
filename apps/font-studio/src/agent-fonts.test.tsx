@@ -155,6 +155,34 @@ describe('without agents', () => {
   });
 });
 
+describe('what the account answers', () => {
+  const answer = (body: unknown, status = 200) => {
+    const asked = vi.fn(async (_path: string, _init?: RequestInit) =>
+      new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } })
+    );
+    vi.stubGlobal('fetch', asked);
+    return asked;
+  };
+
+  it('reads the list and a draft, and writes over a revision', async () => {
+    const entry = { id: ID, family: 'Malecon', revision: 3, seconds_ago: 12 };
+    answer({ fonts: [entry] });
+    expect(await agentFontsClient.list()).toEqual({ ok: true, value: [{ id: ID, family: 'Malecon', revision: 3, secondsAgo: 12 }] });
+    const draft = draftOf([drawn('H')]);
+    answer({ ...entry, draft });
+    expect(await agentFontsClient.open(ID)).toEqual({ ok: true, value: { revision: 3, draft } });
+    const asked = answer({ ...entry, revision: 4 });
+    expect(await agentFontsClient.replace(ID, 3, draft)).toEqual({ ok: true, value: { revision: 4 } });
+    const [path, init] = asked.mock.calls[0];
+    expect([path, init!.method, JSON.parse(init!.body as string)]).toEqual([`/api/agent-fonts/${ID}`, 'PUT', { revision: 3, draft }]);
+  });
+
+  it.each([[401, 'signed-out'], [404, 'not-found'], [409, 'changed'], [503, 'unavailable']])('%i means %s', async (status, reason) => {
+    answer({ error: 'x' }, status);
+    expect(await agentFontsClient.list()).toEqual({ ok: false, reason });
+  });
+});
+
 describe('following an agent', () => {
   it('tells it from another font, opens it and shows each step as it lands', async () => {
     const { client, write } = account(draftOf([drawn('H'), drawn('A')]));

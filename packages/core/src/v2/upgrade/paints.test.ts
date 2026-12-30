@@ -293,6 +293,38 @@ describe("1.x patterns", () => {
   });
 });
 
+describe("a gradient stroke on a shape", () => {
+  const css = "linear-gradient(90deg, #FF0000 0%, #0000FF 100%)";
+  const paint = { kind: "gradient", gradient: { type: "linear", angle: 90, stops: [{ color: "#FF0000", at: 0 }, { color: "#0000FF", at: 1 }] } };
+
+  it("becomes the paint of the stroke, with its width and its dash", () => {
+    expect(layer({ geoShape: "hexagon", strokePaint: "gradient", strokeGradient: css, strokeWidth: 8, strokeStyle: "dashed" }).strokes)
+      .toEqual([{ paint, width: 8, style: "dashed" }]);
+  });
+
+  it("wins over the colour the layer also carries", () => {
+    expect(layer({ geoShape: "rectangle", strokePaint: "gradient", strokeGradient: css, strokeColor: "#2563EB", strokeWidth: 3 }).strokes).toEqual([{ paint, width: 3 }]);
+  });
+
+  it("with no width paints nothing, as a colour does", () => {
+    expect(layer({ geoShape: "rectangle", strokePaint: "gradient", strokeGradient: css, strokeColor: "#2563EB" })).not.toHaveProperty("strokes");
+  });
+
+  it("a solid stroke ignores a leftover gradient", () => {
+    expect(layer({ geoShape: "rectangle", strokePaint: "solid", strokeGradient: css, strokeColor: "#2563EB", strokeWidth: 3 }).strokes)
+      .toEqual([{ paint: { kind: "color", value: "#2563EB" }, width: 3 }]);
+  });
+
+  it("a conic one, which no reader draws on a stroke, leaves the colour", () => {
+    expect(layer({ geoShape: "rectangle", strokePaint: "gradient", strokeGradient: "conic-gradient(from 90deg, #f00, #00f)", strokeColor: "#2563EB", strokeWidth: 3 }).strokes)
+      .toEqual([{ paint: { kind: "color", value: "#2563EB" }, width: 3 }]);
+  });
+
+  it("a scribble takes it too, at the 2 px it has with no width of its own", () => {
+    expect(layer({ geoShape: "scribble", customBlobPath: "M 0 0 L 10 10", strokePaint: "gradient", strokeGradient: css }).strokes).toEqual([{ paint, width: 2 }]);
+  });
+});
+
 describe("1.x SVG layers", () => {
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12h14"/></svg>';
   const svgLayer = (style: object, type = "svg") =>

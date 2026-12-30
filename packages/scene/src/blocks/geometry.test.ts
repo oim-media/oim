@@ -146,3 +146,51 @@ describe("a dash per path", () => {
     expect(el.querySelector("mask path")?.getAttribute("pathLength")).toBe("1");
   });
 });
+
+describe("a gradient stroke", () => {
+  const gradient = { type: "linear", angle: 90, stops: [{ color: "#ff0000", at: 0 }, { color: "#0000ff", at: 1 }] };
+  const stroke = (o: object = {}) => ({ paint: { kind: "gradient", gradient }, width: 8, ...o });
+  const drawn = (geometry: Layer["geometry"], extra: object = {}) => {
+    const el = document.createElement("div");
+    const layer = shape(geometry, { box: { x: 0, y: 0, width: 200, height: 100 }, strokes: [stroke()], ...extra } as Partial<Layer>);
+    const outline = applyGeometry(el, layer, { colors });
+    return { el, outline, layer, path: el.querySelector("svg[data-oim-figure] > path"), stops: [...el.querySelectorAll("stop")].map((s) => s.getAttribute("stop-color")) };
+  };
+
+  it("draws a figure's outline with the gradient, half its width inside the box as a colour does", () => {
+    const { el, path, stops, outline } = drawn({ kind: "preset", name: "hexagon" });
+    expect(path!.getAttribute("stroke")).toBe(`url(#${el.querySelector("linearGradient")!.id})`);
+    expect(path!.getAttribute("stroke-width")).toBe("8");
+    expect(stops).toEqual(["#ff0000", "#0000ff"]);
+    expect(outline.silhouette!.d).toBe(geometryOutline({ kind: "preset", name: "hexagon" } as Layer["geometry"], { width: 200, height: 100 }, 4).silhouette!.d);
+  });
+
+  it("rings a rectangle on its edge, following its corners, and leaves its fill alone", () => {
+    const { el, path, stops } = drawn({ kind: "rect" }, { corners: 20 });
+    expect(path!.getAttribute("d")).toBe("M20 0H180A20 20 0 0 1 200 20V80A20 20 0 0 1 180 100H20A20 20 0 0 1 0 80V20A20 20 0 0 1 20 0Z");
+    expect(path!.getAttribute("fill")).toBe("none");
+    expect(path!.getAttribute("stroke")).toMatch(/^url\(#/);
+    expect(stops).toEqual(["#ff0000", "#0000ff"]);
+    expect(el.style.backgroundColor).toBe("");
+  });
+
+  it("two layers never share a gradient id", () => {
+    const id = () => drawn({ kind: "rect" }).el.querySelector("linearGradient")!.id;
+    expect(id()).not.toBe(id());
+  });
+
+  it("with no width, or conic (SVG has none), draws nothing", () => {
+    expect(drawn({ kind: "rect" }, { strokes: [stroke({ width: 0 })] }).path).toBeNull();
+    expect(drawn({ kind: "rect" }, { strokes: [stroke({ paint: { kind: "gradient", gradient: { ...gradient, type: "conic" } } })] }).path).toBeNull();
+    expect(drawn({ kind: "ellipse" }, { strokes: [stroke({ paint: { kind: "gradient", gradient: { ...gradient, type: "conic" } } })] }).path!.hasAttribute("stroke")).toBe(false);
+  });
+
+  it("is dashed like a colour stroke", () => {
+    expect(drawn({ kind: "rect" }, { strokes: [stroke({ style: "dashed", dash: [10, 5] })] }).path!.getAttribute("stroke-dasharray")).toBe("10,5");
+  });
+
+  it("the first stroke wins: a colour before a gradient keeps the colour", () => {
+    const flat = { paint: { kind: "color", value: "#123456" }, width: 2 };
+    expect(drawn({ kind: "ellipse" }, { strokes: [flat, stroke()] }).path!.getAttribute("stroke")).toBe("#123456");
+  });
+});

@@ -14,8 +14,8 @@ import { colorStrokeOf } from "./strokes.js";
 const SVG = "http://www.w3.org/2000/svg";
 
 /**
- * A window mask: a frame over the whole canvas, painted with the layer's fills, with
- * the layer's outline cut out as a hole, and its first colour stroke drawn on the
+ * A window mask: a frame over the whole canvas (or only over its own box, with the scope
+ * `group`), painted with the layer's fills, with the layer's outline cut out as a hole, and its first colour stroke drawn on the
  * outline. The outline and the hole are the composition's, as the player draws them.
  * The frame is in canvas units inside the layer's box, so it scales with the canvas.
  */
@@ -28,7 +28,7 @@ export function applyWindowMask(el: HTMLElement, layer: Layer, ctx: { canvas: { 
   Object.assign(el.style, { backgroundColor: "transparent", backgroundImage: "", border: "", outline: "", boxShadow: "", overflow: "visible" });
   if (!width || !height) return;
 
-  const slot = { id: layer.id, type: "mask", style: maskOutlineStyle(layer.geometry), x, y, width, height };
+  const slot = { id: layer.id, type: "mask", style: { ...maskOutlineStyle(layer.geometry), maskCoverage: layer.mask?.scope === "group" ? "container" : "canvas" }, x, y, width, height };
   const pct = (v: number, of: number) => `${+((v / of) * 100).toFixed(4)}%`;
   const doc = el.ownerDocument;
   const frame = doc.createElement("div");

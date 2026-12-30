@@ -1101,7 +1101,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     final shapeName = style['drawing']?.toString() ?? style['geoDrawing']?.toString() ?? style['shape']?.toString();
     if ((shapeName != null && geoShapes[shapeName] != null) || shapeDrawing(style['geoShape']) != null) return 0;
     if (style['svgPath'] != null || style['path'] != null || style['svgRawXml'] != null) return 0;
-    if (resolveColor(style['strokeColorRole'], style['strokeColor'], palette) == null) return 0;
+    if (style['strokeGradient'] == null && resolveColor(style['strokeColorRole'], style['strokeColor'], palette) == null) return 0;
     return _strokeWidth(style, cw, ch);
   }
 
@@ -1136,6 +1136,29 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     double containerWidth,
     double containerHeight,
   ) {
+    final strokeGradient = parseCssGradient(style['strokeGradient'], Size(slotWidth, slotHeight));
+    if (strokeGradient != null) {
+      // The shape without its stroke, and over it the stroke alone in black, painted with the gradient of its box.
+      // shortcut: the shadow is cast by the fill alone; cast the stroke's too if a file shows it.
+      Widget part(Map<String, dynamic> changes) => _buildGeoSlot(
+            {...style, 'strokeGradient': null, 'strokeColorRole': null, ...changes},
+            activePalette, slotWidth, slotHeight, containerWidth, containerHeight);
+      // A rectangle's box grew by its stroke (see _rectBorderWidth); the gradient spans the rectangle.
+      final grown = _rectBorderWidth(style, activePalette, containerWidth, containerHeight) / 2;
+      return Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+        part({'strokeColor': null}),
+        IgnorePointer(
+          child: ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (bounds) => strokeGradient.createShader(bounds.deflate(grown)),
+            child: part({
+              'strokeColor': '#000000',
+              for (final key in const ['fillColor', 'fillColorRole', 'fillType', 'fillTexture', 'shadowEnabled', 'effects']) key: null,
+            }),
+          ),
+        ),
+      ]);
+    }
     var fillColor = resolveColor(style['fillColorRole'], style['fillColor'], activePalette) ?? Colors.transparent;
     // Gradient and pattern fills replace the colour; without a valid one the colour stays (web `getFillCss`).
     Widget? fillLayer;

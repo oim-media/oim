@@ -1601,6 +1601,27 @@ private fun OimLayerNode(
                         )
                     }
                 }
+                val strokeGradient = layer.style.strokeGradient?.takeIf { layer.style.svgPaths.isEmpty() && strokePx > 0f }
+                if (strokeGradient != null) {
+                    // shortcut: a `blur` effect leaves this stroke sharp, and its shadow is cast by the fill alone; add them if a file shows it.
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawGradientStroke(strokeGradient, palette, strokePx) {
+                            drawGeoShape(
+                                geoShape = geoKindStr,
+                                trimStart = trimStart, trimEnd = trimEnd, strokeStyle = layer.style.strokeStyle, dashUnitPx = scaleFactor,
+                                svgPath = layer.style.svgPath,
+                                svgPaths = emptyList(),
+                                svgViewBox = layer.style.svgViewBox,
+                                palette = palette,
+                                fillColor = Color.Transparent,
+                                strokeColor = Color.Black,
+                                strokeWidthPx = strokePx,
+                                cornerRadiusPx = resolvedCornerPx,
+                                cornerRadiiPx = cornerRadiiPx
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -2475,6 +2496,23 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAndroidBlurredP
     }
 }
 
+/** [stroke] drawn opaque, then the gradient of the whole box kept only where it is (the web's gradient on the stroke). */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGradientStroke(
+    gradient: media.oim.sdk.model.OimGradientFill,
+    palette: Map<String, String>,
+    strokeWidthPx: Float,
+    stroke: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit
+) {
+    val brush = oimGradientBrush(gradient, palette) as? androidx.compose.ui.graphics.ShaderBrush ?: return
+    // Half the stroke lies past the box, so the paint reaches there with the shader of the box.
+    val shader = androidx.compose.ui.graphics.ShaderBrush(brush.createShader(size))
+    val reach = Rect(-strokeWidthPx, -strokeWidthPx, size.width + strokeWidthPx, size.height + strokeWidthPx)
+    drawIntoCanvas { it.saveLayer(reach, androidx.compose.ui.graphics.Paint()) }
+    stroke()
+    drawRect(shader, topLeft = reach.topLeft, size = reach.size, blendMode = BlendMode.SrcIn)
+    drawIntoCanvas { it.restore() }
+}
+
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGeoShape(
     geoShape: String,
     svgPath: String?,
@@ -3280,8 +3318,8 @@ private fun OimRefusedSecurityGate(
 }
 
 /**
- * A window mask (CANONICAL_SPEC_2 3.11): its fill covers the whole canvas except its own
- * silhouette, which stays a window onto the layers below; its stroke rings the silhouette.
+ * A window mask (CANONICAL_SPEC_2 3.11): its fill covers the whole canvas (only its own box
+ * with the scope `group`) except its own silhouette, which stays a window onto the layers below; its stroke rings the silhouette.
  * Same result as applyWindowMask in @oim-media/scene.
  */
 @Composable
@@ -3307,8 +3345,7 @@ private fun OimWindowMask(
     // The fill (color, gradient or pattern) spans the canvas, clipped to everything but the window.
     val outside = androidx.compose.foundation.shape.GenericShape { size, _ ->
         fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-        addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
-        addPath(silhouette)
+        addPath(windowMaskPath(layer, window, size))
     }
     Box(Modifier.fillMaxSize().clip(outside).background(fill)) {
         layer.style.gradientFill?.let { OimGradientBox(gradient = it, palette = palette, modifier = Modifier.fillMaxSize()) }
@@ -3321,6 +3358,13 @@ private fun OimWindowMask(
             drawPath(silhouette, stroke, style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeWidth))
         }
     }
+}
+
+/** What a window mask paints: the canvas of [size], or only its [window] box, less its silhouette (evenodd). */
+internal fun windowMaskPath(mask: OimLayer, window: Rect, size: Size) = Path().apply {
+    fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+    addRect(if (mask.style.maskInBox) window else Rect(0f, 0f, size.width, size.height))
+    addPath(maskSilhouette(mask.style.geoShape, window))
 }
 
 /** Shows outside the mask's box and inside its figure, the player's evenodd clip path. */

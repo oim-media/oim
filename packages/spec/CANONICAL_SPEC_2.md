@@ -367,7 +367,8 @@ base64 (section 5.4).
 ### 3.11. Masks
 
 `mask` is `{ mode?, invert?, feather?, scope? }`: `mode` is `window` \| `cutout`, `invert` is boolean,
-`feather` ≥0, `scope` is `group` \| `canvas`. A cutout clips the layers before it in its parent (the canvas, or its group), in that parent's own units.
+`feather` ≥0, `scope` is `group` \| `canvas`. A window paints its fills around its outline: over the whole canvas by
+default, and only over its own box with the scope `group`. A cutout clips the layers before it in its parent (the canvas, or its group), in that parent's own units.
 
 ### 3.12. Animations and motion
 
@@ -565,7 +566,8 @@ the document's `description`.
    its strokes, then its effects over the result.
 3. **Transform.** The box is placed (position, then anchor shift, then `rotation`, then `flipX`/`flipY`);
    the layer's animations move it relative to that.
-4. **Strokes.** `align: center` (the default) straddles the geometry's edge, half inside and half outside;
+4. **Strokes.** A shape's stroke is painted with a colour or with a linear or radial gradient, which spans the layer's
+   box as a fill does; a conic gradient paints no stroke. `align: center` (the default) straddles the geometry's edge, half inside and half outside;
    `inside` and `outside` put the stroke wholly on that side. The box never changes size because of a stroke.
    A 400 × 200 box at (80, 80) with a 10 px stroke reaches x 75–485 (`center`), 80–480 (`inside`) or 70–490
    (`outside`).

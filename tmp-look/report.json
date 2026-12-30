@@ -1,0 +1,168 @@
+[
+ {
+  "name": "es-menu",
+  "bar": null,
+  "outside": []
+ },
+ {
+  "name": "es-menu",
+  "problems": []
+ },
+ {
+  "name": "es-otra-fuente",
+  "bar": "Un agente está creando «Malecon Redonda»\nhace 3 s\n\nVer",
+  "outside": []
+ },
+ {
+  "name": "es-otra-fuente-menu",
+  "bar": "Un agente está creando «Malecon Redonda»\nhace 5 s\n\nVer",
+  "outside": []
+ },
+ {
+  "name": "es-otra-fuente",
+  "problems": []
+ },
+ {
+  "name": "es-trabajando",
+  "bar": "Un agente está trabajandoDibujó B y N\nhace 3 s\n\nAbrir una copia para editar",
+  "outside": []
+ },
+ {
+  "name": "es-trabajando-deshecho",
+  "bar": "Un agente está trabajandoDeshiciste el último cambio. El agente sigue desde aquí.\nhace 5 s\n\nAbrir una copia para editar",
+  "outside": []
+ },
+ {
+  "name": "es-trabajando-agente-antes",
+  "bar": "Un agente está trabajandoEl agente cambió la fuente justo antes, así que no se deshizo nada.\nhace 3 s\n\nAbrir una copia para editar",
+  "outside": []
+ },
+ {
+  "name": "es-trabajando-copia",
+  "bar": "Un agente está creando «Malecon Redonda»\nhace 8 s\n\nVer",
+  "outside": []
+ },
+ {
+  "name": "es-trabajando",
+  "problems": [
+   "error: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ]
+ },
+ {
+  "name": "es-parado",
+  "bar": "El agente no está trabajando ahoraÚltimo cambio:\nhace 40 min\n\nAbrir una copia para editar",
+  "outside": []
+ },
+ {
+  "name": "es-parado",
+  "problems": []
+ },
+ {
+  "name": "es-sin-sesion",
+  "bar": "Tu sesión terminó. Inicia sesión para ver las fuentes de tus agentes.\n\nIniciar sesión",
+  "outside": []
+ },
+ {
+  "name": "es-sin-sesion",
+  "problems": [
+   "error: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+ },
+ {
+  "name": "es-sesion-termina",
+  "bar": "Un agente está trabajandoTu sesión terminó. Inicia sesión para ver las fuentes de tus agentes.\nhace 6 s\n\nIniciar sesión\nAbrir una copia para editar",
+  "outside": []
+ },
+ {
+  "name": "es-sesion-termina",
+  "problems": [
+   "error: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+ },
+ {
+  "name": "es-ajena",
+  "bar": "Esa fuente no está en tu cuenta. Puede que se borrara, o que sea de otra cuenta.\n\nCerrar",
+  "outside": []
+ },
+ {
+  "name": "es-ajena",
+  "problems": []
+ },
+ {
+  "name": "es-telefono",
+  "bar": "Un agente está trabajandoDibujó B y N\nhace 3 s\n\nAbrir una copia para editar",
+  "outside": []
+ },
+ {
+  "name": "es-telefono-menu",
+  "bar": "Un agente está trabajandoDibujó B y N\nhace 5 s\n\nAbrir una copia para editar",
+  "outside": []
+ },
+ {
+  "name": "es-telefono",
+  "problems": []
+ },
+ {
+  "name": "es-telefono-otra",
+  "bar": "Un agente está creando «Malecon Redonda»\nhace 3 s\n\nVer",
+  "outside": []
+ },
+ {
+  "name": "es-telefono-otra",
+  "problems": []
+ },
+ {
+  "name": "en-working",
+  "bar": "An agent is workingDrew B and N\n3 sec. ago\n\nOpen a copy to edit",
+  "outside": []
+ },
+ {
+  "name": "en-working",
+  "problems": []
+ },
+ {
+  "name": "en-menu",
+  "bar": null,
+  "outside": []
+ },
+ {
+  "name": "en-menu",
+  "problems": []
+ },
+ {
+  "name": "en-stopped",
+  "bar": "The agent is not working nowLast change:\n40 min. ago\n\nOpen a copy to edit",
+  "outside": []
+ },
+ {
+  "name": "en-stopped",
+  "problems": []
+ },
+ {
+  "name": "en-working-dark",
+  "bar": "An agent is workingDrew B and N\n4 sec. ago\n\nOpen a copy to edit",
+  "outside": []
+ },
+ {
+  "name": "en-working-dark",
+  "problems": []
+ },
+ {
+  "name": "es-sin-la-889",
+  "bar": null,
+  "outside": []
+ },
+ {
+  "name": "es-sin-la-889",
+  "problems": []
+ },
+ {
+  "name": "es-sin-la-889-enlace",
+  "bar": null,
+  "outside": []
+ },
+ {
+  "name": "es-sin-la-889-enlace",
+  "problems": []
+ }
+]

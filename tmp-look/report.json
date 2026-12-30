@@ -29,12 +29,12 @@
  },
  {
   "name": "es-trabajando-deshecho",
-  "bar": "Un agente está trabajandoDeshiciste el último cambio. El agente sigue desde aquí.\nhace 5 s\n\nAbrir una copia para editar",
+  "bar": "Un agente está trabajandoDeshiciste el último cambio. El agente sigue desde aquí.\n\nAbrir una copia para editar",
   "outside": []
  },
  {
   "name": "es-trabajando-agente-antes",
-  "bar": "Un agente está trabajandoEl agente cambió la fuente justo antes, así que no se deshizo nada.\nhace 3 s\n\nAbrir una copia para editar",
+  "bar": "Un agente está trabajandoEl agente cambió la fuente justo antes, así que no se deshizo nada.\n\nAbrir una copia para editar",
   "outside": []
  },
  {
@@ -70,7 +70,7 @@
  },
  {
   "name": "es-sesion-termina",
-  "bar": "Un agente está trabajandoTu sesión terminó. Inicia sesión para ver las fuentes de tus agentes.\nhace 6 s\n\nIniciar sesión\nAbrir una copia para editar",
+  "bar": "Tu sesión terminó. Inicia sesión para ver las fuentes de tus agentes.\n\nIniciar sesión\nAbrir una copia para editar",
   "outside": []
  },
  {
@@ -90,7 +90,7 @@
  },
  {
   "name": "es-telefono",
-  "bar": "Un agente está trabajandoDibujó B y N\nhace 3 s\n\nAbrir una copia para editar",
+  "bar": "Un agente está trabajandoDibujó B y N\nhace 5 s\n\nAbrir una copia para editar",
   "outside": []
  },
  {
@@ -99,8 +99,24 @@
   "outside": []
  },
  {
+  "name": "es-telefono-final",
+  "bar": "Un agente está trabajandoDibujó B y N\nhace 5 s\n\nAbrir una copia para editar",
+  "outside": []
+ },
+ {
   "name": "es-telefono",
   "problems": []
+ },
+ {
+  "name": "es-telefono-sesion",
+  "bar": "Tu sesión terminó. Inicia sesión para ver las fuentes de tus agentes.\n\nIniciar sesión\nAbrir una copia para editar",
+  "outside": []
+ },
+ {
+  "name": "es-telefono-sesion",
+  "problems": [
+   "error: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
  },
  {
   "name": "es-telefono-otra",
@@ -140,7 +156,7 @@
  },
  {
   "name": "en-working-dark",
-  "bar": "An agent is workingDrew B and N\n4 sec. ago\n\nOpen a copy to edit",
+  "bar": "An agent is workingDrew B and N\n3 sec. ago\n\nOpen a copy to edit",
   "outside": []
  },
  {

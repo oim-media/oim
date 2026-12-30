@@ -22,11 +22,14 @@ import { assertValidProject } from '../schema/validate.js';
 import {
   computeContoursBBox,
   flattenContour,
+  roundContoursToIntegers,
   scaleContours,
   translateContours,
+  type BBox,
 } from './contours.js';
 import { finalizeContours, unionAllContours } from './boolean.js';
-import { COMPONENT_HELPER_GLYPHS, buildParametricGlyph } from './alphabet-glyphs.js';
+import { fitDrawnN } from './drawn-n.js';
+import { COMPONENT_HELPER_GLYPHS, buildParametricGlyph, type BuiltGlyph } from './alphabet-glyphs.js';
 import { autoSpaceProject } from '../spacing/metrics.js';
 import { autoKernProject } from '../spacing/kerning.js';
 
@@ -40,6 +43,11 @@ export interface CreateProjectOptions {
   license?: LicenseInfo;
   metrics?: Partial<Omit<FontMetrics, 'unitsPerEm'>>;
   params?: Partial<DesignParams>;
+  /**
+   * Letters drawn by hand, by glyph name. They take their place before the rest is
+   * built, so their generator never has to succeed, and are spaced like the others.
+   */
+  drawnGlyphs?: Record<string, Contour[]>;
 }
 
 export const DEFAULT_METRICS: FontMetrics = {
@@ -155,10 +163,26 @@ export function resolveGlyphContours(
   }
 }
 
+function toGlyphData(name: string, codepoints: number[], built: BuiltGlyph): GlyphData {
+  return {
+    name,
+    codepoints,
+    contours: built.contours,
+    ...(built.components ? { components: built.components } : {}),
+    ...(built.anchors ? { anchors: built.anchors } : {}),
+    advanceWidth: built.emptyAdvance ?? 500,
+    leftSideBearing: 0,
+    rightSideBearing: 0,
+    handEdited: false,
+  };
+}
+
+/** `drawn` names the glyphs that a hand drawing replaces: one whose generator fails is left empty. */
 function buildAllBaseGlyphs(
   charset: CharsetName,
   metrics: FontMetrics,
-  params: DesignParams
+  params: DesignParams,
+  drawn: ReadonlySet<string> = new Set()
 ): Record<string, GlyphData> {
   const glyphs: Record<string, GlyphData> = {};
   const charsetEntries = getCharsetEntries(charset);
@@ -188,19 +212,15 @@ function buildAllBaseGlyphs(
   }
 
   for (const name of orderedNames) {
-    const built = buildParametricGlyph(name, metrics, params);
+    let built: BuiltGlyph | null;
+    try {
+      built = buildParametricGlyph(name, metrics, params);
+    } catch (err) {
+      if (!drawn.has(name)) throw err;
+      built = { contours: [] };
+    }
     if (!built) continue;
-    glyphs[name] = {
-      name,
-      codepoints: codepointsByName.get(name) ?? [],
-      contours: built.contours,
-      ...(built.components ? { components: built.components } : {}),
-      ...(built.anchors ? { anchors: built.anchors } : {}),
-      advanceWidth: built.emptyAdvance ?? 500,
-      leftSideBearing: 0,
-      rightSideBearing: 0,
-      handEdited: false,
-    };
+    glyphs[name] = toGlyphData(name, codepointsByName.get(name) ?? [], built);
   }
 
   return glyphs;
@@ -226,7 +246,8 @@ export function createFontProject(options: CreateProjectOptions): FontProject {
     ...options.params,
   };
 
-  const glyphs = buildAllBaseGlyphs(charset, metrics, params);
+  const drawnGlyphs = Object.entries(options.drawnGlyphs ?? {});
+  const glyphs = buildAllBaseGlyphs(charset, metrics, params, new Set(drawnGlyphs.map(([name]) => name)));
 
   const project: FontProject = {
     schemaVersion: SCHEMA_VERSION,
@@ -244,6 +265,11 @@ export function createFontProject(options: CreateProjectOptions): FontProject {
     history: [{ op: 'create', detail: `charset=${charset}` }],
   };
 
+  for (const [name, contours] of drawnGlyphs) {
+    if (!Object.hasOwn(glyphs, name)) throw new Error(`Glyph "${name}" is not in the "${charset}" charset`);
+    setCustomGlyph(project, name, contours);
+  }
+
   autoSpaceProject(project, { respectHandEdited: false });
   autoKernProject(project);
   assertValidProject(project);
@@ -259,7 +285,8 @@ export function updateDesignParams(
   patch: Partial<DesignParams>
 ): FontProject {
   const nextParams: DesignParams = { ...project.params, ...patch };
-  const rebuilt = buildAllBaseGlyphs(project.charset, project.metrics, nextParams);
+  const handEdited = Object.values(project.glyphs).filter((g) => g.handEdited).map((g) => g.name);
+  const rebuilt = buildAllBaseGlyphs(project.charset, project.metrics, nextParams, new Set(handEdited));
 
   const nextGlyphs: Record<string, GlyphData> = {};
   for (const [name, existing] of Object.entries(project.glyphs)) {
@@ -288,10 +315,75 @@ export function updateDesignParams(
     ],
   };
 
+  if (next.glyphs.n?.handEdited) refreshLettersFromN(next);
   autoSpaceProject(next, { respectHandEdited: true });
   autoKernProject(next);
   assertValidProject(next);
   return next;
+}
+
+/** Letters generated from the outline of `n`. */
+export const LETTERS_FROM_N: readonly string[] = ['h', 'm', 'u'];
+
+/**
+ * Rebuild `h`, `m` and `u` after `n` changes, unless they are hand-edited themselves.
+ * From a hand-drawn `n`, `h` takes a stem as wide as the drawn one and `m` repeats the
+ * drawn arch. A letter that the drawing cannot give keeps its generated shape, and
+ * `validateFont` warns of it.
+ */
+export function refreshLettersFromN(project: FontProject): void {
+  const n = project.glyphs.n;
+  if (!n) return;
+  const { metrics, params } = project;
+  const fresh = (name: string) =>
+    toGlyphData(name, [...(project.glyphs[name]?.codepoints ?? [])], buildParametricGlyph(name, metrics, params)!);
+
+  const parts = n.handEdited ? fitDrawnN(n.contours, metrics, params) : null;
+  const hstem = fresh('hstem');
+  const nArch = fresh('nArch');
+  if (parts) {
+    // Both parts are in the coordinates of `n`, so they join it at one shared point.
+    const fit = (part: Contour | null, helper: GlyphData, anchor: string, mark: string) => {
+      if (!part) return;
+      helper.contours = roundContoursToIntegers([part]);
+      helper.anchors = [{ name: mark, x: 0, y: 0 }];
+      n.anchors = [...(n.anchors ?? []).filter((a) => a.name !== anchor), { name: anchor, x: 0, y: 0 }];
+    };
+    fit(parts.ascender, hstem, 'stemTop', '_stemTop');
+    fit(parts.secondArch, nArch, 'rightStem', '_mJoin');
+  }
+  project.glyphs.hstem = hstem;
+  project.glyphs.nArch = nArch;
+
+  const spaced = (glyphs: GlyphData[]): FontProject => {
+    const scope = { ...project, glyphs: Object.fromEntries(glyphs.map((g) => [g.name, g])) };
+    autoSpaceProject(scope, { respectHandEdited: true });
+    return scope;
+  };
+  const joins: Record<string, boolean> = {
+    h: Boolean(parts?.ascender),
+    m: Boolean(parts?.secondArch),
+    u: Boolean(parts),
+  };
+  for (const name of LETTERS_FROM_N) {
+    const existing = project.glyphs[name];
+    if (!existing || existing.handEdited) continue;
+    if (!n.handEdited || joins[name]) {
+      try {
+        const scope = spaced([n, hstem, nArch, fresh(name)]);
+        // One outline means that every part met the drawing.
+        if (resolveGlyphContours(scope, name).length === 1) {
+          project.glyphs[name] = scope.glyphs[name];
+          continue;
+        }
+      } catch {
+        // The outlines cannot be merged cleanly.
+      }
+    }
+    const scope = spaced([fresh('n'), fresh('hstem'), fresh('nArch'), fresh(name)]);
+    const { components: _, ...own } = scope.glyphs[name];
+    project.glyphs[name] = { ...own, contours: resolveGlyphContours(scope, name) };
+  }
 }
 
 /**
@@ -320,21 +412,9 @@ export function resetGlyph(project: FontProject, name: string): FontProject {
     throw new Error(`Glyph "${name}" has no parametric generator`);
   }
 
-  const resetEntry: GlyphData = {
-    name,
-    codepoints: [...existing.codepoints],
-    contours: built.contours,
-    ...(built.components ? { components: built.components } : {}),
-    ...(built.anchors ? { anchors: built.anchors } : {}),
-    advanceWidth: built.emptyAdvance ?? 500,
-    leftSideBearing: 0,
-    rightSideBearing: 0,
-    handEdited: false,
-  };
-
   const nextGlyphs: Record<string, GlyphData> = {
     ...project.glyphs,
-    [name]: resetEntry,
+    [name]: toGlyphData(name, [...existing.codepoints], built),
   };
 
   const next: FontProject = {
@@ -349,6 +429,7 @@ export function resetGlyph(project: FontProject, name: string): FontProject {
     history: [...project.history, { op: 'reset-glyph', target: name }],
   };
 
+  if (name === 'n' || (LETTERS_FROM_N.includes(name) && next.glyphs.n?.handEdited)) refreshLettersFromN(next);
   autoSpaceProject(next, { respectHandEdited: true });
   autoKernProject(next);
   assertValidProject(next);
@@ -374,6 +455,7 @@ export function setCustomGlyph(
   const existing = project.glyphs[glyphName];
   const clean = finalizeContours(contours, { glyphName, mergeOverlaps: true });
   const box = computeContoursBBox(clean);
+  const oldBox = existing && computeContoursBBox(resolveGlyphContours(project, glyphName));
   const lsb = options?.leftSideBearing ?? (box ? Math.round(box.minX) : 0);
   const adv =
     options?.advanceWidth ??
@@ -384,13 +466,28 @@ export function setCustomGlyph(
     name: glyphName,
     codepoints: options?.codepoints ?? existing?.codepoints ?? [],
     contours: clean,
-    anchors: options?.anchors ?? existing?.anchors,
+    anchors: options?.anchors ?? anchorsForDrawing(existing?.anchors, oldBox ?? null, box),
     advanceWidth: adv,
     leftSideBearing: lsb,
     rightSideBearing: rsb,
     handEdited: true,
   };
   project.history.push({ op: 'edit-glyph', target: glyphName });
+  if (glyphName === 'n') refreshLettersFromN(project);
+}
+
+/** Accents keep their height and their place across the letter, whatever its width and wherever it was drawn. */
+function anchorsForDrawing(anchors: Anchor[] | undefined, from: BBox | null, to: BBox | null): Anchor[] | undefined {
+  if (!to) return anchors;
+  if (!from) {
+    const x = Math.round((to.minX + to.maxX) / 2);
+    return [
+      { name: 'top', x, y: Math.round(to.maxY + 40) },
+      { name: 'bottom', x, y: Math.round(to.minY) },
+    ];
+  }
+  if (from.width <= 0) return anchors;
+  return anchors?.map((a) => ({ ...a, x: Math.round(to.minX + ((a.x - from.minX) * to.width) / from.width) }));
 }
 
 export interface StrokeMeasurement {

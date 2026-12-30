@@ -17,7 +17,7 @@ import {
   translateContours,
   type ContourSegment,
 } from '../geometry/contours.js';
-import { measureGlyphStroke, resolveGlyphContours } from '../geometry/alphabet.js';
+import { LETTERS_FROM_N, measureGlyphStroke, resolveGlyphContours } from '../geometry/alphabet.js';
 
 export type DiagnosticSeverity = 'error' | 'warning';
 
@@ -38,7 +38,8 @@ export type DiagnosticCode =
   | 'misplaced-diacritic'
   | 'mark-position'
   | 'broken-stem'
-  | 'metrics-clip';
+  | 'metrics-clip'
+  | 'not-from-drawing';
 
 export interface FontDiagnostic {
   severity: DiagnosticSeverity;
@@ -727,6 +728,15 @@ export function validateFont(project: FontProject): ValidationReport {
           `Measured stem width (${s.width}u) deviates ${Math.round(rel * 100)}% from capital median (${median}u)`
         );
       }
+    }
+  }
+
+  // 5. Letters that a hand-drawn `n` could not give (see refreshLettersFromN)
+  if (project.glyphs.n?.handEdited) {
+    for (const name of LETTERS_FROM_N) {
+      const glyph = project.glyphs[name];
+      if (!glyph || glyph.handEdited || glyph.components?.some((c) => c.glyph === 'n')) continue;
+      add('warning', 'not-from-drawing', name, `The drawn "n" cannot be joined into "${name}", so "${name}" keeps its generated shape. Draw "${name}" too, or change "n"`);
     }
   }
 

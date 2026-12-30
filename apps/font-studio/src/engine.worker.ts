@@ -7,6 +7,7 @@ import {
   autoKernProject,
   autoSpaceProject,
   computeContoursBBox,
+  refreshLettersFromN,
   resetGlyph,
   resolveGlyphContours,
   setCustomGlyph,
@@ -163,6 +164,7 @@ export function executeEngineRequest(req: EngineWorkerRequest): EngineWorkerResp
           handEdited: true,
         };
         next.history.push({ op: 'edit-glyph', target: req.glyphName });
+        if (req.glyphName === 'n') refreshLettersFromN(next);
       } else {
         setCustomGlyph(next, req.glyphName, req.contours, {
           ...(req.advanceWidth !== undefined ? { advanceWidth: req.advanceWidth } : {}),

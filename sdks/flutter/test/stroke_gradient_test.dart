@@ -9,7 +9,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oim_flutter/oim_flutter.dart';
-import 'package:oim_flutter/src/v2/v2_adapter.dart';
 
 Uint8List _oim(Map<String, dynamic> meta) {
   final body = [...latin1.encode('OIM_Data'), 0, ...ZLibEncoder(raw: true).convert(utf8.encode(jsonEncode(meta)))];

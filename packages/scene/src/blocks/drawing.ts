@@ -24,6 +24,20 @@ const safeColor = (c: string | undefined) => (c && !/[;{}<>"]|url\(|expression\(
  */
 let gradientIds = 0;
 
+/** Adds a gradient over a whole viewBox to `defs` and returns the paint that uses it: a drawing's stroke, or a shape's (strokes.ts). */
+export function gradientUrl(defs: Element, gradient: Gradient, viewBox: number[]): string {
+  const add = (parent: Element, tag: string, attrs: object) => {
+    const node = parent.appendChild(parent.ownerDocument.createElementNS(parent.namespaceURI, tag));
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  };
+  const { tag, attrs, stops } = svgGradientAttrs(gradient, viewBox);
+  const id = `oim-sg-${++gradientIds}`;
+  const node = add(defs, tag, { id, gradientUnits: 'userSpaceOnUse', ...attrs });
+  for (const st of stops) add(node, 'stop', { offset: st.offset, 'stop-color': safeColor(st.color) ?? '#000' });
+  return `url(#${id})`;
+}
+
 export function drawingSvg(geometry: Paths, link: DrawingLink, tile = false): string {
   return drawingElement(document, geometry, link, tile).outerHTML;
 }
@@ -71,20 +85,7 @@ export function drawingElement(doc: Document, geometry: Paths, link: DrawingLink
   };
 
   // A gradient stroke goes on every path, one gradient across the viewBox, as the editor draws it.
-  let strokeUrl: string | undefined;
-  if (link.strokeGradient) {
-    const { tag, attrs, stops } = svgGradientAttrs(link.strokeGradient, geometry.viewBox);
-    const grad = ensureDefs().appendChild(doc.createElementNS(NS, tag));
-    grad.id = `oim-sg-${++gradientIds}`;
-    grad.setAttribute('gradientUnits', 'userSpaceOnUse');
-    for (const [k, v] of Object.entries(attrs)) grad.setAttribute(k, String(v));
-    for (const st of stops) {
-      const stop = grad.appendChild(doc.createElementNS(NS, 'stop'));
-      stop.setAttribute('offset', st.offset);
-      stop.setAttribute('stop-color', safeColor(st.color) ?? '#000');
-    }
-    strokeUrl = `url(#${grad.id})`;
-  }
+  const strokeUrl = link.strokeGradient && gradientUrl(ensureDefs(), link.strokeGradient, geometry.viewBox);
   for (const p of geometry.paths) {
     const el = doc.createElementNS(NS, 'path');
     el.setAttribute('d', p.d);

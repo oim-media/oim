@@ -4,7 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { paintGradient, svgGradientAttrs, type Layer, type PaintColors } from "@oim-media/core/v2";
+import { paintGradient, type Layer, type PaintColors } from "@oim-media/core/v2";
+import { gradientUrl } from "./drawing.js";
 
 export type StrokeContext = { colors: PaintColors; isText: boolean; /** A vector figure draws its own stroke (see geometry). */ vector?: boolean; /** The box has rounded corners, which an outline does not follow everywhere. */ rounded?: boolean };
 
@@ -39,24 +40,11 @@ export function figureStrokeOf(layer: Pick<Layer, "strokes">, colors: PaintColor
   return undefined;
 }
 
-let gradientIds = 0;
-
 /** Paints a path of `svg` with a stroke, `scale` units of its viewBox to a canvas px. A gradient spans the whole viewBox, as a fill spans the box. */
 export function strokeFigure(svg: SVGSVGElement, path: Element, stroke: FigureStroke, scale = 1): void {
   let paint = stroke.color;
   if (stroke.gradient) {
-    const { tag, attrs, stops } = svgGradientAttrs(stroke.gradient, svg.getAttribute("viewBox")!.trim().split(/[\s,]+/).map(Number));
-    const doc = svg.ownerDocument;
-    const node = doc.createElementNS(svg.namespaceURI, tag);
-    node.id = `oim-stroke-${++gradientIds}`;
-    for (const [k, v] of Object.entries({ gradientUnits: "userSpaceOnUse", ...attrs })) node.setAttribute(k, String(v));
-    for (const { offset, color } of stops) {
-      const stop = node.appendChild(doc.createElementNS(svg.namespaceURI, "stop"));
-      stop.setAttribute("offset", offset);
-      stop.setAttribute("stop-color", color);
-    }
-    svg.appendChild(doc.createElementNS(svg.namespaceURI, "defs")).appendChild(node);
-    paint = `url(#${node.id})`;
+    paint = gradientUrl(svg.appendChild(svg.ownerDocument.createElementNS(svg.namespaceURI, "defs")), stroke.gradient, svg.getAttribute("viewBox")!.trim().split(/[\s,]+/).map(Number));
   }
   path.setAttribute("stroke", paint!);
   path.setAttribute("stroke-width", String(+(Number(stroke.width) * scale).toFixed(4)));

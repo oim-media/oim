@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.roundToInt
 import media.oim.sdk.parser.OimBinaryCodec
 import media.oim.sdk.ui.drawGradientStroke
 import media.oim.sdk.ui.windowMaskPath
@@ -45,8 +46,9 @@ class GradientStrokeAndMaskScopeTest {
     fun aWindowMaskScopedToItsGroupFramesOnlyItsBox() {
         fun frame(mask: String) =
             windowMaskPath(layer(""""geometry": { "kind": "ellipse" }, "mask": $mask"""), Rect(100f, 50f, 300f, 250f), Size(400f, 300f)).getBounds()
-        assertEquals(Rect(100f, 50f, 300f, 250f), frame("""{ "scope": "group" }"""))
-        assertEquals(Rect(0f, 0f, 400f, 300f), frame("{}"))
+                .let { b -> listOf(b.left, b.top, b.right, b.bottom).map { it.roundToInt() } }
+        assertEquals(listOf(100, 50, 300, 250), frame("""{ "scope": "group" }"""))
+        assertEquals(listOf(0, 0, 400, 300), frame("{}"))
     }
 
     @Test

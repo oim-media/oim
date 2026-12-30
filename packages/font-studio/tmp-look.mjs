@@ -131,7 +131,10 @@ await visit('es-sesion-termina', { path: open }, async (p, shot) => { acct.mode 
 reset();
 await visit('es-ajena', { path: '/?draft=22222222-2222-4222-8222-222222222222' }, async (p, shot) => { await shot(); });
 start();
-await visit('es-telefono', { width: 390, height: 844, path: open }, async (p, shot) => { await atWork(p, shot); await menu(p); await shot('menu'); });
+await visit('es-telefono', { width: 390, height: 844, path: open }, async (p, shot) => { await atWork(p, shot); await menu(p); await shot('menu'); await p.keyboard.press('Escape');
+  await p.evaluate(() => document.querySelector('main .overflow-y-auto').scrollTo(0, 1e6)); await shot('final'); });
+reset();
+await visit('es-telefono-sesion', { width: 390, height: 844, path: open }, async (p, shot) => { acct.mode = 'signed-out'; await p.waitForTimeout(4500); await shot(); });
 reset();
 await visit('es-telefono-otra', { width: 390, height: 844 }, async (p, shot) => { await shot(); });
 start();

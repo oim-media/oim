@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PARAMS,
+  LETTERS_FROM_N,
   boldParams,
   createFontProject,
   measureGlyphStroke,
@@ -16,10 +17,12 @@ import {
   updateDesignParams,
 } from './alphabet.js';
 import { checkContourCleanliness } from './boolean.js';
-import { computeContoursBBox, rectContour } from './contours.js';
+import { computeContoursBBox, flattenContour, rectContour, translateContours } from './contours.js';
+import { parseSvgPathToContours } from './svg-path.js';
 import { getMissingCharacters } from '../schema/charsets.js';
 import type { DesignParams } from '../schema/types.js';
 import { getKerningValue, setKerningPair } from '../spacing/kerning.js';
+import { autoSpaceProject } from '../spacing/metrics.js';
 import { validateFont } from '../validate/validator.js';
 
 describe('parametric base alphabet', () => {
@@ -188,5 +191,111 @@ describe('parametric base alphabet', () => {
     const heavyBold = boldParams({ ...regular, verticalStem: 120, horizontalStem: 80 });
     expect(heavyBold.verticalStem).toBe(150);
     expect(heavyBold.horizontalStem).toBe(95);
+  });
+});
+
+describe('letters drawn by hand', () => {
+  // Stems of 110, against 83 in the generated letters.
+  const drawnN = () => parseSvgPathToContours(
+    'M 60 0 L 170 0 L 170 300 C 176 388 214 420 262 420 C 312 420 330 384 330 320 L 330 0 L 440 0 ' +
+      'L 440 340 C 440 460 388 524 300 524 C 240 524 200 500 170 448 L 170 510 L 60 510 Z');
+  const box = () => [rectContour(60, 0, 500, 700)];
+  const create = (options: Partial<Parameters<typeof createFontProject>[0]> = {}) =>
+    createFontProject({ familyName: 'Drawn Test', charset: 'spanish', author: 'Test Author', ...options });
+  const outlines = (project: ReturnType<typeof create>, name: string) => resolveGlyphContours(project, name);
+
+  /** Widths of the strokes that a horizontal line crosses. */
+  const stemsAt = (project: ReturnType<typeof create>, name: string, y: number) => {
+    const xs = outlines(project, name).flatMap((c) => {
+      const pts = flattenContour(c, 24);
+      return pts.flatMap((a, i) => {
+        const b = pts[(i + 1) % pts.length];
+        return a.y <= y !== b.y <= y ? [a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x)] : [];
+      });
+    }).sort((a, b) => a - b);
+    return xs.flatMap((x, i) => (i % 2 ? [Math.round(x - xs[i - 1])] : []));
+  };
+
+  it('makes h, m and u from a drawn n, with its stems and in one piece', () => {
+    const project = create({ drawnGlyphs: { n: drawnN() } });
+    expect(stemsAt(project, 'n', 150)).toEqual([110, 110]);
+    expect(stemsAt(project, 'h', 150)).toEqual([110, 110]);
+    expect(stemsAt(project, 'h', 650)).toEqual([110]);
+    expect(stemsAt(project, 'u', 400)).toEqual([110, 110]);
+    // `m` is condensed to 88%, as the generated one. It used to end in a thin arch joined by a stub.
+    const m = stemsAt(project, 'm', 150);
+    expect(m).toHaveLength(3);
+    for (const width of m) expect(Math.abs(width - 97)).toBeLessThanOrEqual(1);
+    for (const name of LETTERS_FROM_N) {
+      expect(outlines(project, name), name).toHaveLength(1);
+      expect(checkContourCleanliness(outlines(project, name)).ok, name).toBe(true);
+    }
+    const report = validateFont(project);
+    expect(report.errors).toEqual([]);
+    expect(report.warnings.filter((w) => ['n', 'h', 'm', 'u', 'ntilde', 'uacute'].includes(w.glyph))).toEqual([]);
+  });
+
+  it('gives the same letters when n is drawn after the font is made, wherever it was drawn', () => {
+    const first = create({ drawnGlyphs: { n: drawnN() } });
+    const later = create();
+    setCustomGlyph(later, 'n', translateContours(drawnN(), 300, 0));
+    later.glyphs.n.handEdited = false;
+    autoSpaceProject(later, { respectHandEdited: true });
+    later.glyphs.n.handEdited = true;
+    for (const name of ['n', 'ntilde', ...LETTERS_FROM_N]) expect(outlines(later, name), name).toEqual(outlines(first, name));
+
+    // Moving a slider keeps them, and resetting n brings the generated ones back.
+    const moved = updateDesignParams(first, { verticalStem: 60 });
+    expect(stemsAt(moved, 'm', 150)).toEqual(stemsAt(first, 'm', 150));
+    const reset = resetGlyph(first, 'n');
+    for (const name of LETTERS_FROM_N) expect(outlines(reset, name), name).toEqual(outlines(create(), name));
+  });
+
+  it('keeps the generated letter, and names it, when the drawn n cannot give it', () => {
+    const plain = create();
+    const warned = (project: ReturnType<typeof create>) =>
+      validateFont(project).warnings.filter((w) => w.code === 'not-from-drawing').map((w) => w.glyph);
+    expect(warned(plain)).toEqual([]);
+
+    const noStems = create({ drawnGlyphs: { n: box() } });
+    expect(warned(noStems)).toEqual(['h', 'm', 'u']);
+    for (const name of LETTERS_FROM_N) expect(outlines(noStems, name), name).toEqual(outlines(plain, name));
+
+    // Square shoulders leave no crotch for the second arch of m.
+    const square = 'M 50 0 L 150 0 L 150 410 L 330 410 L 330 0 L 430 0 L 430 510 L 50 510 Z';
+    const squared = create({ drawnGlyphs: { n: parseSvgPathToContours(square) } });
+    expect(warned(squared)).toEqual(['m']);
+    expect(outlines(squared, 'm')).toEqual(outlines(plain, 'm'));
+
+    // A drawn m is never replaced, nor warned of.
+    const both = create({ drawnGlyphs: { m: box(), n: box() } });
+    expect(warned(both)).toEqual(['h', 'u']);
+    expect(both.glyphs.m.contours).toHaveLength(1);
+  });
+
+  it('does not need the generator of a letter that is drawn', () => {
+    const params = { verticalStem: 150, horizontalStem: 135 };
+    expect(() => create({ params })).toThrow(/"G"/);
+    const project = create({ params, drawnGlyphs: { G: box() } });
+    expect(project.glyphs.G.handEdited).toBe(true);
+    expect(validateFont(project).ok).toBe(true);
+    expect(updateDesignParams(project, { horizontalStem: 136 }).glyphs.G.contours).toEqual(project.glyphs.G.contours);
+  });
+
+  it('puts the accent over the middle of a drawn letter', () => {
+    const wide = create({ drawnGlyphs: { o: [rectContour(400, 0, 700, 510)] } });
+    const base = computeContoursBBox(outlines(wide, 'o'))!;
+    const accent = computeContoursBBox(outlines(wide, 'oacute').filter((c) => computeContoursBBox([c])!.minY > 510))!;
+    expect(Math.abs((accent.minX + accent.maxX) / 2 - (base.minX + base.maxX) / 2)).toBeLessThan(60);
+  });
+
+  it('leaves the other weight and the drawing itself alone', () => {
+    const n = drawnN();
+    const untouched = structuredClone(n);
+    const plain = create({ weight: 700 });
+    create({ drawnGlyphs: { n } });
+    expect(n).toEqual(untouched);
+    expect(create({ weight: 700 })).toEqual(plain);
+    expect(() => create({ drawnGlyphs: { nope: box() } })).toThrow(/"nope"/);
   });
 });

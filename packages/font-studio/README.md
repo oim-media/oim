@@ -19,7 +19,7 @@ The package ships TypeScript source: use it with a bundler, `tsx` or Vite. It ha
 ## What it does
 
 - **Schema & charsets (`src/schema/`)**: Versioned `FontProject` (`schemaVersion: 1`, 1000 UPM, Y-up) with `basic`, `spanish`, and `latin` (197 glyphs) character sets plus `.notdef`.
-- **Parametric & custom geometry (`src/geometry/`)**: Generates an editable continuous-contour base alphabet directly from design parameters (`verticalStem`, `horizontalStem`, `contrast`, `serif`, `cornerRadius`, `slant`, `overshoot`), supports hand-drawn SVG `d` paths (`M L H V C S Q T A Z`) with a strict grammar validator, reusable anchored components (`n` -> `h`/`m`/`u`, diacritics), booleans (`path-bool`) with post-rounding validation, and stroke expansion.
+- **Parametric & custom geometry (`src/geometry/`)**: Generates an editable continuous-contour base alphabet directly from design parameters (`verticalStem`, `horizontalStem`, `contrast`, `serif`, `cornerRadius`, `slant`, `overshoot`), supports hand-drawn SVG `d` paths (`M L H V C S Q T A Z`) with a strict grammar validator, reusable anchored components (`n` -> `h`/`m`/`u`, diacritics), booleans (`path-bool`) with post-rounding validation, and stroke expansion. A hand-drawn `n` gives its stem and arch to `h`, `m` and `u`; a letter it cannot give keeps its generated shape, with a warning.
 - **Sample image (`renderSamplePng`)**: the alphabet and a line of text as a grayscale PNG, drawn without a DOM or a browser.
 - **Spacing & kerning (`src/spacing/`)**: Automatic silhouette-based sidebearings, optical pair/class kerning, and an exact 2D polygon anti-collision pass preventing touching glyph pairs.
 - **Deterministic export (`src/export/`)**:
@@ -55,6 +55,7 @@ const project = createFontProject({
   params: { verticalStem: 96, horizontalStem: 56, contrast: 0.42, serif: 28 },
 });
 
+// Letters drawn by hand go in `drawnGlyphs`, by glyph name: { n: parseSvgPathToContours('M 60 0 …') }.
 const report = validateFont(project);
 if (!report.ok) throw new Error(report.errors.map((e) => e.message).join('\n'));
 

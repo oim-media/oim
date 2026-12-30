@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_PARAMS,
   boldParams,
   createFontProject,
   measureGlyphStroke,
@@ -17,7 +18,9 @@ import {
 import { checkContourCleanliness } from './boolean.js';
 import { computeContoursBBox, rectContour } from './contours.js';
 import { getMissingCharacters } from '../schema/charsets.js';
+import type { DesignParams } from '../schema/types.js';
 import { getKerningValue, setKerningPair } from '../spacing/kerning.js';
+import { validateFont } from '../validate/validator.js';
 
 describe('parametric base alphabet', () => {
   it('draws every glyph at slider positions that used to report a false self-intersection', () => {
@@ -31,6 +34,29 @@ describe('parametric base alphabet', () => {
       });
       expect(checkContourCleanliness(resolveGlyphContours(project, 'J')).ok).toBe(true);
     }
+  });
+
+  it('keeps the inside of a heavy J smooth, and lighter ones as they were', () => {
+    const drawJ = (params: Partial<DesignParams>) => {
+      const project = createFontProject({ familyName: 'Test Display', charset: 'basic', author: 'Xue Studios LLC', params });
+      return { project, contours: resolveGlyphContours(project, 'J') };
+    };
+    // Bold of a 104/76 regular with serifs of 48 used to warn of a hairpin near (283, 252).
+    const serifed = boldParams({ ...DEFAULT_PARAMS, verticalStem: 104, horizontalStem: 76, serif: 48 });
+    expect(validateFont(drawJ(serifed).project).warnings.filter((w) => w.glyph === 'J')).toEqual([]);
+
+    // The curve after the lowest inner point must leave to the left. At 143, the default bold, it turned back with no warning.
+    for (const verticalStem of [92, 124, 125, 135, 143, 150]) {
+      const curves = drawJ({ verticalStem, horizontalStem: 93 }).contours[0].commands.filter((c) => c.type === 'C');
+      const [toBottom, toTerminal] = curves.slice(-2);
+      expect(toTerminal.cp1y).toBe(toBottom.y);
+      expect(toBottom.x - toTerminal.cp1x, `stem ${verticalStem}`).toBeGreaterThanOrEqual(9);
+    }
+
+    const regular = drawJ({}).contours;
+    const x0 = computeContoursBBox(regular)!.minX;
+    expect(regular[0].commands.filter((c) => c.type === 'C').at(-1)).toEqual(
+      { type: 'C', cp1x: x0 + 127, cp1y: 49, cp2x: x0 + 81, cp2y: 82, x: x0 + 81, y: 127 });
   });
 
   it('generates complete basic, spanish, and latin charsets with zero missing characters and clean outlines', () => {

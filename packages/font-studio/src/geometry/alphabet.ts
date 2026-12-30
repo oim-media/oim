@@ -30,7 +30,7 @@ import {
 import { finalizeContours, unionAllContours } from './boolean.js';
 import { fitDrawnN } from './drawn-n.js';
 import { COMPONENT_HELPER_GLYPHS, buildParametricGlyph, type BuiltGlyph } from './alphabet-glyphs.js';
-import { autoSpaceProject } from '../spacing/metrics.js';
+import { autoSpaceProject, isAccentedComposite, type GlyphMargins } from '../spacing/metrics.js';
 import { autoKernProject } from '../spacing/kerning.js';
 
 export interface CreateProjectOptions {
@@ -48,6 +48,12 @@ export interface CreateProjectOptions {
    * built, so their generator never has to succeed, and are spaced like the others.
    */
   drawnGlyphs?: Record<string, Contour[]>;
+  /** Side bearings that replace the computed ones, by glyph name. Accented letters follow their base. */
+  margins?: Record<string, GlyphMargins>;
+  /** Glyphs that connect to their neighbours (`FontProject.joined`). Their accented letters connect too. */
+  joined?: readonly string[];
+  /** The font has no small letters: typing one gives its capital. */
+  capitalsOnly?: boolean;
 }
 
 export const DEFAULT_METRICS: FontMetrics = {
@@ -226,11 +232,8 @@ function buildAllBaseGlyphs(
   return glyphs;
 }
 
-/**
- * Create a complete, editable, auto-spaced and auto-kerned FontProject
- * from global design parameters and a target charset.
- */
-export function createFontProject(options: CreateProjectOptions): FontProject {
+/** Everything of a new project but its kerning. */
+function buildSpacedProject(options: CreateProjectOptions, optional: ReadonlySet<string>): FontProject {
   const charset = options.charset ?? 'basic';
   const weight = options.weight ?? 400;
   const italic = options.italic ?? false;
@@ -247,7 +250,8 @@ export function createFontProject(options: CreateProjectOptions): FontProject {
   };
 
   const drawnGlyphs = Object.entries(options.drawnGlyphs ?? {});
-  const glyphs = buildAllBaseGlyphs(charset, metrics, params, new Set(drawnGlyphs.map(([name]) => name)));
+  const glyphs = buildAllBaseGlyphs(charset, metrics, params, optional);
+  if (options.capitalsOnly) giveSmallLettersToCapitals(glyphs);
 
   const project: FontProject = {
     schemaVersion: SCHEMA_VERSION,
@@ -270,10 +274,60 @@ export function createFontProject(options: CreateProjectOptions): FontProject {
     setCustomGlyph(project, name, contours);
   }
 
-  autoSpaceProject(project, { respectHandEdited: false });
+  if (options.joined && options.joined.length > 0) {
+    const joined = new Set(options.joined);
+    for (const g of Object.values(glyphs)) if (isAccentedComposite(g) && joined.has(g.components![0].glyph)) joined.add(g.name);
+    project.joined = [...joined].sort();
+  }
+
+  autoSpaceProject(project, { respectHandEdited: false, margins: options.margins });
+  return project;
+}
+
+/**
+ * Create a complete, editable, auto-spaced and auto-kerned FontProject
+ * from global design parameters and a target charset.
+ */
+export function createFontProject(options: CreateProjectOptions): FontProject {
+  const project = buildSpacedProject(options, new Set(Object.keys(options.drawnGlyphs ?? {})));
   autoKernProject(project);
   assertValidProject(project);
   return project;
+}
+
+/**
+ * The outlines that a set of parameters gives to some glyphs, so that a letter can come from
+ * other parameters than the rest of its font. Only the glyphs asked for have to succeed.
+ */
+export function generateOutlines(
+  names: readonly string[],
+  options: Pick<CreateProjectOptions, 'charset' | 'weight' | 'metrics' | 'params'>
+): Record<string, Contour[]> {
+  const charset = options.charset ?? 'basic';
+  const all = [...COMPONENT_HELPER_GLYPHS, ...getCharsetEntries(charset).map((e) => e.glyphName)];
+  const project = buildSpacedProject({ ...options, familyName: 'Outlines', author: 'Outlines' }, new Set(['.notdef', ...all]));
+  assertValidProject(project);
+  return Object.fromEntries(
+    names.map((name) => {
+      const contours = resolveGlyphContours(project, name);
+      if (contours.length === 0) throw new Error(`Glyph "${name}" cannot be generated with these parameters`);
+      return [name, contours];
+    })
+  );
+}
+
+/** `a` types `A`. A small letter without a capital in the charset, such as `ß`, stays. */
+function giveSmallLettersToCapitals(glyphs: Record<string, GlyphData>): void {
+  const owner = new Map(Object.values(glyphs).flatMap((g) => g.codepoints.map((cp) => [cp, g] as const)));
+  for (const [cp, small] of owner) {
+    const char = String.fromCodePoint(cp);
+    const upper = char.toUpperCase();
+    if (upper === char || [...upper].length !== 1) continue;
+    const capital = owner.get(upper.codePointAt(0)!);
+    if (!capital) continue;
+    capital.codepoints = [...capital.codepoints, cp];
+    small.codepoints = small.codepoints.filter((c) => c !== cp);
+  }
 }
 
 /**

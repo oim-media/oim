@@ -94,6 +94,13 @@ describe('validateProjectSchema', () => {
     expect(res.issues.some((i) => i.message.includes('"id"'))).toBe(true);
   });
 
+  it('accepts only existing glyphs as joined', () => {
+    expect(validateProjectSchema({ ...makeValidProject(), joined: ['.notdef'] }).valid).toBe(true);
+    for (const joined of [['missing'], '.notdef', [1]]) {
+      expect(validateProjectSchema({ ...makeValidProject(), joined }).issues.map((i) => i.path)).toEqual(['joined']);
+    }
+  });
+
   it('validates every kerning pair, class, and classPair entry for existing glyph names and finite values', () => {
     const withPairs = makeValidProject();
     withPairs.kerning.pairs.push({ left: '.notdef', right: '.notdef', value: -20, manual: true });

@@ -79,7 +79,8 @@ export function computeEdgeProfile(
   };
 }
 
-function isAccentedComposite(glyph: GlyphData): boolean {
+/** `á`, `ñ`… drawn as their base letter plus one mark. */
+export function isAccentedComposite(glyph: GlyphData): boolean {
   const anchorBase = glyph.components?.[1]?.anchor?.base;
   return (
     glyph.contours.length === 0 &&
@@ -89,8 +90,16 @@ function isAccentedComposite(glyph: GlyphData): boolean {
   );
 }
 
+/** Side bearings chosen by the designer, in font units. A negative one overlaps the neighbour. */
+export interface GlyphMargins {
+  left?: number;
+  right?: number;
+}
+
 export interface AutoSpaceOptions {
   respectHandEdited?: boolean;
+  /** By glyph name: these win over the computed side bearings, and letters built on the glyph follow. */
+  margins?: Readonly<Record<string, GlyphMargins>>;
 }
 
 /**
@@ -103,6 +112,7 @@ export function autoSpaceProject(
   options: AutoSpaceOptions = { respectHandEdited: true }
 ): void {
   const { metrics, params } = project;
+  const joined = new Set(project.joined);
   const baseCapSB = Math.round(Math.max(36, params.verticalStem * 0.62));
   const baseLowSB = Math.round(Math.max(30, params.verticalStem * 0.54));
 
@@ -171,6 +181,10 @@ export function autoSpaceProject(
       rsb = Math.round(baseLowSB * 0.25);
     }
 
+    const own = options.margins && Object.hasOwn(options.margins, glyph.name) ? options.margins[glyph.name] : undefined;
+    if (own?.left !== undefined) lsb = Math.round(own.left);
+    if (own?.right !== undefined) rsb = Math.round(own.right);
+
     const shiftX = lsb - Math.round(box.minX);
     if (shiftX !== 0) {
       if (glyph.contours.length > 0) {
@@ -199,12 +213,14 @@ export function autoSpaceProject(
     const width = Math.round(box.maxX - box.minX);
     glyph.leftSideBearing = lsb;
     glyph.rightSideBearing = rsb;
-    glyph.advanceWidth = Math.max(120, lsb + width + rsb);
+    glyph.advanceWidth = Math.max(own ? 1 : 120, lsb + width + rsb);
   }
 
   // Pass 3: accented composites inherit base glyph metrics unless a wide diacritic
   // overhangs a narrow base glyph (such as Ì, Î, Ï, ì, î, ï), in which case we expand
   // horizontal breathing room so consecutive accented letters never crowd or touch.
+  // Margins that the designer chose, and joined letters, are kept exact: room for the accent
+  // would break a join, and the kerning still keeps separate letters from touching.
   const minMarkSB = Math.round(Math.max(30, params.verticalStem * 0.38));
   for (const glyph of accentedComposites) {
     const baseName = glyph.components![0].glyph;
@@ -214,7 +230,8 @@ export function autoSpaceProject(
     // Reset base component offset before checking overhang
     glyph.components![0] = { ...glyph.components![0], dx: 0 };
     const fullBox = computeContoursBBox(resolveGlyphContours(project, glyph.name));
-    if (fullBox && (fullBox.minX < minMarkSB || fullBox.maxX > base.advanceWidth - minMarkSB)) {
+    const exact = joined.has(glyph.name) || Object.hasOwn(options.margins ?? {}, baseName);
+    if (!exact && fullBox && (fullBox.minX < minMarkSB || fullBox.maxX > base.advanceWidth - minMarkSB)) {
       const extraLeft = Math.max(0, Math.round(minMarkSB - fullBox.minX));
       if (extraLeft > 0) {
         glyph.components![0] = { ...glyph.components![0], dx: extraLeft };

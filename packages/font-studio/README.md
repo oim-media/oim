@@ -70,6 +70,43 @@ const bundle = await exportFontBundle(project, {
 });
 ```
 
+## Fonts built letter by letter
+
+A `FontDesign` lists letters, and each one says where its shape comes from, so one font can mix styles and grow over many small steps. Letters that are not listed come from the shared parameters.
+
+![Heavy drawn capitals, small letters with serifs and thin figures in one font](https://raw.githubusercontent.com/oim-media/oim/main/packages/font-studio/samples/mixed-sample.png)
+
+```ts
+import { compileFontDesign, type FontDesign } from '@oim-media/font-studio';
+
+const design: FontDesign = {
+  designVersion: 1,
+  family: 'Mixed Sample',
+  charset: 'spanish',
+  params: { verticalStem: 104, horizontalStem: 26, contrast: 0.85, serif: 60 },
+  letters: [
+    // Drawn: an SVG path in font units, y up, with its own side bearings.
+    { char: 'L', source: { kind: 'drawn', d: 'M 0 0 L 0 700 L 240 700 L 240 200 L 430 200 L 430 0 Z' }, left: 14, right: 14 },
+    // Generated from other parameters than the rest.
+    { char: '2', source: { kind: 'generated', params: { verticalStem: 36, horizontalStem: 32, contrast: 0, serif: 0 } } },
+  ],
+};
+const { project, remaining } = compileFontDesign(design, { weight: 400, author: 'Xue Studios LLC', license: { type: 'private' } });
+```
+
+`project` is an ordinary `FontProject`; `remaining` lists the letters and figures that still come from the shared parameters.
+
+- `left` and `right` replace the computed side bearings. A negative one overlaps the neighbour. Accented letters follow their base.
+- `joined: true` is for scripts: the listed letters connect, so there is no kerning or minimum gap between two of them. `joins` changes it for one letter.
+- `capitalsOnly: true` makes a small letter type its capital.
+- `weight` on a letter limits it to that weight; without it, the letter is used in every weight that has none of its own.
+
+![luna nueva, in joined letters](https://raw.githubusercontent.com/oim-media/oim/main/packages/font-studio/samples/joined-sample.png)
+
+The designs of both images are in [`samples`](https://github.com/oim-media/oim/tree/main/packages/font-studio/samples) as `*.design.json`.
+
+**Adding a way to make letters.** Every source ends as plain outlines, and spacing, joins and export only see those. A new one is a `kind` in `LetterSource` with its entry in `SOURCES`; designs already saved keep their meaning. A design with a `kind` or a field that the engine does not know is refused by name, never drawn without it. `designVersion` rises only if an existing design would mean something else.
+
 ## Runtime Limits & Notes
 
 - **Cloudflare Workers**: The core entrypoint (`@oim-media/font-studio` — OTF, WOFF, validator, preview, guardrails, similarity) uses zero DOM, network, or filesystem APIs and runs in browsers, Node, and Cloudflare Workers.

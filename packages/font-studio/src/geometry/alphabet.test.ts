@@ -17,10 +17,10 @@ import {
   updateDesignParams,
 } from './alphabet.js';
 import { checkContourCleanliness } from './boolean.js';
-import { computeContoursBBox, flattenContour, rectContour, translateContours } from './contours.js';
+import { computeContoursBBox, flattenContour, rectContour, slantContours, translateContours } from './contours.js';
 import { parseSvgPathToContours } from './svg-path.js';
 import { getMissingCharacters } from '../schema/charsets.js';
-import type { DesignParams } from '../schema/types.js';
+import type { Contour, DesignParams } from '../schema/types.js';
 import { getKerningValue, setKerningPair } from '../spacing/kerning.js';
 import { autoSpaceProject } from '../spacing/metrics.js';
 import { validateFont } from '../validate/validator.js';
@@ -116,6 +116,31 @@ describe('parametric base alphabet', () => {
     const aacuteBox = computeContoursBBox(resolveGlyphContours(project, 'aacute'))!;
     expect(aacuteBox.maxY).toBeGreaterThan(aBox.maxY + 80);
   });
+
+  it('centres every accent on its letter, at any weight, slant or serif', () => {
+    const centre = (contours: Contour[], slant: number) => {
+      const box = computeContoursBBox(slantContours(contours, -slant))!;
+      return (box.minX + box.maxX) / 2;
+    };
+    // The top of these is not over the middle of their outline, so their accents lean on purpose.
+    const leaning = ['a', 'E'];
+    for (const weight of [400, 700] as const) {
+      for (const [slant, serif] of [[0, 0], [12, 0], [-8, 48]]) {
+        const base = { ...DEFAULT_PARAMS, slant, serif };
+        const project = createFontProject({
+          familyName: 'Accent Test', charset: 'latin', weight, author: 'Xue Studios LLC', params: weight === 700 ? boldParams(base) : base,
+        });
+        const accented = Object.values(project.glyphs).filter((g) => g.components?.[1]?.anchor?.base === 'top');
+        expect(accented.length).toBeGreaterThan(40);
+        for (const { name, components } of accented) {
+          const letter = project.glyphs[components![0].glyph];
+          const top = letter.anchors!.find((a) => a.name === 'top')!;
+          const off = top.x - top.y * Math.tan((slant * Math.PI) / 180) - centre(resolveGlyphContours(project, letter.name), slant);
+          expect(Math.abs(off), `${name} ${weight} slant ${slant} serif ${serif}`).toBeLessThanOrEqual(leaning.includes(letter.name) ? 30 : 2);
+        }
+      }
+    }
+  }, 60_000);
 
   it('regenerates non-hand-edited glyphs when global params change while preserving hand-edited glyphs', () => {
     const project = createFontProject({
@@ -287,6 +312,12 @@ describe('letters drawn by hand', () => {
     const base = computeContoursBBox(outlines(wide, 'o'))!;
     const accent = computeContoursBBox(outlines(wide, 'oacute').filter((c) => computeContoursBBox([c])!.minY > 510))!;
     expect(Math.abs((accent.minX + accent.maxX) / 2 - (base.minX + base.maxX) / 2)).toBeLessThan(60);
+  });
+
+  it('centres the accent of an u made from a drawn n', () => {
+    const project = create({ drawnGlyphs: { n: translateContours(drawnN(), 300, 0) } });
+    const u = computeContoursBBox(outlines(project, 'u'))!;
+    expect(Math.abs(project.glyphs.u.anchors![0].x - (u.minX + u.maxX) / 2)).toBeLessThanOrEqual(1);
   });
 
   it('leaves the other weight and the drawing itself alone', () => {

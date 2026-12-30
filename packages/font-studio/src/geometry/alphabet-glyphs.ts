@@ -2167,7 +2167,7 @@ function buildLowercase(name: string, env: Env): BuiltGlyph | null {
       return {
         contours: [],
         components: [{ glyph: 'n', dx, dy: xH, scaleX: -1, scaleY: -1 }],
-        anchors: topAnchor(nW / 2, topY),
+        anchors: shiftAnchors(topAnchor(nW / 2, topY), p.slant),
       };
     }
     case 'dotlessi': {

@@ -5,7 +5,7 @@
  */
 
 import type { Contour, FontProject, GlyphData } from '../schema/types.js';
-import { computeContoursBBox, flattenContour, translateContours } from '../geometry/contours.js';
+import { computeContoursBBox, flattenContour, slantContours, translateContours } from '../geometry/contours.js';
 import { resolveGlyphContours } from '../geometry/alphabet.js';
 
 export interface EdgeProfile {
@@ -185,6 +185,15 @@ export function autoSpaceProject(
       if (glyph.anchors) {
         glyph.anchors = glyph.anchors.map((a) => ({ ...a, x: Math.round(a.x + shiftX) }));
       }
+    }
+
+    // `u` is `n` turned around, so every move of `n` moves it the other way and leaves its anchors behind:
+    // its accents go over the middle of the letter as it is now, along the slant.
+    if (glyph.anchors && (glyph.components?.[0].scaleX ?? 1) < 0) {
+      const upright = computeContoursBBox(slantContours(resolveGlyphContours(project, glyph.name), -params.slant))!;
+      const middle = (upright.minX + upright.maxX) / 2;
+      const tan = Math.tan((params.slant * Math.PI) / 180);
+      glyph.anchors = glyph.anchors.map((a) => ({ ...a, x: Math.round(middle + a.y * tan) }));
     }
 
     const width = Math.round(box.maxX - box.minX);

@@ -12,6 +12,7 @@ import { encodeWoff } from '../export/woff.js';
 import { encodeWoff2 } from '../woff2.js';
 import { createFontProject, resolveGlyphContours, updateDesignParams } from '../geometry/alphabet.js';
 import { computeContoursBBox, flattenContour } from '../geometry/contours.js';
+import type { FontProject } from '../schema/types.js';
 import { createAldabaDisplayProject } from '../samples/aldaba-display.js';
 import { createExpressiveDripProject } from '../samples/expressive-drip.js';
 import { setGlyphSidebearings } from './metrics.js';
@@ -210,21 +211,28 @@ describe('automatic spacing and kerning', () => {
     expect(project.history).toEqual(historyBefore);
   });
 
-  it('exports byte-identical OTF, WOFF, and WOFF2 matching samples/ when no manual pairs are present', async () => {
-    const samplesDir = (file: string) =>
-      new Uint8Array(readFileSync(fileURLToPath(new URL(`../../samples/${file}`, import.meta.url))));
+  it('exports a saved project to the same bytes as when it was saved, and draws the samples as they are but for ú and ü', async () => {
+    const sample = (file: string) => readFileSync(fileURLToPath(new URL(`../../samples/${file}`, import.meta.url)));
+    const bytes = (file: string) => new Uint8Array(sample(file));
+    const saved = (file: string) => JSON.parse(sample(file).toString('utf8')) as FontProject;
 
-    const aldaba = createAldabaDisplayProject();
+    const aldaba = saved('aldaba-display.project.json');
     const { otf: aldabaOtf } = exportOtf(aldaba);
-    const aldabaWoff = encodeWoff(aldabaOtf);
-    const aldabaWoff2 = await encodeWoff2(aldabaOtf);
+    expect(aldabaOtf).toEqual(bytes('aldaba-display.otf'));
+    expect(encodeWoff(aldabaOtf)).toEqual(bytes('aldaba-display.woff'));
+    expect(await encodeWoff2(aldabaOtf)).toEqual(bytes('aldaba-display.woff2'));
 
-    expect(aldabaOtf).toEqual(samplesDir('aldaba-display.otf'));
-    expect(aldabaWoff).toEqual(samplesDir('aldaba-display.woff'));
-    expect(aldabaWoff2).toEqual(samplesDir('aldaba-display.woff2'));
+    const gotera = saved('gotera-display.project.json');
+    expect(exportOtf(gotera).otf).toEqual(bytes('gotera-display.otf'));
 
-    const gotera = createExpressiveDripProject().project;
-    const { otf: goteraOtf } = exportOtf(gotera);
-    expect(goteraOtf).toEqual(samplesDir('gotera-display.otf'));
-  });
+    // The samples were saved before the accents of `u` were centred.
+    for (const [now, before] of [[createAldabaDisplayProject(), aldaba], [createExpressiveDripProject().project, gotera]]) {
+      const changed = Object.keys(before.glyphs).filter((name) =>
+        now.glyphs[name].advanceWidth !== before.glyphs[name].advanceWidth ||
+        JSON.stringify(resolveGlyphContours(now, name)) !== JSON.stringify(resolveGlyphContours(before, name)));
+      expect(changed.sort()).toEqual(['uacute', 'udieresis']);
+      expect(Object.keys(now.glyphs)).toEqual(Object.keys(before.glyphs));
+      expect(now.kerning).toEqual(before.kerning);
+    }
+  }, 30_000);
 });

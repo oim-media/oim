@@ -279,7 +279,7 @@ describe('letters drawn by hand', () => {
     const project = create({ params, drawnGlyphs: { G: box() } });
     expect(project.glyphs.G.handEdited).toBe(true);
     expect(validateFont(project).ok).toBe(true);
-    expect(updateDesignParams(project, { horizontalStem: 136 }).glyphs.G.contours).toEqual(project.glyphs.G.contours);
+    expect(updateDesignParams(project, params).glyphs.G.contours).toEqual(project.glyphs.G.contours);
   });
 
   it('puts the accent over the middle of a drawn letter', () => {

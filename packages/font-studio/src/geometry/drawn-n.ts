@@ -90,6 +90,19 @@ function cutArch(outline: Contour, x: number): { segs: ContourSegment[]; top: nu
   return { segs: path, top: back.parts[1].p0.y, bottom: out.parts[1].p0.y };
 }
 
+/** Widen the outside of an arch towards its cut end; its right edge stays where it is. */
+function stretchOuterArch(segs: readonly ContourSegment[], right: number, factor: number): ContourSegment[] {
+  const move = (p: Point): Point => ({ x: right - (right - p.x) * factor, y: p.y });
+  let first = segs.length - 1;
+  while (first > 0 && segs[first].p0.x < right - EDGE_TOLERANCE) first--;
+  return segs.map((seg, i) => {
+    if (i < first) return seg;
+    return seg.type === 'L'
+      ? { ...seg, p0: move(seg.p0), p1: move(seg.p1) }
+      : { ...seg, p0: move(seg.p0), p1: move(seg.p1), p2: move(seg.p2), p3: move(seg.p3) };
+  });
+}
+
 /**
  * Fit the parts that `h` and `m` add to a hand-drawn `n`. Returns null when the drawing
  * does not have the build of an `n` (two straight stems from the baseline to the
@@ -119,23 +132,25 @@ export function fitDrawnN(contours: readonly Contour[], metrics: FontMetrics, pa
     ascender = makeStem(left, joinY, top, leftIn - left, params, { tl: true, serifScale: 0.85 });
   }
 
-  // The second arch leaves the right stem where the shoulder of the first one is at least as high, or its cut end would show.
+  // The inside of the second arch leaves the right stem as it leaves the left one. Its outside starts further
+  // back, where the shoulder of the first arch is at least as high, or its cut end would show.
   let secondArch: Contour | null = null;
-  const arch = cutArch(outline, leftIn + 1);
+  const x = leftIn + 1;
+  const arch = cutArch(outline, x);
   if (arch && arch.bottom > xHeight * 0.46) {
-    for (let inset = 1; inset <= rightWidth * 0.3; inset++) {
-      const shoulder = crossings(polys, right - inset, 'x').at(-1);
+    for (let back = 0; back <= rightWidth * 0.3; back++) {
+      const shoulder = crossings(polys, right - 1 - back, 'x').at(-1);
       if (shoulder === undefined || shoulder < arch.top + 1) continue;
-      const x = leftIn + 1;
-      const tongue = rightWidth * 0.3;
-      const start = { x: x - tongue, y: arch.bottom };
-      const end = { x: x - tongue, y: arch.top };
+      const stretched = stretchOuterArch(arch.segs, right, (right - x + back) / (right - x));
+      const xEnd = x - rightWidth * 0.5;
+      const bottom = { x: xEnd, y: arch.bottom };
+      const top = { x: xEnd, y: arch.top };
       const closed = segmentsToContour([
-        { type: 'L', p0: start, p1: { x, y: arch.bottom } },
-        ...arch.segs,
-        { type: 'L', p0: { x, y: arch.top }, p1: end },
+        { type: 'L', p0: bottom, p1: { x, y: arch.bottom } },
+        ...stretched,
+        { type: 'L', p0: endOf(stretched[stretched.length - 1]), p1: top },
       ]);
-      secondArch = translateContours([closed], right - inset - x, 0)[0];
+      secondArch = translateContours([closed], right - 1 - x, 0)[0];
       break;
     }
   }

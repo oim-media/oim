@@ -72,7 +72,7 @@ async function visit(name, { locale = 'es-ES', width = 1280, height = 800, dark 
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   const shot = async (label) => {
     await page.waitForTimeout(700);
-    await page.screenshot({ path: join(out, `${name}${label ? `-${label}` : ''}.png`) });
+    await page.screenshot({ path: join(out, `${name}${label ? `-${label}` : ''}.jpg`), type: 'jpeg', quality: 88 });
     const text = await page.evaluate(() => document.querySelector('[data-testid="agent-bar"]')?.innerText ?? null);
     const wide = await page.evaluate(() => {
       const w = document.documentElement.clientWidth;
@@ -86,7 +86,7 @@ async function visit(name, { locale = 'es-ES', width = 1280, height = 800, dark 
     await steps(page, shot);
   } catch (e) {
     problems.push(`script: ${e.message.split('\n')[0]}`);
-    await page.screenshot({ path: join(out, `${name}-FAILED.png`) });
+    await page.screenshot({ path: join(out, `${name}-FAILED.jpg`), type: 'jpeg' });
   }
   report.push({ name, problems });
   await context.close();

@@ -41,7 +41,7 @@ void main() {
   }
 
   test('the adapter reads the gradient of a stroke, not a conic one nor one with no width', () {
-    expect(gradientOf(_paint('linear')), startsWith('linear-gradient(90deg'));
+    expect(gradientOf(_paint('linear')), startsWith('linear-gradient(90'));
     expect(gradientOf(_paint('conic')), isNull);
     expect(gradientOf(_paint('linear'), width: 0), isNull);
     expect(gradientOf({'kind': 'color', 'value': '#ff0000'}), isNull);

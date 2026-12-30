@@ -24,18 +24,40 @@ const safeColor = (c: string | undefined) => (c && !/[;{}<>"]|url\(|expression\(
  */
 let gradientIds = 0;
 
-/** Adds a gradient over a whole viewBox to `defs` and returns the paint that uses it: a drawing's stroke, or a shape's (strokes.ts). */
-export function gradientUrl(defs: Element, gradient: Gradient, viewBox: number[]): string {
-  const add = (parent: Element, tag: string, attrs: object) => {
-    const node = parent.appendChild(parent.ownerDocument.createElementNS(parent.namespaceURI, tag));
-    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-    return node;
-  };
-  const { tag, attrs, stops } = svgGradientAttrs(gradient, viewBox);
+type Attrs = Record<string, string | number | undefined>;
+
+/** Appends an SVG node to `parent` with its attributes; the undefined ones are left out. */
+export function svgChild(parent: Element, tag: string, attrs: Attrs): SVGElement {
+  const node = parent.appendChild(parent.ownerDocument.createElementNS('http://www.w3.org/2000/svg', tag) as SVGElement);
+  for (const k in attrs) if (attrs[k] !== undefined) node.setAttribute(k, String(attrs[k]));
+  return node;
+}
+
+/** An SVG stretched over its layer, in units of `viewBox`, with one path; the stroke may overflow the box. */
+export function overlayPath(doc: Document, viewBox: string, d: string, fill = 'none'): [SVGSVGElement, SVGElement] {
+  const svg = svgChild(doc.createElement('div'), 'svg', { viewBox, preserveAspectRatio: 'none' }) as SVGSVGElement;
+  Object.assign(svg.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', display: 'block', overflow: 'visible' });
+  return [svg, svgChild(svg, 'path', { d, fill })];
+}
+
+/** Adds a gradient to `defs` and returns the paint that uses it. */
+function addGradient(defs: Element, tag: string, attrs: Attrs, stops: { offset: string; color: string; opacity?: number }[]): string {
   const id = `oim-sg-${++gradientIds}`;
-  const node = add(defs, tag, { id, gradientUnits: 'userSpaceOnUse', ...attrs });
-  for (const st of stops) add(node, 'stop', { offset: st.offset, 'stop-color': safeColor(st.color) ?? '#000' });
+  const node = svgChild(defs, tag, { id, ...attrs });
+  for (const st of stops) svgChild(node, 'stop', { offset: st.offset, 'stop-color': safeColor(st.color) ?? '#000', 'stop-opacity': st.opacity });
   return `url(#${id})`;
+}
+
+/** The paint of a stroke with one gradient across a whole viewBox: a drawing's, or a shape's (strokes.ts). */
+export function gradientUrl(defs: Element, gradient: Gradient, viewBox: number[]): string {
+  const { tag, attrs, stops } = svgGradientAttrs(gradient, viewBox);
+  return addGradient(defs, tag, { gradientUnits: 'userSpaceOnUse', ...attrs }, stops);
+}
+
+/** The gradient of a paint with its colours resolved; undefined for any other paint, and for a conic one: SVG has none. */
+export function strokeGradientOf(paint: unknown, color: (v: unknown) => string | undefined): Gradient | undefined {
+  const g = (paint as { kind?: string } | undefined)?.kind === 'gradient' ? paintGradient(paint as Parameters<typeof paintGradient>[0]) : undefined;
+  return g && g.type !== 'conic' ? { ...g, stops: g.stops.map((s) => ({ ...s, color: color(s.color) ?? s.color })) } : undefined;
 }
 
 export function drawingSvg(geometry: Paths, link: DrawingLink, tile = false): string {
@@ -56,33 +78,13 @@ export function drawingElement(doc: Document, geometry: Paths, link: DrawingLink
     svg.style.setProperty('display', 'block');
   }
   // Lazily created <defs> shared by layer strokeGradient and per-path gradients.
-  let defsEl: SVGDefsElement | undefined;
-  const ensureDefs = () => (defsEl ??= svg.appendChild(doc.createElementNS(NS, 'defs')) as SVGDefsElement);
-  const appendPathGradient = (g: NonNullable<Paths['paths'][number]['fillGradient']>): string => {
-    const tag = g.type === 'radial' ? 'radialGradient' : 'linearGradient';
-    const grad = ensureDefs().appendChild(doc.createElementNS(NS, tag));
-    grad.id = `oim-pg-${++gradientIds}`;
-    if (g.units) grad.setAttribute('gradientUnits', g.units);
-    if (g.type === 'linear') {
-      grad.setAttribute('x1', String(g.x1));
-      grad.setAttribute('y1', String(g.y1));
-      grad.setAttribute('x2', String(g.x2));
-      grad.setAttribute('y2', String(g.y2));
-    } else {
-      grad.setAttribute('cx', String(g.cx));
-      grad.setAttribute('cy', String(g.cy));
-      grad.setAttribute('r', String(g.r));
-      if (g.fx !== undefined) grad.setAttribute('fx', String(g.fx));
-      if (g.fy !== undefined) grad.setAttribute('fy', String(g.fy));
-    }
-    for (const st of g.stops) {
-      const stop = grad.appendChild(doc.createElementNS(NS, 'stop'));
-      stop.setAttribute('offset', `${Math.round(st.offset * 10000) / 100}%`);
-      stop.setAttribute('stop-color', safeColor(st.color) ?? '#000');
-      if (st.opacity !== undefined) stop.setAttribute('stop-opacity', String(st.opacity));
-    }
-    return `url(#${grad.id})`;
-  };
+  let defsEl: SVGElement | undefined;
+  const ensureDefs = () => (defsEl ??= svgChild(svg, 'defs', {}));
+  const appendPathGradient = (g: NonNullable<Paths['paths'][number]['fillGradient']>): string =>
+    addGradient(ensureDefs(), g.type === 'radial' ? 'radialGradient' : 'linearGradient', {
+      gradientUnits: g.units,
+      ...(g.type === 'linear' ? { x1: g.x1, y1: g.y1, x2: g.x2, y2: g.y2 } : { cx: g.cx, cy: g.cy, r: g.r, fx: g.fx, fy: g.fy }),
+    }, g.stops.map((st) => ({ ...st, offset: `${Math.round(st.offset * 10000) / 100}%` })));
 
   // A gradient stroke goes on every path, one gradient across the viewBox, as the editor draws it.
   const strokeUrl = link.strokeGradient && gradientUrl(ensureDefs(), link.strokeGradient, geometry.viewBox);
@@ -132,11 +134,9 @@ export type DrawingLink = { fill?: string; stroke?: string; strokeGradient?: Gra
 export function drawingLink(layer: Layer, color: (v: unknown) => string | undefined): DrawingLink {
   const flat = (paint: unknown) => (paint && typeof paint === 'object' && (paint as { kind?: unknown }).kind === 'color' ? color((paint as { value: unknown }).value) : undefined);
   const fill = flat(layer.fills?.[0]);
-  const paint = layer.strokes?.[0]?.paint as { kind?: string; gradient?: Gradient; preset?: string } | undefined;
+  const paint = layer.strokes?.[0]?.paint;
   const stroke = flat(paint);
   // shortcut: a conic stroke falls back to the flat colour, add it if an editor ever offers one.
-  const resolved = paint?.kind === 'gradient' ? paintGradient(paint) : undefined;
-  const g = resolved?.type !== 'conic' ? resolved : undefined;
-  const strokeGradient = g && { ...g, stops: g.stops.map((s) => ({ ...s, color: color(s.color) ?? s.color })) };
+  const strokeGradient = strokeGradientOf(paint, color);
   return { fill: fill ?? stroke, stroke: stroke ?? fill, ...(strokeGradient && { strokeGradient }) };
 }

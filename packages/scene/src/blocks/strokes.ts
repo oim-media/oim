@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { paintGradient, type Layer, type PaintColors } from "@oim-media/core/v2";
-import { gradientUrl } from "./drawing.js";
+import type { Layer, PaintColors } from "@oim-media/core/v2";
+import { gradientUrl, strokeGradientOf, svgChild } from "./drawing.js";
 
 export type StrokeContext = { colors: PaintColors; isText: boolean; /** A vector figure draws its own stroke (see geometry). */ vector?: boolean; /** The box has rounded corners, which an outline does not follow everywhere. */ rounded?: boolean };
 
@@ -21,7 +21,7 @@ export function colorStrokeOf(layer: Pick<Layer, "strokes">, colors: PaintColors
   return undefined;
 }
 
-type Gradient = NonNullable<ReturnType<typeof paintGradient>>;
+type Gradient = NonNullable<ReturnType<typeof strokeGradientOf>>;
 type Stroke = NonNullable<Layer["strokes"]>[number];
 /** A stroke drawn as SVG: its flat colour, or its gradient with every colour resolved. */
 export type FigureStroke = Stroke & ({ color: string; gradient?: undefined } | { color?: undefined; gradient: Gradient });
@@ -30,10 +30,8 @@ export type FigureStroke = Stroke & ({ color: string; gradient?: undefined } | {
 export function figureStrokeOf(layer: Pick<Layer, "strokes">, colors: PaintColors): FigureStroke | undefined {
   for (const stroke of layer.strokes ?? []) {
     if (stroke.align || !("kind" in stroke.paint)) continue;
-    if (stroke.paint.kind === "gradient" && Number(stroke.width) > 0) {
-      const gradient = paintGradient(stroke.paint as never);
-      if (gradient && gradient.type !== "conic") return { ...stroke, gradient: { ...gradient, stops: gradient.stops.map((s) => ({ ...s, color: colors.css(s.color) ?? s.color })) } };
-    }
+    const gradient = Number(stroke.width) > 0 ? strokeGradientOf(stroke.paint, colors.css) : undefined;
+    if (gradient) return { ...stroke, gradient };
     const color = colorStrokeOf({ strokes: [stroke] }, colors)?.color;
     if (color) return { ...stroke, color };
   }
@@ -44,7 +42,7 @@ export function figureStrokeOf(layer: Pick<Layer, "strokes">, colors: PaintColor
 export function strokeFigure(svg: SVGSVGElement, path: Element, stroke: FigureStroke, scale = 1): void {
   let paint = stroke.color;
   if (stroke.gradient) {
-    paint = gradientUrl(svg.appendChild(svg.ownerDocument.createElementNS(svg.namespaceURI, "defs")), stroke.gradient, svg.getAttribute("viewBox")!.trim().split(/[\s,]+/).map(Number));
+    paint = gradientUrl(svgChild(svg, "defs", {}), stroke.gradient, svg.getAttribute("viewBox")!.trim().split(/[\s,]+/).map(Number));
   }
   path.setAttribute("stroke", paint!);
   path.setAttribute("stroke-width", String(+(Number(stroke.width) * scale).toFixed(4)));

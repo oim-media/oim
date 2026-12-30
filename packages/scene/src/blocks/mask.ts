@@ -9,7 +9,8 @@ import { getMaskClipPathD, getMaskSilhouetteCanvasD, getWindowMaskCanvasD } from
 import { maskOutlineStyle } from "./mask-outline-style.js";
 import { applyFills } from "./fills.js";
 import { silhouetteClip } from "./silhouette-clip.js";
-import { colorStrokeOf } from "./strokes.js";
+import { overlayPath } from "./drawing.js";
+import { colorStrokeOf, strokeFigure } from "./strokes.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -46,18 +47,10 @@ export function applyWindowMask(el: HTMLElement, layer: Layer, ctx: { canvas: { 
   // shortcut: a width bound to a variable is not drawn, as in geometry.ts; resolve it when variables reach strokes.
   if (stroke && Number(stroke.width) > 0) {
     // Not clipped: half the stroke lies over the frame's edge.
-    const ring = doc.createElementNS(SVG, "svg");
+    const [ring, path] = overlayPath(doc, `0 0 ${W} ${H}`, getMaskSilhouetteCanvasD(slot, ctx.canvas));
     ring.dataset.oimMaskOutline = "";
-    ring.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    ring.setAttribute("preserveAspectRatio", "none");
-    Object.assign(ring.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" });
-    const path = doc.createElementNS(SVG, "path");
-    path.setAttribute("d", getMaskSilhouetteCanvasD(slot, ctx.canvas));
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", stroke.color);
-    path.setAttribute("stroke-width", String(stroke.width));
-    path.setAttribute("stroke-linejoin", "round");
-    ring.appendChild(path);
+    ring.style.pointerEvents = "none";
+    strokeFigure(ring, path, { ...stroke, style: undefined, join: undefined, cap: undefined });
     frame.appendChild(ring);
   }
   el.appendChild(frame);

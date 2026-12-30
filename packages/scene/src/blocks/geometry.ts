@@ -6,7 +6,7 @@
 
 import { geometryOutline, type Layer, type Outline, type PaintColors } from "@oim-media/core/v2";
 import { silhouetteClip, silhouettePath } from "./silhouette-clip.js";
-import { drawingElement, drawingLink, drawingSvg, paintedByFillLayer } from "./drawing.js";
+import { drawingElement, drawingLink, drawingSvg, overlayPath, paintedByFillLayer, svgChild } from "./drawing.js";
 import { figureStrokeOf, strokeFigure, type FigureStroke } from "./strokes.js";
 import { trimDash } from "@oim-media/core/v2";
 
@@ -46,22 +46,18 @@ function setTrim(path: Element, dash: { dasharray: string; dashoffset: number })
 }
 
 function maskOf(path: Element): Element {
-  const doc = path.ownerDocument;
-  const mask = doc.createElementNS(SVG, "mask");
   const id = `oim-trim-${++maskIds}`;
-  mask.setAttribute("id", id);
-  mask.setAttribute("maskUnits", "userSpaceOnUse");
-  for (const [k, v] of Object.entries({ x: "-50%", y: "-50%", width: "200%", height: "200%" })) mask.setAttribute(k, v);
-  const cut = doc.createElementNS(SVG, "path");
-  cut.setAttribute("d", path.getAttribute("d") ?? "");
-  if (path.getAttribute("transform")) cut.setAttribute("transform", path.getAttribute("transform")!);
-  cut.setAttribute("fill", "none");
-  cut.setAttribute("stroke", "#fff");
-  // Wider than the stroke, so the mask never thins it; round caps so a dash at the cut is not clipped square.
-  cut.setAttribute("stroke-width", String(Number(path.getAttribute("stroke-width") ?? 1) * 2 + 2));
-  cut.setAttribute("stroke-linecap", "butt");
-  mask.appendChild(cut);
-  path.parentNode!.insertBefore(mask, path);
+  const mask = svgChild(path.parentElement!, "mask", { id, maskUnits: "userSpaceOnUse", x: "-50%", y: "-50%", width: "200%", height: "200%" });
+  const cut = svgChild(mask, "path", {
+    d: path.getAttribute("d") ?? "",
+    transform: path.getAttribute("transform") || undefined,
+    fill: "none",
+    stroke: "#fff",
+    // Wider than the stroke, so the mask never thins it; round caps so a dash at the cut is not clipped square.
+    "stroke-width": Number(path.getAttribute("stroke-width") ?? 1) * 2 + 2,
+    "stroke-linecap": "butt",
+  });
+  path.before(mask);
   path.setAttribute("mask", `url(#${id})`);
   return cut;
 }
@@ -75,14 +71,7 @@ function boxOutline(el: HTMLElement, layer: Pick<Layer, "box" | "corners">, stro
   const d = r > 0
     ? `M${x0 + r} ${y0}H${x1 - r}A${r} ${r} 0 0 1 ${x1} ${y0 + r}V${y1 - r}A${r} ${r} 0 0 1 ${x1 - r} ${y1}H${x0 + r}A${r} ${r} 0 0 1 ${x0} ${y1 - r}V${y0 + r}A${r} ${r} 0 0 1 ${x0 + r} ${y0}Z`
     : `M${x0} ${y0}H${x1}V${y1}H${x0}Z`;
-  const svg = el.ownerDocument.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-  svg.setAttribute("preserveAspectRatio", "none");
-  Object.assign(svg.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", display: "block", overflow: "visible" });
-  const path = el.ownerDocument.createElementNS(SVG, "path");
-  path.setAttribute("d", d);
-  path.setAttribute("fill", "none");
-  svg.appendChild(path);
+  const [svg, path] = overlayPath(el.ownerDocument, `0 0 ${w} ${h}`, d);
   strokeFigure(svg, path, stroke);
   svg.dataset.oimFigure = "";
   return svg;
@@ -145,15 +134,8 @@ export function applyGeometry(el: HTMLElement, layer: Pick<Layer, "geometry" | "
     el.style.backgroundImage = "";
   }
 
-  const svg = el.ownerDocument.createElementNS(SVG, "svg");
+  const [svg, shape] = overlayPath(el.ownerDocument, figure.viewBox, figure.d!, fill);
   svg.dataset.oimFigure = "";
-  svg.setAttribute("viewBox", figure.viewBox);
-  svg.setAttribute("preserveAspectRatio", "none");
-  Object.assign(svg.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", display: "block", overflow: "visible" });
-  const shape = el.ownerDocument.createElementNS(SVG, "path");
-  svg.appendChild(shape);
-  shape.setAttribute("d", figure.d!);
-  shape.setAttribute("fill", fill ?? "none");
   // The layer's own colour: a state that changes `fill` paints this path (blocks/states.ts).
   if (fill) shape.dataset.oimFill = "";
   if (stroke) {

@@ -171,6 +171,9 @@ describe('following an agent', () => {
     await waitFor(() => expect(bar().getByText('Dibujó B y N')).toBeTruthy());
     expect(bar().getByText('Un agente está trabajando')).toBeTruthy();
     expect(glyphs('changed').sort()).toEqual(['B', 'N']);
+    // The proof line says the same as the grid: of «Malecon Redonda», only A and N are made.
+    const proof = screen.getByRole('img', { name: 'Malecon Redonda' });
+    expect(proof.querySelectorAll('path[opacity]')).toHaveLength(10);
     expect(glyphs('pending')).toContain('C');
     expect(glyphs('pending')).not.toContain('Ntilde');
     expect(screen.getByText('Á y Ñ salen de ellas.', { exact: false })).toBeTruthy();

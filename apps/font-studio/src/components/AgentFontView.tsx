@@ -165,6 +165,7 @@ export function AgentFontView({
               proofText={typed ?? step.document.proofText}
               proofSize={proofSize}
               strings={strings}
+              pending={pending}
               onProofTextChange={setTyped}
               onProofSizeChange={onProofSizeChange}
             />

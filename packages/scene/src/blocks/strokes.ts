@@ -75,9 +75,22 @@ export function strokeCss(layer: Pick<Layer, "strokes">, ctx: StrokeContext): Pa
   return { outline: `${width} ${style} ${stroke.color}`, outlineOffset: `-${half}` };
 }
 
-/** Puts the stroke on the element, replacing any earlier one. */
+/**
+ * Puts the stroke on the element, replacing any earlier one. A picture covers what its layer paints
+ * inside the box, so its stroke is a node above it, in one piece: two halves leave a hairline on a curve.
+ * shortcut: that node is an outline, square on rounded corners before Safari 16.4; an SVG path if it matters.
+ */
 export function applyStrokes(el: HTMLElement, layer: Pick<Layer, "strokes">, ctx: StrokeContext): void {
   const style = el.style as unknown as Record<string, string>;
   for (const prop of STROKE_PROPS) style[prop] = "";
-  Object.assign(el.style, strokeCss(layer, ctx));
+  el.querySelector(":scope > [data-oim-stroke]")?.remove();
+  let css = strokeCss(layer, ctx);
+  if (Object.keys(css).length && el.querySelector(":scope > img[data-oim-fill]")) {
+    const over = el.appendChild(el.ownerDocument.createElement("div"));
+    over.dataset.oimStroke = "";
+    Object.assign(over.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", borderRadius: "inherit", pointerEvents: "none" }, strokeCss(layer, { ...ctx, rounded: false }));
+    // A cropped picture makes its layer clip its children: the outer half comes from the layer itself.
+    css = el.style.overflow === "hidden" ? strokeCss(layer, { ...ctx, rounded: true }) : {};
+  }
+  Object.assign(el.style, css);
 }

@@ -33,4 +33,23 @@ void main() {
     expect(find.text('800 × 600 px'), findsOneWidget);
     expect(find.textContaining('slots'), findsOneWidget);
   });
+
+  for (final (spanish, vector, language) in [
+    (true, 'vectors/basic-text', 'es'),
+    (false, 'vectors/basic-text', 'en'),
+    (false, 'vectors-2/multilang-cjk-rtl', 'es'),
+  ]) {
+    testWidgets('$vector opens in $language, reader in ${spanish ? 'Spanish' : 'English'}', (tester) async {
+      uiSpanish = spanish;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(OimViewerApp(
+        initialFile: OimFile.read(File('../../packages/spec/$vector.oim.png').readAsBytesSync()),
+        initialFileName: 'work.oim.png',
+      ));
+      await tester.pump();
+      expect(tester.widget<OimPlayer>(find.byType(OimPlayer)).language, language);
+    });
+  }
 }

@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
@@ -124,6 +125,7 @@ import media.oim.viewer.ui.OimAsyncPlayer
 import media.oim.viewer.ui.OimStudioUiState
 import media.oim.viewer.ui.StageColors
 import media.oim.viewer.ui.StageTheme
+import media.oim.viewer.ui.components.PackStrip
 import media.oim.viewer.ui.components.UrlDialog
 import media.oim.viewer.ui.components.thumbnailRequest
 import media.oim.viewer.ui.edgeColor
@@ -154,6 +156,7 @@ fun ViewerScreen(
     onToggleGrid: () -> Unit,
     onTogglePerformance: () -> Unit,
     onToggleParallax: () -> Unit,
+    onOpenPage: (WorkRef) -> Unit,
     onRetryLoad: () -> Unit,
     onTogglePinCritical: (String, Boolean) -> Unit,
     onClearAllCaches: () -> Unit,
@@ -358,7 +361,10 @@ fun ViewerScreen(
                     }
                     if (sideways) {
                         Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 8.dp)) {
-                            Box(Modifier.padding(top = 8.dp)) { back() }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                                back()
+                                PackStrip(state.pack, work.key, sideways = true, onOpenPage)
+                            }
                             Spacer(Modifier.weight(1f))
                             Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxHeight()) {
                                 shield(); share(); more(); look()
@@ -376,6 +382,12 @@ fun ViewerScreen(
                                 shield(); share(); more()
                             }
                             Spacer(Modifier.weight(1f))
+                            if (state.pack.isNotEmpty()) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp), color = colors.panel, contentColor = colors.ink,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp)
+                                ) { PackStrip(state.pack, work.key, sideways = false, onOpenPage) }
+                            }
                             if (paintsLayers) {
                                 Surface(
                                     shape = CircleShape,

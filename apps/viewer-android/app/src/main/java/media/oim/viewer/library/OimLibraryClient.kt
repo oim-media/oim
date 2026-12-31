@@ -249,12 +249,23 @@ class OimLibraryClient(
                     thumbnailUrl = resolveUrl(rawThumb, baseUri),
                     languages = langs,
                     isTemplate = obj.optBoolean("is_template", false),
-                    createdAt = obj.optString("created_at", obj.optString("updated_at", "")).ifBlank { null }
+                    createdAt = obj.optString("created_at", obj.optString("updated_at", "")).ifBlank { null },
+                    pages = parsePages(obj.optJSONArray("pages"), baseUri)
                 )
             )
         }
         return items to nextCursor
     }
+
+    private fun parsePages(arr: JSONArray?, baseUri: URI?): List<OimLibraryPage> =
+        (0 until (arr?.length() ?: 0)).mapNotNull { i ->
+            val page = arr?.optJSONObject(i) ?: return@mapNotNull null
+            val url = page.text("media_url") ?: return@mapNotNull null
+            OimLibraryPage(resolveUrl(url, baseUri), page.text("thumbnail_url")?.let { resolveUrl(it, baseUri) }, page.text("aspect_ratio"))
+        }
+
+    /** `optString` reads a JSON null as the word "null". */
+    private fun JSONObject.text(name: String): String? = if (isNull(name)) null else optString(name).ifBlank { null }
 
     private fun parseStringArray(arr: JSONArray?): List<String> {
         if (arr == null) return emptyList()

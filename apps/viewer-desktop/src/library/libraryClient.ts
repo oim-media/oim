@@ -10,6 +10,13 @@ export interface ShowcaseAuthor {
   avatar_url?: string;
 }
 
+/** One page of a pack. */
+export interface ShowcasePage {
+  media_url: string;
+  thumbnail_url: string;
+  aspect_ratio: string;
+}
+
 export interface ShowcaseItem {
   id: string;
   title: string;
@@ -25,6 +32,8 @@ export interface ShowcaseItem {
   category?: string;
   created_at: string;
   author?: ShowcaseAuthor;
+  /** A pack: all its pages in order, the cover first. */
+  pages?: ShowcasePage[];
 }
 
 // Public, paginated and edge-cached: the viewers never talk to the database.

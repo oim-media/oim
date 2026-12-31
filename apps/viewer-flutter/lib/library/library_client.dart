@@ -19,10 +19,21 @@ class LibraryException implements Exception {
   String toString() => message;
 }
 
+/// One page of a pack.
+class LibraryPage {
+  final String mediaUrl;
+  final String? thumbnailUrl;
+  final double aspectRatio;
+  const LibraryPage({required this.mediaUrl, this.thumbnailUrl, this.aspectRatio = 1});
+}
+
 class LibraryItem {
   final String id, title, mediaUrl;
   final String? titleEn, thumbnailUrl, category, description;
   final double aspectRatio;
+
+  /// A pack: all its pages in order, the cover first. Empty for a work on its own.
+  final List<LibraryPage> pages;
   const LibraryItem({
     required this.id,
     required this.title,
@@ -32,6 +43,7 @@ class LibraryItem {
     this.category,
     this.description,
     this.aspectRatio = 1,
+    this.pages = const [],
   });
 
   factory LibraryItem.fromJson(Map<String, dynamic> j) => LibraryItem(
@@ -43,6 +55,15 @@ class LibraryItem {
         category: j['category'] as String?,
         description: j['description'] as String?,
         aspectRatio: parseAspectRatio(j['aspect_ratio']),
+        pages: [
+          if (j['pages'] case final List<dynamic> pages)
+            for (final p in pages)
+              if (p case {'media_url': final String url})
+                LibraryPage(
+                    mediaUrl: url,
+                    thumbnailUrl: p['thumbnail_url'] as String?,
+                    aspectRatio: parseAspectRatio(p['aspect_ratio']))
+        ],
       );
 }
 

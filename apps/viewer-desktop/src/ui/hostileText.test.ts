@@ -42,14 +42,17 @@ describe("text from a file or the server is never markup", () => {
 
   it("in the library, which shows the loading veil on the card alone", async () => {
     const item = { id: HOSTILE, title: HOSTILE, media_url: `https://x/${HOSTILE}`, thumbnail_url: "", aspect_ratio: HOSTILE, type: "image", created_at: "2026-11-06T12:00:00Z" };
+    const page = { media_url: "https://x/1", thumbnail_url: "", aspect_ratio: "1/1" };
     const fetched = vi.fn(async (url: string) =>
-      String(url).includes("showcase") ? Response.json({ items: [item, { ...item, id: "b" }], next_cursor: null }) : new Promise(() => {}));
+      String(url).includes("showcase") ? Response.json({ items: [item, { ...item, id: "b", pages: [page, page, page] }], next_cursor: null }) : new Promise(() => {}));
     vi.stubGlobal("fetch", fetched);
     const container = document.createElement("div");
     await new LibraryModal(container, { onSelectItem: () => {} }, "en").open();
     const cards = container.querySelectorAll<HTMLElement>(".library-card");
     expect(cards.length).toBe(2);
     expect(container.querySelectorAll(".planted").length).toBe(0);
+    // Only the pack says how many pages it has.
+    expect([...cards].map((card) => card.querySelector(".card-pages")?.textContent)).toEqual([undefined, "3"]);
     expect(cards[0].querySelector("img")?.dataset.full).toBe(item.media_url);
     cards[0].click();
     expect(container.querySelectorAll(".card-loading").length).toBe(1);

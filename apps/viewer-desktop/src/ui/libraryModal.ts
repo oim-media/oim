@@ -5,7 +5,7 @@ import "@oim-media/player-oim";
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { iconClose, iconSearch } from "./icons.js";
+import { iconClose, iconPages, iconSearch } from "./icons.js";
 import { esc } from "./escape.js";
 import type { UiLang } from "./dropzone.js";
 import {
@@ -518,6 +518,15 @@ export class LibraryModal {
                         pointer-events: none;
                       "
                     />
+
+                    ${
+                      item.pages
+                        ? `<span class="card-pages" title="${this.t(`Pack de ${item.pages.length} páginas`, `Pack of ${item.pages.length} pages`)}" style="
+                      position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; align-items: center; gap: 4px;
+                      padding: 3px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.65); color: #ffffff; font-size: 11px; font-weight: 600;
+                    ">${iconPages}${item.pages.length}</span>`
+                        : ""
+                    }
 
                     <!-- Pure visual card, no text footer below. Clean hover overlay -->
                     <div class="card-overlay" style="

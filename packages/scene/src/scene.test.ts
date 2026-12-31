@@ -240,6 +240,19 @@ describe("a filter clips its backdrop to its figure", () => {
     expect(img.style.clipPath).toBe("inset(0)");
   });
 
+  it("a stroke stays above the picture of its layer, also after the picture or the box change", () => {
+    const picture = "data:image/png;base64,AA==";
+    const strokes = [{ paint: { kind: "color", value: "#ff0000" }, width: 4 }];
+    const box = { x: 0, y: 0, width: 100, height: 100 };
+    const host = document.createElement("div");
+    const scene = mount(host, doc([{ id: "p", type: "image", box, image: { src: picture }, strokes } as Layer, shape({ box, fills: [{ kind: "image", src: picture }], strokes } as Partial<Layer>)]));
+    const order = () => ["p", "a"].map((id) => Array.from(host.querySelector(`[data-oim-id="${id}"]`)!.children, (c) => ("oimStroke" in (c as HTMLElement).dataset ? "stroke" : c.tagName)));
+    expect(order()).toEqual([["IMG", "stroke"], ["IMG", "stroke"]]);
+    scene.update("p", { image: { src: `${picture}#2` } } as Partial<Layer>);
+    scene.update("a", { box: { ...box, width: 50 } } as Partial<Layer>);
+    expect(order()).toEqual([["IMG", "stroke"], ["IMG", "stroke"]]);
+  });
+
   it("a grain is core's grain filter, defined once in the scene and applied to the layer", () => {
     const host = document.createElement("div");
     mount(host, doc([shape({ effects: [{ kind: "grain", intensity: 40, blend: "multiply" }] } as Partial<Layer>)]));

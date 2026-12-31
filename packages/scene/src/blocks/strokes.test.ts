@@ -45,6 +45,42 @@ describe("applyStrokes", () => {
     expect(css([stroke({ paint: { ref: "nope" } })])).toEqual({});
   });
 
+  describe("over a picture", () => {
+    const pictured = (strokes: Layer["strokes"], overflow = "") => {
+      const el = document.createElement("div");
+      el.innerHTML = "<img data-oim-fill>";
+      el.style.overflow = overflow;
+      applyStrokes(el, { strokes }, { colors, isText: false, rounded: true });
+      return { el, over: el.querySelector<HTMLElement>(":scope > img + [data-oim-stroke]")! };
+    };
+
+    it("goes above it in one piece, following its corners, and the layer keeps none", () => {
+      const { el, over } = pictured([stroke()]);
+      expect([over.style.outlineWidth, over.style.outlineOffset, over.style.boxShadow]).toEqual(["2px", "-1px", ""]);
+      expect(over.style.borderRadius).toBe("inherit");
+      expect([el.style.outline, el.style.boxShadow]).toEqual(["", ""]);
+    });
+
+    it("an inside or outside stroke goes above it too", () => {
+      expect(pictured([stroke({ align: "inside" })]).over.style.boxShadow).toBe("inset 0 0 0 2px #f00");
+      expect(pictured([stroke({ align: "outside" })]).over.style.boxShadow).toBe("0 0 0 2px #f00");
+    });
+
+    it("a layer that clips a cropped picture paints the outer half itself", () => {
+      const { el, over } = pictured([stroke()], "hidden");
+      expect(over.style.outlineWidth).toBe("2px");
+      expect(el.style.boxShadow).toBe("inset 0 0 0 1px #f00, 0 0 0 1px #f00");
+    });
+
+    it("applying again leaves one node, and none without a stroke", () => {
+      const { el } = pictured([stroke()]);
+      applyStrokes(el, { strokes: [stroke()] }, { colors, isText: false });
+      expect(el.querySelectorAll("[data-oim-stroke]")).toHaveLength(1);
+      applyStrokes(el, {}, { colors, isText: false });
+      expect(el.querySelectorAll("[data-oim-stroke]")).toHaveLength(0);
+    });
+  });
+
   it("applying again replaces the earlier stroke", () => {
     const el = paint([stroke()]);
     applyStrokes(el, { strokes: [stroke({ width: 4 })] }, { colors, isText: false });

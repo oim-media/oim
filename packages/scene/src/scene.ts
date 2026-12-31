@@ -232,15 +232,6 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     if (has("effects", "geometry")) el.style.clipPath = filterClip(layer, outline);
     if (layer.type === "shape" && (figure || has("effects"))) liftShadow(el, effectFilter.get(el) ?? "");
     if (has("corners", "geometry")) applyCorners(el, layer, !!outline.round);
-    if (has("strokes", "geometry", "fills")) applyStrokes(el, layer, { colors, isText, vector: !!outline.silhouette || !!el.querySelector(":scope > svg[data-oim-figure]"), rounded: !!outline.round || [layer.corners ?? 0].flat().some((c) => c > 0) });
-    // A window mask paints a frame around its outline instead of its own box; a cutout is not painted yet.
-    if (layer.mask && layer.mask.mode !== "cutout" && has("mask", "fills", "strokes", "geometry", "box")) applyWindowMask(el, layer, { canvas: { width, height }, colors });
-    if (layer.type === "lottie" && has("lottie")) {
-      lotties.get(layer.id)?.destroy();
-      lotties.delete(layer.id);
-      const data = _options.allowLottie ? lottieData(layer.lottie?.src) : undefined;
-      if (data) lotties.set(layer.id, playLottie(el, data, { loop: layer.lottie?.loop ?? true, paused: () => paused }));
-    }
     if (layer.type === "image" && has("image")) {
       // A looping layer keeps its picture in every copy of its track (applyLoop), not on itself.
       const track = el.querySelector<HTMLElement>(`:scope > .${TRACK_CLASS}`);
@@ -250,6 +241,16 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
         holder.querySelectorAll(":scope > img[data-oim-fill]").forEach((node) => node.remove());
         if (picture !== undefined) holder.appendChild(pictureNode(holder, { src: picture, fit: layer.image?.fit, crop: layer.image?.crop, filters: layer.image?.filters }));
       }
+    }
+    // After the pictures: the stroke goes above them.
+    if (has("strokes", "geometry", "fills", "image", "box")) applyStrokes(el, layer, { colors, isText, vector: !!outline.silhouette || !!el.querySelector(":scope > svg[data-oim-figure]"), rounded: !!outline.round || [layer.corners ?? 0].flat().some((c) => c > 0) });
+    // A window mask paints a frame around its outline instead of its own box; a cutout is not painted yet.
+    if (layer.mask && layer.mask.mode !== "cutout" && has("mask", "fills", "strokes", "geometry", "box")) applyWindowMask(el, layer, { canvas: { width, height }, colors });
+    if (layer.type === "lottie" && has("lottie")) {
+      lotties.get(layer.id)?.destroy();
+      lotties.delete(layer.id);
+      const data = _options.allowLottie ? lottieData(layer.lottie?.src) : undefined;
+      if (data) lotties.set(layer.id, playLottie(el, data, { loop: layer.lottie?.loop ?? true, paused: () => paused }));
     }
   };
 

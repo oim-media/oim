@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'library/library_client.dart';
 import 'library/library_bench.dart';
 import 'library/library_screen.dart';
+import 'library/pack_strip.dart';
 import 'ui/i18n.dart';
 import 'ui/tokens.dart';
 import 'viewer_format.dart';
@@ -68,10 +69,11 @@ class OimViewerApp extends StatelessWidget {
 }
 
 class OimViewerScreen extends StatefulWidget {
-  const OimViewerScreen({super.key, this.initialFile, this.initialFileName});
+  const OimViewerScreen({super.key, this.initialFile, this.initialFileName, this.library});
 
   final OimFile? initialFile;
   final String? initialFileName;
+  final LibraryClient? library;
 
   @override
   State<OimViewerScreen> createState() => _OimViewerScreenState();
@@ -108,7 +110,10 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
   // Open beside the work on wide screens; on a phone it would cover it.
   late bool _inspectorOpen = MediaQuery.sizeOf(context).width >= 720;
   String? _error;
-  final _library = LibraryClient();
+  late final _library = widget.library ?? LibraryClient();
+  // The open pack; [_page] is the page asked for and [_shownPage] the one on screen.
+  LibraryItem? _pack;
+  int _page = 0, _shownPage = 0;
   // Phone viewer: bars over the work that a tap hides, details in a sheet below.
   bool _chrome = true;
   final _sheet = DraggableScrollableController();
@@ -129,7 +134,7 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
         bench: bench,
         onOpen: (item, file) {
           Navigator.of(context).pop();
-          _load(() async => file, item.title);
+          _load(() async => file, item.title, pack: item.pages.isEmpty ? null : item);
         },
       ),
     ));
@@ -185,15 +190,20 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
   int _turn = 0;
 
   /// Opens the file [get] reads. It is read away from the interface, so another may be asked for meanwhile: the last one wins.
-  Future<void> _load(Future<OimFile> Function() get, String name) async {
+  Future<void> _load(Future<OimFile> Function() get, String name, {LibraryItem? pack}) async {
     final turn = ++_turn;
+    _page = _shownPage;
     void end(VoidCallback change) {
       if (mounted && turn == _turn) setState(change);
     }
 
     try {
       final file = await get();
-      end(() => _show(file, name));
+      end(() {
+        _show(file, name);
+        _pack = pack;
+        _page = _shownPage = 0;
+      });
     } on OimRefusedException catch (e) {
       // An altered file is not shown: neither its image nor its layers.
       final verdict = _badgeFor(e.status).text;
@@ -206,6 +216,41 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
           'Could not read the OIM file: $e'));
     }
   }
+
+  Future<void> _openPage(int page) async {
+    final pack = _pack;
+    if (pack == null || page == _page) return;
+    final turn = ++_turn;
+    final language = _language;
+    setState(() => _page = page);
+    OimFile? file;
+    try {
+      file = await _library.work(pack.pages[page].mediaUrl);
+    } catch (_) {
+      // Said below: offline and an altered page alike leave the page on screen.
+    }
+    if (!mounted || turn != _turn) return;
+    setState(() {
+      if (file == null) {
+        _page = _shownPage;
+        return;
+      }
+      _show(file, '${pack.title} · ${page + 1}');
+      _shownPage = page;
+      if (_languages.contains(language)) _language = language;
+    });
+    if (file == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t('No se pudo abrir la página. Revisa la conexión.', 'Could not open the page. Check your connection.'))));
+    }
+  }
+
+  void _turnPage(int step) => _openPage((_page + step) % _pack!.pages.length);
+
+  Widget? get _strip => switch (_pack) {
+        final pack? => PackStrip(pages: pack.pages, page: _page, onOpen: _openPage),
+        null => null,
+      };
 
   void _show(OimFile file, String name) {
     _file = file;
@@ -288,7 +333,9 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
                 bottom: 0,
                 child: _Fade(
                   visible: _chrome,
-                  child: _QuickActions(children: [
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (_strip case final strip?) strip,
+                    _QuickActions(children: [
                     _BarButton(
                         icon: _showLayers ? Icons.layers : Icons.layers_clear,
                         label: t('Capa interactiva', 'Interactive layer'),
@@ -309,6 +356,7 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
                         label: t('Detalles', 'Details'),
                         compact: true,
                         onTap: _openDetails),
+                    ]),
                   ]),
                 ),
               ),
@@ -354,6 +402,10 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
               _pickFile,
           const SingleActivator(LogicalKeyboardKey.keyB, control: true):
               _openLibrary,
+          if (_pack != null) ...{
+            const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _turnPage(-1),
+            const SingleActivator(LogicalKeyboardKey.arrowRight): () => _turnPage(1),
+          },
         },
         child: Focus(
             autofocus: true,
@@ -392,7 +444,8 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
                                         ? _EmptyState(
                                             onOpen: _pickFile,
                                             onLibrary: _openLibrary)
-                                        : Padding(
+                                        : Column(children: [
+                                            Expanded(child: Padding(
                                             padding: const EdgeInsets.all(20),
                                             child: Center(
                                               child: ClipRRect(
@@ -411,7 +464,9 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
                                                 ),
                                               ),
                                             ),
-                                          );
+                                          )),
+                                            if (_strip case final strip?) strip,
+                                          ]);
                                     final drawer = drawerVisible
                                         ? _details(sheet: !wide)
                                         : null;

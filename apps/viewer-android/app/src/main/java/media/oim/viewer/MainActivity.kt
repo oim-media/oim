@@ -157,6 +157,7 @@ fun OimStudioApp(viewModel: OimStudioViewModel, onStageIsLight: (Boolean) -> Uni
                 onToggleGrid = { viewModel.togglePixelGrid() },
                 onTogglePerformance = { viewModel.togglePerformance() },
                 onToggleParallax = { viewModel.toggleParallax() },
+                onOpenPage = { viewModel.openPage(it) },
                 onRetryLoad = { viewModel.retryLastRequest() },
                 onTogglePinCritical = { key, pin -> viewModel.togglePinCritical(key, pin) },
                 onClearAllCaches = { viewModel.clearAllCaches() },

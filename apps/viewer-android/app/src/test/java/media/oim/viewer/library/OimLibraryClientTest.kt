@@ -54,6 +54,28 @@ class OimLibraryClientTest {
     }
 
     @Test
+    fun aPackBringsItsPagesCoverFirst() {
+        val json = """
+            {"items": [
+              {"id": "p", "title": "Etiquetas", "title_en": "Labels", "media_url": "https://assets.oim.media/a", "thumbnail_url": "https://assets.oim.media/a.webp", "aspect_ratio": "1/1",
+               "pages": [
+                 {"media_url": "https://assets.oim.media/a", "thumbnail_url": "https://assets.oim.media/a.webp", "aspect_ratio": "1/1"},
+                 {"media_url": "https://assets.oim.media/b", "thumbnail_url": null, "aspect_ratio": "4/5"},
+                 {"thumbnail_url": "https://assets.oim.media/lost.webp"}
+               ]},
+              {"id": "s", "title": "Sola", "media_url": "https://assets.oim.media/s", "aspect_ratio": "1/1"}
+            ]}
+        """.trimIndent()
+        val (items, _) = OimLibraryClient().parseShowcaseResponse(json, "https://library.oim.media/v1/showcase")
+        assertEquals(listOf(2, 0), items.map { it.pages.size })
+
+        val work = items[0].toWork("en")
+        assertEquals("https://assets.oim.media/a", work.key)
+        assertEquals(listOf(work.copy(pages = emptyList()), WorkRef("https://assets.oim.media/b", "Labels · 2", "https://assets.oim.media/b", 0.8f, "https://oim.media/showcase/p")), work.pages)
+        assertTrue(items[1].toWork("es").pages.isEmpty())
+    }
+
+    @Test
     fun libraryClient_parsesRealOimCatalogShapes() {
         val client = OimLibraryClient()
         val sampleCatalogJson = """

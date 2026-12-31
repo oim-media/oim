@@ -93,6 +93,21 @@ class _LibraryCardState extends State<LibraryCard> {
               body,
               if (_refused)
                 Center(child: Icon(Icons.lock_outline, color: kWarning, size: 28, semanticLabel: t('Archivo alterado', 'File altered'))),
+              if (widget.item.pages.isNotEmpty)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(color: const Color(0xA6000000), borderRadius: BorderRadius.circular(6)),
+                    child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+                      const Icon(Icons.filter_none, size: 12, color: Colors.white),
+                      Text('${widget.item.pages.length}',
+                          semanticsLabel: t('Pack de ${widget.item.pages.length} páginas', 'Pack of ${widget.item.pages.length} pages'),
+                          style: const TextStyle(color: Colors.white, fontSize: kFontBody, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
+                ),
               Positioned(
                 left: 0,
                 right: 0,

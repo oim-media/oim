@@ -10,6 +10,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.FilterNone
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.MoreVert
@@ -89,6 +91,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -245,7 +249,7 @@ fun LibraryScreen(
                             WorkPicture(
                                 image = item.thumbnailUrl ?: item.oimUrl, label = item.localizedTitle(state.selectedLanguage),
                                 ratio = (item.aspectRatioValue ?: 1f).coerceIn(0.62f, 2.2f),
-                                matchHeight = false, tag = "library_item_${item.id}", onClick = { onOpenLibraryItem(item) }
+                                matchHeight = false, tag = "library_item_${item.id}", pages = item.pages.size, onClick = { onOpenLibraryItem(item) }
                             )
                         }
                         if (shown.isEmpty()) line("nothing") { Notice(R.string.nothing_found, R.string.nothing_found_detail) {} }
@@ -354,7 +358,7 @@ private fun Notice(title: Int, detail: Int, action: @Composable () -> Unit) {
 }
 
 @Composable
-private fun WorkPicture(image: String?, label: String, ratio: Float, matchHeight: Boolean, tag: String, onClick: () -> Unit) {
+private fun WorkPicture(image: String?, label: String, ratio: Float, matchHeight: Boolean, tag: String, pages: Int = 0, onClick: () -> Unit) {
     val context = LocalContext.current
     val missing: @Composable () -> Unit = {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(8.dp)) {
@@ -380,6 +384,19 @@ private fun WorkPicture(image: String?, label: String, ratio: Float, matchHeight
             modifier = Modifier.fillMaxSize(),
             error = { missing() }
         )
+        if (pages > 0) {
+            val count = stringResource(R.string.pack_pages, pages)
+            Box(contentAlignment = Alignment.TopEnd, modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp)
+                        .clearAndSetSemantics { contentDescription = count }
+                ) {
+                    Icon(Icons.Outlined.FilterNone, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                    Text("$pages", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
     }
 }
 

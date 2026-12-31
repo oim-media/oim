@@ -36,6 +36,10 @@
     <!-- Viewer -->
     <string name="opening_work">Abriendo la obra</string>
     <string name="back">Volver</string>
+    <string name="pack_pages">Pack de %1$d páginas</string>
+    <string name="page_of">Página %1$d de %2$d</string>
+    <string name="previous_page">Página anterior</string>
+    <string name="next_page">Página siguiente</string>
     <string name="close">Cerrar</string>
     <string name="share">Compartir</string>
     <string name="more_options">Más opciones</string>

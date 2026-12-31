@@ -19,7 +19,9 @@ data class WorkRef(
     val image: String? = null,
     val aspect: Float? = null,
     /** The page to share, for works of the public library. */
-    val link: String? = null
+    val link: String? = null,
+    /** Every page of a pack, the cover first; empty for a work on its own. */
+    val pages: List<WorkRef> = emptyList()
 ) {
     val isRemote: Boolean get() = key.startsWith("https://") || key.startsWith("http://")
 }
@@ -28,14 +30,20 @@ data class WorkRef(
 internal fun List<WorkRef>.withLatest(work: WorkRef, max: Int = 12): List<WorkRef> =
     (listOf(work) + filter { it.key != work.key }).take(max)
 
-internal fun encodeWorks(works: List<WorkRef>): String = JSONArray().apply {
-    works.forEach { w ->
-        put(JSONObject().put("key", w.key).put("label", w.label).putOpt("image", w.image).putOpt("aspect", w.aspect?.toDouble()).putOpt("link", w.link))
-    }
-}.toString()
+internal fun encodeWorks(works: List<WorkRef>): String = toJson(works).toString()
 
-internal fun decodeWorks(json: String): List<WorkRef> = runCatching {
-    val list = JSONArray(json)
+private fun toJson(works: List<WorkRef>): JSONArray = JSONArray().apply {
+    works.forEach { w ->
+        put(
+            JSONObject().put("key", w.key).put("label", w.label).putOpt("image", w.image).putOpt("aspect", w.aspect?.toDouble()).putOpt("link", w.link)
+                .putOpt("pages", w.pages.takeIf { it.isNotEmpty() }?.let { toJson(it) })
+        )
+    }
+}
+
+internal fun decodeWorks(json: String): List<WorkRef> = runCatching { fromJson(JSONArray(json)) }.getOrDefault(emptyList())
+
+private fun fromJson(list: JSONArray): List<WorkRef> =
     (0 until list.length()).mapNotNull { i ->
         val o = list.optJSONObject(i) ?: return@mapNotNull null
         val key = o.optString("key").ifBlank { return@mapNotNull null }
@@ -44,10 +52,10 @@ internal fun decodeWorks(json: String): List<WorkRef> = runCatching {
             label = o.optString("label"),
             image = o.optString("image").ifBlank { null },
             aspect = o.optDouble("aspect").toFloat().takeIf { it.isFinite() && it > 0f },
-            link = o.optString("link").ifBlank { null }
+            link = o.optString("link").ifBlank { null },
+            pages = o.optJSONArray("pages")?.let { fromJson(it) }.orEmpty()
         )
     }
-}.getOrDefault(emptyList())
 
 /** The last works opened, in the app's cache folder: never backed up, and gone when the reader clears the cache. */
 class RecentWorks(private val dir: File) {

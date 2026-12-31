@@ -33,7 +33,7 @@ class RecentWorksTest {
 
     @Test fun worksComeBackAsTheyWereSaved() {
         val store = RecentWorks(folder.root)
-        val works = listOf(work(1), WorkRef("local:content://a", "mine.oim.png"))
+        val works = listOf(work(1).copy(pages = listOf(work(1), work(2))), WorkRef("local:content://a", "mine.oim.png"))
         store.write { works }
         assertEquals(works, RecentWorks(folder.root).read())
         File(folder.root, "index.json").writeText("not json")

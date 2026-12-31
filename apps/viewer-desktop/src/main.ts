@@ -6,7 +6,8 @@
 
 import { detectUiLang, renderDropzone } from "./ui/dropzone.js";
 import { LibraryModal } from "./ui/libraryModal.js";
-import { LibraryClient } from "./library/libraryClient.js";
+import { LibraryClient, type ShowcasePage } from "./library/libraryClient.js";
+import { PackStrip } from "./ui/packStrip.js";
 import { FloatingToolbar } from "./ui/toolbar.js";
 import {
   buildSpecsSummary,
@@ -57,7 +58,12 @@ const stageWrapper = document.createElement("div");
 stageWrapper.id = "stage-wrapper";
 stageWrapper.style.cssText =
   "flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; position: relative; display: flex; align-items: center; justify-content: center; container-type: size; padding: 20px;";
-workspaceRow.appendChild(stageWrapper);
+
+// The work and, in a pack, its pages under it.
+const stageColumn = document.createElement("div");
+stageColumn.style.cssText = "flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column;";
+stageColumn.appendChild(stageWrapper);
+workspaceRow.appendChild(stageColumn);
 
 const playerFrame = document.createElement("div");
 playerFrame.id = "player-frame";
@@ -80,13 +86,40 @@ function openLibraryModal(): void {
       {
         onSelectItem: (item, blob) => {
           const title = (uiLang === "en" && item.title_en ? item.title_en : item.title) || item.id;
+          pack = { title, pages: item.pages ?? [], page: 0 };
           void loadBlob(blob, title, { isLibraryItem: true });
+          packStrip.show(item.pages);
         },
       },
       uiLang
     );
   }
   void libraryModal.open();
+}
+
+const library = new LibraryClient();
+let pack: { title: string; pages: ShowcasePage[]; page: number; lang?: string } = { title: "", pages: [], page: 0 };
+/** Counts what was asked for: a page that arrives after another choice is dropped. */
+let turn = 0;
+
+const packStrip = new PackStrip(uiLang, (page) => void openPackPage(page));
+stageColumn.appendChild(packStrip.el);
+
+async function openPackPage(page: number): Promise<void> {
+  const asked = ++turn;
+  const { title, pages, lang } = pack;
+  try {
+    const bytes = await library.fetchOimBytes(pages[page].media_url);
+    if (asked !== turn) return;
+    await loadBlob(new Blob([bytes as unknown as BlobPart], { type: "image/png" }), `${title} · ${page + 1}`, { isLibraryItem: true, lang });
+    pack.page = page;
+  } catch (err) {
+    console.error("[ViewerDesktop] Failed to load a page of the pack:", err);
+    if (asked !== turn) return;
+    // The page still on screen is the one marked.
+    packStrip.show(pages, pack.page);
+    alert(t("No se pudo cargar la página.", "Could not load the page."));
+  }
 }
 
 async function checkLibraryUpdates(): Promise<void> {
@@ -113,6 +146,7 @@ let currentStageSize: StageSize | null = null;
  * (preventing 1080x1080 cropping and avoiding any `ResizeObserver` feedback loop).
  */
 function applyStageAspectRatio(size: StageSize | null): void {
+  packStrip.setVisible(!isFullscreen);
   currentStageSize = size;
   if (!size) {
     stageWrapper.style.padding = isFullscreen ? "0" : "20px";
@@ -150,6 +184,7 @@ function ensureToolbar(): FloatingToolbar {
           void toggleFullscreen();
         },
         onSelectLang: (lang) => {
+          pack.lang = lang;
           currentPlayer?.setLang(lang);
         },
         onToggleAutoRotateLang: () => {
@@ -205,7 +240,9 @@ function showError(message: string, security: ViewerSecurityStatus): void {
   });
 }
 
-async function loadBlob(blob: Blob, fileName: string, opts?: { isLibraryItem?: boolean }): Promise<void> {
+async function loadBlob(blob: Blob, fileName: string, opts?: { isLibraryItem?: boolean; lang?: string }): Promise<void> {
+  turn++;
+  if (!opts?.isLibraryItem) packStrip.show();
   if (currentPlayer) {
     currentPlayer.destroy();
     currentPlayer = null;
@@ -235,6 +272,8 @@ async function loadBlob(blob: Blob, fileName: string, opts?: { isLibraryItem?: b
 
       const specs = buildSpecsSummary(meta, fileName, blob.size, resolvedStage);
       const langs = specs.capabilities.languages;
+      // Another page of a pack stays in the language picked.
+      if (opts?.lang && langs.includes(opts.lang)) instance.setLang(opts.lang);
       const activeLang = instance.getCurrentLang();
       tb.setLanguages(langs, activeLang);
 
@@ -291,6 +330,8 @@ async function loadFromNativePath(path: string): Promise<void> {
     await loadBlob(blob, fileNameFromPath(path));
   } catch (err) {
     console.error("[ViewerDesktop] Error reading native path:", err);
+    turn++;
+    packStrip.show();
     showError(t("No se pudo abrir el archivo. Comprueba que existe, que es .oim o .png y que no pasa de 100 MB.", "The file could not be opened. Check that it exists, that it is .oim or .png, and that it is not over 100 MB."), "corrupt");
   }
 }
@@ -401,7 +442,10 @@ async function openFileDialog(): Promise<void> {
 }
 
 window.addEventListener("keydown", (e) => {
-  if (e.code === "Space") {
+  const inDialogOrWork = e.target instanceof Element && e.target.closest("oim-player, input, #library-modal-overlay");
+  if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !inDialogOrWork) {
+    packStrip.turn(e.key === "ArrowRight" ? 1 : -1);
+  } else if (e.code === "Space") {
     e.preventDefault();
     togglePlay();
   } else if (e.code === "KeyL") {

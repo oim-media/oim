@@ -61,6 +61,8 @@ data class OimStudioUiState(
     val showPerformance: Boolean = false,
     /** The work in the viewer: its picture stands in while the file loads. */
     val opening: WorkRef? = null,
+    /** The pages of the pack in the viewer; empty for a work on its own. */
+    val pack: List<WorkRef> = emptyList(),
     val parallaxEnabled: Boolean = true,
     val replayTrigger: Int = 0,
     val statusBanner: String? = null,
@@ -184,18 +186,15 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun openLibraryItem(item: OimLibraryItem) = open(
-        WorkRef(
-            key = item.oimUrl,
-            label = item.localizedTitle(_uiState.value.selectedLanguage),
-            image = item.thumbnailUrl ?: item.oimUrl,
-            aspect = item.aspectRatioValue,
-            link = item.shareLink
-        ),
-        OimCachePriority.HIGH
-    )
+    fun openLibraryItem(item: OimLibraryItem) = open(item.toWork(_uiState.value.selectedLanguage), OimCachePriority.HIGH)
 
     fun openRecent(work: WorkRef) = open(work, OimCachePriority.NORMAL)
+
+    /** Another page of the pack in the viewer. */
+    fun openPage(page: WorkRef) {
+        val state = _uiState.value
+        if (page.key != state.opening?.key) open(page, OimCachePriority.HIGH, state.pack)
+    }
 
     fun loadFromRemoteUrl(url: String) {
         val trimmed = url.trim()
@@ -206,9 +205,10 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
         open(WorkRef(key = trimmed, label = trimmed.substringAfterLast('/').ifBlank { "remote.oim.png" }), OimCachePriority.NORMAL)
     }
 
-    private fun open(work: WorkRef, priority: OimCachePriority) = executeSdkLoad(
+    private fun open(work: WorkRef, priority: OimCachePriority, pack: List<WorkRef> = work.pages) = executeSdkLoad(
         work,
-        OimRequest(key = work.key, label = work.label, remoteUrl = work.key.takeIf { work.isRemote }, priority = priority)
+        OimRequest(key = work.key, label = work.label, remoteUrl = work.key.takeIf { work.isRemote }, priority = priority),
+        pack
     )
 
     fun loadFromLocalUri(uri: Uri) {
@@ -250,15 +250,16 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
     fun retryLastRequest() {
         val req = lastRequest ?: return
         val work = _uiState.value.opening ?: return
-        executeSdkLoad(work, req.copy(forceRefresh = true))
+        executeSdkLoad(work, req.copy(forceRefresh = true), _uiState.value.pack)
     }
 
-    private fun executeSdkLoad(work: WorkRef, request: OimRequest) {
+    private fun executeSdkLoad(work: WorkRef, request: OimRequest, pack: List<WorkRef> = emptyList()) {
         lastRequest = request
         _uiState.update {
             it.copy(
                 viewing = true,
                 opening = work,
+                pack = pack,
                 loadState = OimLoadState.Loading(OimLoadStage.CHECKING_CACHE),
                 activeAsset = null,
                 activeRequestKey = null
@@ -297,12 +298,13 @@ class OimStudioViewModel(application: Application) : AndroidViewModel(applicatio
                                 errorMessage = null
                             )
                         }
-                        if (!asset.verification.isRefused) {
+                        // "Continue viewing" keeps a pack as one entry, its cover.
+                        if (!asset.verification.isRefused && (pack.isEmpty() || pack.first().key == work.key)) {
                             val shown = asset.document?.canvas?.aspectRatio
                             updateRecents { list ->
                                 // The picture taken last time beats the bare PNG of a local file, which may be only its background.
                                 val taken = list.firstOrNull { it.key == work.key }?.image?.takeIf { !work.isRemote }
-                                list.withLatest(work.copy(aspect = shown ?: work.aspect, image = taken ?: work.image))
+                                list.withLatest(work.copy(pages = pack, aspect = shown ?: work.aspect, image = taken ?: work.image))
                             }
                         }
                     }

@@ -255,7 +255,8 @@ class _OimViewerScreenState extends State<OimViewerScreen> {
   void _show(OimFile file, String name) {
     _file = file;
     _fileName = name;
-    _language = _languages.firstOrNull ?? '';
+    // The reader's language when the work has it; else English, or the first it has.
+    _language = [uiSpanish ? 'es' : 'en', 'en'].firstWhere(_languages.contains, orElse: () => _languages.firstOrNull ?? '');
     final byDefault = file.scene['defaultPalette']?.toString();
     _palette = _palettes.contains(byDefault) ? byDefault : _palettes.firstOrNull;
     _error = null;

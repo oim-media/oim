@@ -876,13 +876,13 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       }
     }
 
-    final backdrop = backdropFilterOf(style, _unit);
+    final backdrop = backdropFilterOf(style, _unit, opacity: opacity.clamp(0.0, 1.0));
     if (backdrop != null) {
       // A backdrop filters what lies under the layer's box (web backdrop-filter), then the layer paints on top.
-      // Clipped to the layer's own shape (an ellipse lens filters a disc, not its box).
+      // Clipped to the layer's own shape (an ellipse lens filters a disc, not its box; a card, up to its round corners).
       final shape = (type == 'geo' || type == 'shape' || type == 'container') ? _shapeClipper(style) : null;
       final filtered = BackdropFilter(filter: backdrop, child: slotWidget);
-      slotWidget = shape != null ? ClipPath(clipper: shape, child: filtered) : ClipRect(child: filtered);
+      slotWidget = shape != null ? ClipPath(clipper: shape, child: filtered) : ClipRRect(borderRadius: parseBorderRadius(style['borderRadius'], containerWidth, containerHeight), child: filtered);
     }
 
     return Positioned(

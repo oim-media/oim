@@ -6,6 +6,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 ## Unreleased
 
 - Player: the stroke of a layer with a picture is seen at its full width, as in the editor. The picture covered the half that falls inside the box. Files do not need to be signed again.
+- Flutter: a colour written as `rgb()` or `rgba()` is painted. A fill, a stroke, a text or a shadow with one lost it; a mask's frame came out blue.
+- Android, Flutter: a backdrop filter applies its brightness, contrast, saturation and hue, as strong as its layer is opaque, as on the web. Only its blur and its preset were applied. On Flutter it follows the round corners of its layer.
 - Desktop, Android and Flutter viewers: a pack of the library says how many pages it has, and opens with all of them: a preview of each and arrows to go from one to the next. Before, only its cover was seen.
 - Flutter viewer: a work opens in the reader's language, Spanish or English, when it has it. It opened in the first language of the file.
 

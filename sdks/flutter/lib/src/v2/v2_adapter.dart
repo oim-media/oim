@@ -814,6 +814,7 @@ void _applyEffects(List effects, Map<String, dynamic> style, Map<String, dynamic
     } else if (kind == 'backdrop') {
       if (item['preset'] != null) style['backdropPreset'] = item['preset'];
       if (item['blur'] is num) style['backdropBlur'] = item['blur'];
+      _applyMediaFilters(item, style['backdropColors'] = <String, dynamic>{});
     } else if (kind == 'blur') {
       out.add({'type': 'blur', 'radius': item['radius'] ?? item['blur'] ?? 8});
     } else if (kind == 'color-grade') {

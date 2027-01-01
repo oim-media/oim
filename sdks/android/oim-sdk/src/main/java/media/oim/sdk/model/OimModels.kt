@@ -407,6 +407,8 @@ data class OimLayerStyle(
     val backdropPreset: String? = null,
     /** `blur` of that backdrop effect, in design px. */
     val backdropBlur: Double = 0.0,
+    /** The colour filters of that backdrop effect: its preset and its brightness, contrast, saturate and hue. */
+    val backdropColors: OimFilterSpec? = null,
     /** CSS mix-blend-mode of a v2 layer (`blend`); null or `normal` paints over. */
     val blendMode: String? = null,
     val flipX: Boolean = false,

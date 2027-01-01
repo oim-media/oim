@@ -1395,6 +1395,9 @@ object OimBinaryCodec {
                         (0 until fx.length()).mapNotNull { fx.optJSONObject(it) }
                             .firstOrNull { it.optString("kind") == "backdrop" }?.optDouble("blur", 0.0)
                     } ?: 0.0,
+                    backdropColors = lObj.optJSONArray("effects")?.let { fx ->
+                        (0 until fx.length()).mapNotNull { fx.optJSONObject(it) }.firstOrNull { it.optString("kind") == "backdrop" }
+                    }?.let(::parseV2FilterSpec),
                     flipX = box?.optBoolean("flipX", false) ?: false,
                     flipY = box?.optBoolean("flipY", false) ?: false,
                     isVisible = lObj.optBoolean("visible", true),

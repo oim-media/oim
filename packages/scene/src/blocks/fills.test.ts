@@ -61,6 +61,14 @@ describe("applyFills", () => {
     expect(el.style.backgroundColor).toBe(kept("#00ff00"));
   });
 
+  it("a flipped crop is mirrored about the layer's centre, so the picture still covers its layer", () => {
+    const transform = (flip: object) =>
+      paint([{ kind: "image", src: "data:image/png;base64,AA==", crop: { x: 20, y: 70, zoom: 2 }, ...flip }]).querySelector("img")!.style.transform;
+    expect(transform({ flipX: true })).toBe("translate(60%, 0%) scale(2) scale(-1,1)");
+    expect(transform({ flipY: true })).toBe("translate(0%, -40%) scale(2) scale(1,-1)");
+    expect(transform({})).toBe("scale(2)");
+  });
+
   it("a cropped picture is zoomed inside its layer, so the layer clips what spills out", () => {
     const el = paint([{ kind: "image", src: "data:image/png;base64,AA==", crop: { x: 20, y: 70, zoom: 2 } }]);
     expect(el.style.overflow).toBe("hidden");

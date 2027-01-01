@@ -6,6 +6,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 ## Unreleased
 
 - Player: the stroke of a layer with a picture is seen at its full width, as in the editor. The picture covered the half that falls inside the box. Files do not need to be signed again.
+- Player: a flipped photo in a frame, cropped away from its centre, fills its frame, as in the editor. It was mirrored about the crop point and left part of the frame empty. Files do not need to be signed again.
 - Android, Flutter: a text taller than its box overflows it above and below by the same, as on the web. Android pushed it down; Flutter cut the lines that did not fit.
 - Flutter: a line of text that is all marked keeps the line height of its text. It sat higher.
 - Flutter: a colour written as `rgb()` or `rgba()` is painted. A fill, a stroke, a text or a shadow with one lost it; a mask's frame came out blue.

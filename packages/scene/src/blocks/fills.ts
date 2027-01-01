@@ -119,18 +119,18 @@ export function pictureNode(el: HTMLElement, paint: Picture): HTMLImageElement {
   Object.assign(img.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", display: "block", pointerEvents: "none", objectFit: paint.fit ?? "cover",
     // The layer keeps overflow visible for its shadow: the picture takes its corners itself.
     borderRadius: "inherit" });
-  const transforms: string[] = [];
   if (paint.crop) {
     // The zoom spills past the layer: the layer clips it, as the player does for an image layer.
     el.style.overflow = "hidden";
-    const crop = cropCss(paint.crop);
-    Object.assign(img.style, { objectFit: crop.objectFit, objectPosition: crop.objectPosition, transformOrigin: crop.transformOrigin });
-    transforms.push(crop.transform);
+    Object.assign(img.style, cropCss(paint.crop));
   }
   const flip = flipScale(paint.flipX, paint.flipY);
-  if (flip) transforms.push(`scale(${flip[0]}, ${flip[1]})`);
-  if (transforms.length) img.style.transform = transforms.join(" ");
-  if (paint.opacity !== undefined && paint.opacity !== 1) img.style.opacity = String(paint.opacity);
+  if (flip) {
+    // The mirror is about the layer's centre, but a crop puts the origin on its own point: shift by the difference.
+    const { x, y } = paint.crop ?? { x: 50, y: 50 };
+    img.style.transform = `translate(${(1 - flip[0]) * (50 - x)}%, ${(1 - flip[1]) * (50 - y)}%) ${img.style.transform} scale(${flip})`;
+  }
+  if (paint.opacity !== undefined) img.style.opacity = String(paint.opacity);
   const filter = paint.filters && mediaFilterCss(filterStyle(paint.filters));
   // The blur stays inside the picture's box, as the player draws it; clip-path is applied after the filter.
   if (filter) Object.assign(img.style, { filter, clipPath: "inset(0)" });

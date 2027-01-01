@@ -391,6 +391,20 @@ class OimBinaryCodecTest {
     }
 
     @Test
+    fun parseDocumentJson_v2BackdropKeepsItsColoursWithoutAPreset() {
+        val b = OimBinaryCodec.parseDocumentJson(org.json.JSONObject(
+            """
+            {
+              "oim": "2.0.0", "canvas": { "width": 1200, "height": 900 }, "languages": ["es"],
+              "layers": [{ "id": "b", "type": "shape", "geometry": { "kind": "rect" }, "box": { "x": 0, "y": 0, "width": 10, "height": 10 },
+                           "effects": [{ "kind": "backdrop", "brightness": 0.36, "contrast": 1.37, "hueRotate": 27 }] }]
+            }
+            """.trimIndent()
+        )).layers.single()
+        assertEquals("brightness(0.36) contrast(1.37) hue-rotate(27.0deg)", media.oim.sdk.ui.mediaFilterCss(b.style.backdropColors!!))
+    }
+
+    @Test
     fun parseDocumentJson_v2UncolouredPathIsTheLayersOutline() {
         val v2Json = org.json.JSONObject(
             """

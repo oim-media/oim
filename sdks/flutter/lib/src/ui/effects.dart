@@ -327,13 +327,15 @@ List<double>? colorGradeFlutterMatrix(String preset, double intensity) {
   ];
 }
 
-/// The layer's `backdrop` effect as one filter: its blur first, then its preset's colours. Null when it has neither.
-ui.ImageFilter? backdropFilterOf(Map<String, dynamic> style, double unit) {
+/// The layer's `backdrop` effect as one filter: its blur first, then its colours, as strong as the layer is
+/// [opacity] opaque. Null when it has neither.
+ui.ImageFilter? backdropFilterOf(Map<String, dynamic> style, double unit, {double opacity = 1}) {
   final sigma = ((style['backdropBlur'] as num?)?.toDouble() ?? 0) * unit;
-  final preset = style['backdropPreset']?.toString();
-  final matrix = preset == null ? null : parseCssFilter(filterPresetCss[preset])?.matrix;
+  final colors = style['backdropColors'];
+  var matrix = colors is Map<String, dynamic> ? parseCssFilter(mediaFilterCss(colors))?.matrix : null;
   final blur = sigma > 0 ? ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma) : null;
-  if (matrix == null) return blur;
+  if (matrix == null && (blur == null || opacity >= 1)) return blur;
+  matrix = [...matrix ?? _identity]..[18] = opacity; // the filtered copy, see-through, over what it filters
   final color = ColorFilter.matrix(matrix);
   return blur == null ? color : ui.ImageFilter.compose(outer: color, inner: blur);
 }

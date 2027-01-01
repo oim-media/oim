@@ -811,14 +811,17 @@ fun OimPlayerView(
                     }
                 }
                 visibleLayers.withIndex().drop(cut + 1).forEach { (i, layer) ->
-                    val backdrop = layer.style.backdropPreset
-                    val backdropMatrix = remember(backdrop) { backdrop?.let { if (it == "duotone") duotoneMatrix() else FILTER_PRESET_CSS[it]?.let(::cssFilterMatrix) } }
+                    val backdropMatrix = remember(layer.style.backdropPreset, layer.style.backdropColors) {
+                        if (layer.style.backdropPreset == "duotone") duotoneMatrix() else layer.style.backdropColors?.let { cssFilterMatrix(mediaFilterCss(it)) }
+                    }
                     val backdropBlurPx = (layer.style.backdropBlur * canvasWidthPx / doc.canvas.width.coerceAtLeast(1)).toFloat()
                     if (backdropMatrix != null || backdropBlurPx > 0f) {
                         val backdropShape = remember(layer, doc.canvas.width, doc.canvas.height) { boxShape(layer, doc.canvas.width, doc.canvas.height) }
                         val density = LocalDensity.current
-                        // A backdrop filters what lies under its figure: paint that again, blurred, filtered and clipped.
-                        Box(Modifier.fillMaxSize().clip(backdropShape).then(backdropMatrix?.let { Modifier.colorMatrixLayer(it) } ?: Modifier)) {
+                        // A backdrop filters what lies under its figure: paint that again, blurred, filtered and clipped,
+                        // as strong as the layer is opaque.
+                        // shortcut: the opacity of the file, not the one a state or an animation gives; carry it here if a file shows it.
+                        Box(Modifier.fillMaxSize().alpha(layer.opacity.toFloat().coerceIn(0f, 1f)).clip(backdropShape).then(backdropMatrix?.let { Modifier.colorMatrixLayer(it) } ?: Modifier)) {
                             Box(Modifier.fillMaxSize().then(if (backdropBlurPx > 0f) Modifier.blur(with(density) { cssSigmaToBlurRadius(backdropBlurPx).toDp() }, BlurredEdgeTreatment.Unbounded) else Modifier)) {
                                 paintBackground()
                                 visibleLayers.take(i).forEach { paintLayer(it) }

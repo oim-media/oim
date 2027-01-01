@@ -11,20 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'color_util.dart';
 
 final _fn = RegExp(r'^(linear|radial)-gradient\(([\s\S]*)\)$');
-final _rgb = RegExp(r'^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$');
 final _stop = RegExp(r'^(.*?)((?:\s+-?\d*\.?\d+%?)*)$');
-
-/// A CSS colour as used in gradient stops: hex, `transparent` or `rgb()/rgba()`.
-Color? cssStopColor(String raw) {
-  final s = raw.trim().toLowerCase();
-  final m = _rgb.firstMatch(s);
-  if (m == null) return parseCssColor(s);
-  double ch(int i) => double.parse(m.group(i)!).clamp(0, 255).toDouble();
-  var a = 1.0;
-  final ra = m.group(4);
-  if (ra != null) a = ra.endsWith('%') ? double.parse(ra.substring(0, ra.length - 1)) / 100 : double.parse(ra);
-  return Color.fromARGB((a.clamp(0.0, 1.0) * 255).round(), ch(1).round(), ch(2).round(), ch(3).round());
-}
 
 List<String>? _splitTopLevel(String body) {
   final parts = <String>[];
@@ -72,7 +59,7 @@ Gradient? parseCssGradient(Object? value, Size size) {
   var circle = false;
   var stops = parts;
   final head = parts.first.toLowerCase();
-  if (cssStopColor(_stop.firstMatch(head)!.group(1)!) == null) {
+  if (parseCssColor(_stop.firstMatch(head)!.group(1)!) == null) {
     if (linear) {
       final a = _cssAngle(head);
       if (a == null) return null;
@@ -89,7 +76,7 @@ Gradient? parseCssGradient(Object? value, Size size) {
   final positions = <double?>[];
   for (final s in stops) {
     final sm = _stop.firstMatch(s)!;
-    final c = cssStopColor(sm.group(1)!);
+    final c = parseCssColor(sm.group(1)!);
     if (c == null) return null;
     final pos = sm.group(2)!.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
     double? p(String e) => e.endsWith('%') ? double.parse(e.substring(0, e.length - 1)) / 100 : null;

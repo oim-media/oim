@@ -6,11 +6,19 @@
 
 import 'package:flutter/widgets.dart';
 
-/// Parses CSS-style hex colors (#RGB, #RRGGBB, #RRGGBBAA, transparent) into Flutter Color.
+final _rgb = RegExp(r'^rgba?\(\s*(\d*\.?\d+)[\s,]+(\d*\.?\d+)[\s,]+(\d*\.?\d+)(?:\s*[,/]\s*(\d*\.?\d+)(%?))?\s*\)$');
+
+/// Parses a CSS colour (#RGB, #RRGGBB, #RRGGBBAA, rgb(), rgba(), transparent) into a Flutter Color.
 Color? parseCssColor(dynamic rawColor) {
   if (rawColor == null) return null;
   final str = rawColor.toString().trim().toLowerCase();
   if (str == 'transparent') return const Color(0x00000000);
+  final rgb = _rgb.firstMatch(str);
+  if (rgb != null) {
+    int channel(int i) => double.parse(rgb.group(i)!).clamp(0, 255).round();
+    final alpha = double.parse(rgb.group(4) ?? '1') / (rgb.group(5) == '%' ? 100 : 1);
+    return Color.fromARGB((alpha.clamp(0.0, 1.0) * 255).round(), channel(1), channel(2), channel(3));
+  }
   if (!str.startsWith('#')) return null;
 
   final hex = str.substring(1);

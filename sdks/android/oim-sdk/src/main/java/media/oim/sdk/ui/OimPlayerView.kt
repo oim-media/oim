@@ -1774,7 +1774,14 @@ private fun OimLayerNode(
                 if (widthDp != null) m = m.width(widthDp)
                 else if (maxWidthDp != null) m = m.widthIn(max = maxWidthDp)
                 if (heightDp != null) {
-                    m = if (hasBoxChrome) m.height(heightDp) else m.heightIn(min = heightDp)
+                    m = if (hasBoxChrome) m.height(heightDp) else m
+                        // A text taller than its box overflows it above and below by the same, as on the web.
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            val height = heightDp.roundToPx()
+                            layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
+                        }
+                        .heightIn(min = heightDp)
                 }
                 m
             }

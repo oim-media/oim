@@ -164,6 +164,8 @@ Widget markedText(String text, Map<String, dynamic> marks, TextStyle style, OimP
     final m = raw.cast<String, dynamic>();
     final h = m['highlight'] is Map ? (m['highlight'] as Map).cast<String, dynamic>() : null;
     return TextStyle(
+      // Flutter does not hand this one down: without it a line that is all marked sits higher.
+      leadingDistribution: style.leadingDistribution,
       color: resolveColor(m['colorRole'], m['color'], palette),
       fontWeight: m['bold'] == true ? FontWeight.w700 : null,
       fontStyle: m['italic'] == true ? FontStyle.italic : null,

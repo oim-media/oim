@@ -1066,11 +1066,14 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     // back by its share of that room, so the text sits on its box whatever the alignment.
     const shift = 0.0;
     Widget slotPadding(Widget child) => Transform.translate(offset: Offset(-shift * (textStyle.fontSize ?? 0), 0), child: child);
+    // Web: the text slot is a flex column with justify-content: center, so a text taller than its box
+    // overflows it above and below by the same. A paragraph held to the box's height loses its last lines.
+    Widget centred(Widget child) => style['height'] == null ? Center(child: child) : OverflowBox(minWidth: 0, minHeight: 0, maxHeight: double.infinity, child: child);
     final animType = style['textAnimationType'];
     if (isTextAnimation(animType) && !widget.disableAnimations) {
       num? n(String k) => style[k] is num ? style[k] as num : null;
       // Centred like the still text, so it neither jumps nor cuts a glitch's band by the box instead of the text.
-      return slotPadding(Center(child: SizedBox(width: double.infinity, child: OimTextAnimation(
+      return slotPadding(centred(SizedBox(width: double.infinity, child: OimTextAnimation(
         text: tx(plainText(text, marks.keys)),
         style: textStyle,
         type: animType as String,
@@ -1084,8 +1087,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     }
     // `style.textRuns` is ignored, as on the web: it is for readers without a paragraph engine, and
     // the editor's line breaks can disagree with the real layout (CANONICAL_SPEC.md, textRuns).
-    // Web: the text slot is a flex column with justify-content: center.
-    return slotPadding(Center(child: markedText(text, marks, textStyle, activePalette, tx, textAlign: textAlignOf(style['textAlign'] ?? slot['align']))));
+    return slotPadding(centred(markedText(text, marks, textStyle, activePalette, tx, textAlign: textAlignOf(style['textAlign'] ?? slot['align']))));
   }
 
   /// `strokeWidth` in canvas units: a number is design px and scales with the canvas, like the

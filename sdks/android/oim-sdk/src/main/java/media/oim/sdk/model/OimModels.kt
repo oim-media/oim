@@ -304,14 +304,18 @@ data class OimPathGradient(
     val stops: List<Pair<Float, String>>
 )
 
-/** A `texture` effect: a catalog tile blended over the layer (inside the glyphs for text). Defaults already resolved. */
+/** The author's own picture as a texture: [src] is a `data:` URI, and one repeat measures [width] by [height] canvas units. */
+data class OimTextureImage(val src: String, val width: Float, val height: Float)
+
+/** A `texture` effect: a catalog tile, or the author's [image], blended over the layer (inside the glyphs for text). Defaults already resolved. */
 data class OimTextureEffect(
     val preset: String,
     val colorHex: String = "#ffffff",
     val colorRole: String? = null,
     val intensity: Float,
     val blend: String,
-    val scale: Float = 1f
+    val scale: Float = 1f,
+    val image: OimTextureImage? = null
 )
 
 data class OimFilterSpec(

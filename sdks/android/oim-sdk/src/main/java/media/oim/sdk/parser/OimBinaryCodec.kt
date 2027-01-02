@@ -12,6 +12,7 @@ import media.oim.sdk.crypto.Base64Codec
 import media.oim.sdk.crypto.OimCanonicalizerAndVerifier
 import media.oim.sdk.model.OimShadow
 import media.oim.sdk.model.OimTextureEffect
+import media.oim.sdk.model.OimTextureImage
 import media.oim.sdk.model.OimAnimationKind
 import media.oim.sdk.model.OimAnimationSpec
 import media.oim.sdk.model.OimArtisticStyle
@@ -1110,7 +1111,9 @@ object OimBinaryCodec {
                     }
                     "texture" -> if (textureEffect == null) {
                         val preset = eff.optString("preset", "")
-                        val def = media.oim.sdk.ui.OimTextures.catalog[preset]
+                        val image = parseV2TextureImage(eff.optJSONObject("image"), resources)
+                        // The picture is painted instead of the preset, in its own colours.
+                        val def = if (image == null) media.oim.sdk.ui.OimTextures.catalog[preset] else null
                         // Made here, off the main thread: at the first draw it would freeze the screen.
                         def?.coverage
                         val rawColor = eff.opt("color")
@@ -1121,9 +1124,10 @@ object OimBinaryCodec {
                                 (rawColor as? JSONObject)?.optString("var", "")?.ifBlank { null }
                             },
                             intensity = eff.optDouble("intensity", Double.NaN).takeIf { !it.isNaN() }?.toFloat()
-                                ?: def?.defaultIntensity ?: 25f,
-                            blend = eff.optString("blend", "").ifBlank { null } ?: def?.defaultBlend ?: "overlay",
-                            scale = eff.optDouble("scale", 1.0).takeIf { !it.isNaN() && it > 0.0 }?.toFloat() ?: 1f
+                                ?: def?.defaultIntensity ?: if (image == null) 25f else 100f,
+                            blend = eff.optString("blend", "").ifBlank { null } ?: def?.defaultBlend ?: if (image == null) "overlay" else "multiply",
+                            scale = eff.optDouble("scale", 1.0).takeIf { !it.isNaN() && it > 0.0 }?.toFloat() ?: 1f,
+                            image = image
                         )
                     }
                     "filter" -> {
@@ -1820,6 +1824,15 @@ object OimBinaryCodec {
             }
             else -> null
         }
+    }
+
+    private val texturePicture = Regex("^data:image/(?:png|jpeg|webp);base64,")
+
+    /** The picture of a `texture` effect, or null for one that is not inside the file: its preset is painted then. */
+    private fun parseV2TextureImage(image: JSONObject?, resources: JSONObject?): OimTextureImage? {
+        val src = resolveV2ImageSrc(image?.opt("src"), resources)?.takeIf { texturePicture.containsMatchIn(it) } ?: return null
+        fun side(key: String) = image!!.optDouble(key).takeIf { it.isFinite() && it > 0.0 }?.toFloat()
+        return OimTextureImage(src, side("width") ?: return null, side("height") ?: return null)
     }
 
     private fun extractV2PalettesFromVariables(variablesObj: JSONObject): Map<String, Map<String, String>> {

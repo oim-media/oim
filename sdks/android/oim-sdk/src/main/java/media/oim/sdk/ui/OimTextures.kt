@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
 import media.oim.sdk.model.OimTextureEffect
+import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -178,6 +180,23 @@ object OimTextures {
         }
     }
 
+    private val pictures = WeakHashMap<String, WeakReference<List<Bitmap>>>()
+
+    /**
+     * The picture in [src] and its halvings, the largest first: reduced in one go, a texture of letters or paper
+     * comes out jagged. Kept only while some layer paints it, and once for all that share it.
+     */
+    fun picture(src: String, decode: () -> Bitmap?): List<Bitmap>? = synchronized(pictures) {
+        pictures[src]?.get() ?: decode()?.let { whole ->
+            generateSequence(whole) { b ->
+                if (minOf(b.width, b.height) < 2) null else Bitmap.createScaledBitmap(b, b.width / 2, b.height / 2, true)
+            }.toList()
+        }?.also { pictures[src] = WeakReference(it) }
+    }
+
+    /** The smallest of [sizes] that still covers [width] screen pixels. */
+    internal fun sizeFor(sizes: List<Bitmap>, width: Float): Bitmap = sizes.lastOrNull { it.width >= width } ?: sizes.first()
+
     private fun blendOf(name: String) = when (name) {
         "multiply" -> BlendMode.Multiply
         "overlay" -> BlendMode.Overlay
@@ -189,25 +208,30 @@ object OimTextures {
     /**
      * Paints the texture over the layer's own pixels: inside the glyphs for text (the web's background-clip:text),
      * clipped to the layer's alpha for anything else. [tileScale] is canvas-to-screen px; the effect's scale multiplies it.
+     * An effect with its own picture paints [picture], once it is decoded, instead of the preset.
      * shortcut: the mask is the whole layer content, so a drop shadow or glow of the same layer is textured too.
      */
-    fun Modifier.oimTexture(effect: OimTextureEffect?, color: Color, tileScale: Float, isText: Boolean): Modifier {
+    fun Modifier.oimTexture(effect: OimTextureEffect?, color: Color, tileScale: Float, isText: Boolean, picture: List<Bitmap>? = null): Modifier {
         if (effect == null) return this
         return drawWithContent {
-            val tile = tile(effect.preset, color.toArgb(), effect.intensity)
+            val s = effect.scale * tileScale
+            val image = effect.image
+            val tile = if (image == null) tile(effect.preset, color.toArgb(), effect.intensity) else picture?.let { sizeFor(it, image.width * s) }
             if (tile == null) {
                 drawContent()
                 return@drawWithContent
             }
             val shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
-                val s = effect.scale * tileScale
-                setLocalMatrix(Matrix().apply { setScale(s, s) })
+                setLocalMatrix(Matrix().apply {
+                    if (image == null) setScale(s, s) else setScale(image.width * s / tile.width, image.height * s / tile.height)
+                })
             }
             val texturePaint = Paint().apply {
                 this.shader = shader
                 blendMode = blendOf(effect.blend)
                 // The web's non-text overlay applies the intensity twice (tile alpha and overlay opacity); text applies it once.
-                if (!isText) alpha = (effect.intensity / 100f).coerceIn(0f, 1f)
+                // A picture applies it once in both: its pixels carry none.
+                if (!isText || image != null) alpha = (effect.intensity / 100f).coerceIn(0f, 1f)
             }
             val maskPaint = Paint().apply { blendMode = BlendMode.DstIn }
             // Half a box of margin on each side: a blurred layer spills past its box, and the layer must not cut it.

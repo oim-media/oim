@@ -5,6 +5,8 @@
  */
 package media.oim.sdk
 
+import android.graphics.Bitmap
+import media.oim.sdk.model.OimTextureImage
 import media.oim.sdk.parser.OimBinaryCodec
 import media.oim.sdk.ui.OimTextures
 import org.json.JSONObject
@@ -62,6 +64,41 @@ class OimTexturesTest {
         assertEquals(1f, tex.scale, 0.001f)
         assertEquals("#ffffff", tex.colorHex)
         assertNull(doc("""[{"kind":"blur","radius":3}]""").layers[0].style.texture)
+    }
+
+    @Test
+    fun readsThePictureOfATextureAndItsDefaults() {
+        fun read(image: String) = doc("""[{"kind":"texture","preset":"scanlines","image":$image}]""").layers[0].style.texture!!
+        val tex = read("""{"src":"data:image/webp;base64,AAAA","width":40,"height":20}""")
+        assertEquals(OimTextureImage("data:image/webp;base64,AAAA", 40f, 20f), tex.image)
+        assertEquals("multiply", tex.blend)
+        assertEquals(100f, tex.intensity, 0.001f)
+        // Not inside the file, or with no size: the preset, as it was.
+        for (bad in listOf(
+            """{"src":"https://a.example/x.png","width":40,"height":20}""",
+            """{"src":"data:image/svg+xml;base64,AAAA","width":40,"height":20}""",
+            """{"src":"data:image/png;base64,AAAA","width":0,"height":20}""",
+            """{"src":"data:image/png;base64,AAAA","width":40}"""
+        )) {
+            val preset = read(bad)
+            assertNull(bad, preset.image)
+            assertEquals("overlay", preset.blend)
+            assertEquals(20f, preset.intensity, 0.001f)
+        }
+    }
+
+    @Test
+    fun aPictureIsDecodedOnceAndKeepsItsHalvings() {
+        var decoded = 0
+        val src = String("data:image/png;base64,once".toCharArray())
+        val make = { decoded++; Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888) }
+        val sizes = OimTextures.picture(src, make)!!
+        assertSame(sizes, OimTextures.picture(src, make))
+        assertEquals(1, decoded)
+        assertEquals(listOf(64, 32, 16, 8, 4, 2), sizes.map { it.width })
+        assertEquals(16, OimTextures.sizeFor(sizes, 9f).width)
+        assertEquals(64, OimTextures.sizeFor(sizes, 200f).width)
+        assertNull(OimTextures.picture("data:image/png;base64,broken") { null })
     }
 
     @Test

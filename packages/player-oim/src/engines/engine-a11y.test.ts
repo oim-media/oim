@@ -258,6 +258,61 @@ describe("layers pressed through states", () => {
   });
 });
 
+describe("layers a state hides", () => {
+  const paint = async (layers: object[], on: object) => {
+    const { host, el } = await paintedEngine(doc2([...layers, shape2("go", { a11y: { alt: { es: "Ir" } } })], { extensions: { "oim:states": { initial: "off", list: {
+      off: { on: { "press@go": "on" } }, on: { layers: on, on: { "press@go": "off" } },
+    } } } }), { lang: "es", mode: "full" });
+    const read = () => [...a11y(host).children].map((n) => n.textContent || n.getAttribute("aria-label"));
+    await vi.waitFor(() => expect(el("go")!.style.pointerEvents).toBe("auto"));
+    return { read, press: () => el("go")!.click() };
+  };
+
+  it("are not read while hidden or faded out, and are read again after", async () => {
+    const { read, press } = await paint([text2("a", { es: "Uno" }), text2("b", { es: "Dos" }), text2("c", { es: "Tres" })],
+      { a: { visible: false }, b: { opacity: 0 }, c: { opacity: 0.5 } });
+    expect(read().sort()).toEqual(["Dos", "Ir", "Tres", "Uno"]);
+    press();
+    expect(read().sort()).toEqual(["Ir", "Tres"]);
+    press();
+    expect(read().sort()).toEqual(["Dos", "Ir", "Tres", "Uno"]);
+  });
+
+  it("a layer transparent at rest is read only in the state that shows it", async () => {
+    const { read, press } = await paint([text2("a", { es: "Uno" }, { opacity: 0 })], { a: { opacity: 1 } });
+    expect(read()).toEqual(["Ir"]);
+    press();
+    expect(read().sort()).toEqual(["Ir", "Uno"]);
+  });
+
+  it("a hidden group silences its layers, except one the state shows; a faded one, all", async () => {
+    const group = (id: string, children: object[]) => ({ id, type: "group", box: { x: 0, y: 0, width: 100, height: 40 }, children });
+    const { read, press } = await paint([group("g", [text2("a", { es: "Uno" }), text2("b", { es: "Dos" })]), group("h", [text2("c", { es: "Tres" })])],
+      { g: { visible: false }, b: { visible: true }, h: { opacity: 0 } });
+    press();
+    expect(read().sort()).toEqual(["Dos", "Ir"]);
+  });
+
+  it("a faded layer that still takes the press stays a button", async () => {
+    const { read, press } = await paint([], { go: { opacity: 0 } });
+    press();
+    expect(read()).toEqual(["Ir"]);
+  });
+});
+
+describe("a group an action hides", () => {
+  it("silences the layers inside", async () => {
+    const { host, el } = await paintedEngine(doc2([
+      { id: "g", type: "group", box: { x: 0, y: 0, width: 100, height: 40 }, children: [text2("a", { es: "Uno" })] },
+      shape2("go", { interactions: [{ on: "press", actions: [{ type: "hide", target: "g" }] }] }),
+    ]), { lang: "es", mode: "full" });
+    expect(a11y(host).textContent).toContain("Uno");
+    el("go")!.click();
+    await Promise.resolve();
+    expect(a11y(host).textContent).not.toContain("Uno");
+  });
+});
+
 describe("artworkLabel", () => {
   it("falls back to the principal language's description", () => {
     expect(artworkLabel({ description: { es: "Un faro" } }, [], "en", "es")).toBe("Un faro");

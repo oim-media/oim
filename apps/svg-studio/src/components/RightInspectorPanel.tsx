@@ -5,6 +5,8 @@
  */
 import { ColorField } from "@oim-media/color-field";
 import { GradientFillEditor } from './GradientFillEditor';
+import { RepeatSection } from './RepeatSection';
+import type { RepeatOptions } from '@oim-media/svg-studio';
 import { gradientIdOf, newGradientId, readGradient, type FillGradient } from '../engine/gradientFill';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -37,6 +39,7 @@ import {
   computeLayerBBox,
   extractDefsPathMap,
   findLayerById,
+  getLayerLocalPivot,
   type PreserveAspectRatioAlign,
   type SvgDocument,
   type SvgGlobalAttributes,
@@ -87,6 +90,7 @@ interface RightInspectorPanelProps {
   onBakeLayerTransform: (id: string) => void;
   onConvertLayerToPath: (id: string) => void;
   onCombine: (op: CombineOp) => void;
+  onRepeatLayer: (id: string, options: RepeatOptions) => void;
   onSwitchToNodeEdit: () => void;
   // Audit
   audit: AuditReport;
@@ -161,6 +165,7 @@ export function RightInspectorPanel({
   onBakeLayerTransform,
   onConvertLayerToPath,
   onCombine,
+  onRepeatLayer,
   onSwitchToNodeEdit,
   audit,
   onAutoFixIssue,
@@ -186,6 +191,10 @@ export function RightInspectorPanel({
   );
 
   const defsPathMap = useMemo(() => extractDefsPathMap(doc.defsXml), [doc.defsXml]);
+  const canvasBox = doc.global.viewBox;
+  const canvasCenter = { x: canvasBox.minX + canvasBox.width / 2, y: canvasBox.minY + canvasBox.height / 2 };
+  const pivot = selectedLayer && getLayerLocalPivot(selectedLayer, defsPathMap);
+  const turningPoint = { x: (pivot?.x ?? 0) + (selectedLayer?.tx ?? 0), y: (pivot?.y ?? 0) + (selectedLayer?.ty ?? 0) };
   const fillGradient = useMemo(() => {
     const id = gradientIdOf(selectedLayer?.fill);
     return id ? readGradient(doc.defsXml, id) : null;
@@ -1212,6 +1221,17 @@ export function RightInspectorPanel({
                     </div>
                   </div>
                 </section>
+
+                {!selectedLayer.locked && (
+                  <RepeatSection
+                    key={selectedLayer.id}
+                    layer={selectedLayer}
+                    center={doc.layers.includes(selectedLayer) ? canvasCenter : null}
+                    atCenter={Math.hypot(turningPoint.x - canvasCenter.x, turningPoint.y - canvasCenter.y) < 0.01 * canvasBox.width}
+                    onRepeat={(options) => onRepeatLayer(selectedLayer.id, options)}
+                    uiLocale={uiLocale}
+                  />
+                )}
 
                 {/* Fill & Stroke */}
                 <section className="space-y-2 border-t border-[var(--ui-border)] pt-3">

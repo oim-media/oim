@@ -101,6 +101,7 @@ import {
   DEFAULT_TEXTURE_CONFIG,
   injectTextureIntoSvg,
 } from './engine/textureGenerator';
+import { repeatLayer, type RepeatOptions } from '@oim-media/svg-studio';
 import { combineLayers, combineProblem, type CombineOp } from '@oim-media/svg-studio/boolean';
 import {
   alignLayersToCanvas,
@@ -1340,6 +1341,16 @@ export default function App() {
     );
     setSelectedLayerIds([]);
   }, [applyDocMutation]);
+
+  const handleRepeatLayer = useCallback(
+    (id: string, options: RepeatOptions) => {
+      const res = repeatLayer(latestStateRef.current.doc, id, options);
+      applyDocMutation(() => res.doc, true);
+      setSelectedLayerIds([id, ...res.ids]);
+      setSelectedNodeIndex(null);
+    },
+    [applyDocMutation]
+  );
 
   const handleCombine = useCallback(
     (op: CombineOp, ids = latestStateRef.current.selectedLayerIds) => {
@@ -2682,6 +2693,7 @@ export default function App() {
           onBakeLayerTransform={handleBakeLayerTransform}
           onConvertLayerToPath={handleConvertLayerToPath}
           onCombine={handleCombine}
+          onRepeatLayer={handleRepeatLayer}
           onSwitchToNodeEdit={() => {
             setActiveTool('node');
             setSelectedNodeIndex(0);

@@ -10,3 +10,4 @@ export * from './icons';
 export * from './lettering';
 export * from './font-bytes';
 export * from './state';
+export * from './repeat';

@@ -174,7 +174,7 @@ Colours are validated against the strict `cssColor` pattern (hexadecimal `#RGB` 
 
 ### 4.5. Unified Effects, Shadows and Media Filters
 - `effects`: Modular array (`max(8)`) of discriminated effect objects (`oimEffectSchema`):
-  - `texture`: `{ type: "texture", preset, intensity: 0..100, blend, scale?: 0.2..5, color?, colorRole?, enabled? }`.
+  - `texture`: `{ type: "texture", preset, intensity: 0..100, blend, scale?: 0.2..5, color?, colorRole?, image?: { src, width, height }, enabled? }` (`image` since 1.54.0, section 3.6 of the 2.0 specification).
   - `drop-shadow`: `{ type: "drop-shadow", x?, y?, blur?: 0..200, spread?, color?, colorRole?, enabled? }`.
   - `blur`: `{ type: "blur", radius: 0..100, enabled? }`.
   - `glow`: `{ type: "glow", color?, colorRole?, radius: 0..100, intensity?: 0..100, enabled? }`.

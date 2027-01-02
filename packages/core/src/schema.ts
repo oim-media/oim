@@ -219,6 +219,9 @@ export const generativeFillSchema = z.object({
   }).passthrough(),
 }).passthrough();
 
+/** The picture of a texture travels inside the file: nothing is fetched, and it is safe inside a CSS `url()`. */
+export const TEXTURE_IMAGE_SRC = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+
 export const oimTextureEffectSchema = z.object({
   type: z.literal("texture"),
   preset: z.enum(TEXTURE_PRESETS),
@@ -227,6 +230,7 @@ export const oimTextureEffectSchema = z.object({
   scale: z.number().min(0.2).max(5).default(1.0).optional(),
   color: cssColor.optional(),
   colorRole: z.enum(DYNAMIC_COLOR_ROLES as [DynamicColorRole, ...DynamicColorRole[]]).optional(),
+  image: z.object({ src: z.string().regex(TEXTURE_IMAGE_SRC), width: z.number().positive(), height: z.number().positive() }).optional(),
   enabled: z.boolean().default(true).optional(),
 });
 

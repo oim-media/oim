@@ -41,6 +41,15 @@ describe("effects", () => {
     expect(layer({ ...off, shadowEnabled: true, shadowColorRole: "accent" }, "geo", palettes).effects?.[0]).toMatchObject({ color: { var: "accent" } });
   });
 
+  it("the picture of a texture comes along; without a size there is none", () => {
+    const image = { src: "data:image/webp;base64,AAAA", width: 64, height: 32 };
+    const texture = { type: "texture", preset: "fine-noise", intensity: 60, blend: "multiply", enabled: true };
+    expect(layer({ effects: [{ ...texture, image }, { ...texture, image: { src: image.src } }] }).effects).toEqual([
+      { kind: "texture", preset: "fine-noise", intensity: 60, blend: "multiply", image },
+      { kind: "texture", preset: "fine-noise", intensity: 60, blend: "multiply" },
+    ]);
+  });
+
   it("the effects list: each 1.x effect becomes its 2.0 one, and a disabled one is dropped", () => {
     const effects = [
       { type: "drop-shadow", x: 6, y: 6, blur: 0, spread: 0, color: "#1F1714", enabled: true },

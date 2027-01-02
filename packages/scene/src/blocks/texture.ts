@@ -41,15 +41,27 @@ export function textureMaskOf(layer: Pick<Layer, "type" | "geometry" | "box" | "
   return box;
 }
 
-/** A texture effect: a tile from the core's catalogue, blended over the layer. Shared by the 1.x painter and the scene. */
+/** The picture of a texture is inside the file: nothing is fetched, and it cannot leave the CSS `url()`. */
+const PICTURE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+
+/** A texture effect: the author's picture or a tile from the core's catalogue, blended over the layer. Shared by the 1.x painter and the scene. */
 export function applyTextureEffect(el: HTMLElement, eff: Texture, ctx: TextureContext): void {
   const texDef = TEXTURE_CATALOG[eff.preset as TexturePreset];
-  if (!texDef) return;
+  const src = eff.image?.src;
+  const picture = typeof src === "string" && PICTURE.test(src) ? eff.image : undefined;
+  if (!texDef && !picture) return;
   const scale = eff.scale || 1.0;
-  const w = ctx.len(texDef.tileWidth * scale);
-  const h = ctx.len(texDef.tileHeight * scale);
-  const tile = `url("${texDef.getDataUri(eff.color, eff.intensity)}")`;
-  const blend = eff.blend || texDef.defaultBlend || "overlay";
+  const width = (picture?.width ?? texDef.tileWidth) * scale;
+  const height = (picture?.height ?? texDef.tileHeight) * scale;
+  const [w, h] = [ctx.len(width), ctx.len(height)];
+  const strength = (eff.intensity ?? (picture ? 100 : texDef.defaultIntensity)) / 100;
+  // Inside the glyphs the tile is a background, which has no opacity of its own: an SVG gives it one.
+  const tile = !picture
+    ? `url("${texDef.getDataUri(eff.color, eff.intensity)}")`
+    : ctx.text && strength < 1
+      ? `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><image href="${src}" width="${width}" height="${height}" preserveAspectRatio="none" opacity="${strength}"/></svg>`)}")`
+      : `url("${src}")`;
+  const blend = eff.blend || (picture ? "multiply" : texDef.defaultBlend) || "overlay";
   if (ctx.text) {
     // Under the grain: the layer's colour, or its gradient.
     const under = ctx.under as { kind?: string; value?: never } | undefined;
@@ -77,7 +89,7 @@ export function applyTextureEffect(el: HTMLElement, eff: Texture, ctx: TextureCo
     pointerEvents: "none",
     borderRadius: "inherit",
     mixBlendMode: blend,
-    opacity: String((eff.intensity !== undefined ? eff.intensity : texDef.defaultIntensity) / 100),
+    opacity: String(strength),
     backgroundImage: tile,
     backgroundRepeat: "repeat",
     backgroundSize: `${w} ${h}`,

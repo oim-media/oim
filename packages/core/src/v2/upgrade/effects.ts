@@ -93,6 +93,9 @@ function listedEffect(ctx: UpgradeContext, value: unknown, defaults: ListDefault
       if (intensity !== undefined) texture.intensity = intensity;
       if (typeof fx.blend === "string") texture.blend = fx.blend;
       if (scale !== undefined && scale !== 1) texture.scale = scale;
+      const image = asObject(fx.image);
+      const [width, height] = [finite(image?.width), finite(image?.height)];
+      if (typeof image?.src === "string" && image.src && width! > 0 && height! > 0) texture.image = { src: image.src, width: width!, height: height! };
       return texture;
     }
     default:

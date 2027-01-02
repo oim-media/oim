@@ -547,6 +547,21 @@ describe("pointer", () => {
     expect(scene.elementOf("label")!.style.pointerEvents).toBe("none");
     expect(scene.elementOf("panel")!.style.pointerEvents).toBe("none");
   });
+
+  // Without it a hover look or a press animation never ran in a layer with no action of its own.
+  it("a layer with a hover or press animation takes the pointer too, unless actions are off", () => {
+    const layers = () => doc([
+      shape({ id: "hover", animations: [{ on: "hover", tracks: [{ property: "scale", keyframes: [{ t: 0, v: 1 }, { t: 1, v: 1.1 }] }] }] } as Partial<Layer>),
+      shape({ id: "press", animations: [{ on: "press", repeat: "once", tracks: [{ property: "opacity", keyframes: [{ t: 0, v: 1 }, { t: 1, v: 0.5 }] }] }] } as Partial<Layer>),
+      shape({ id: "load", animations: [{ on: "load", tracks: [{ property: "opacity", keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] }] }] } as Partial<Layer>),
+    ]);
+    const at = (disableActions: boolean) => {
+      const scene = mount(document.createElement("div"), layers(), { disableActions });
+      return ["hover", "press", "load"].map((id) => scene.elementOf(id)!.style.pointerEvents);
+    };
+    expect(at(false)).toEqual(["auto", "auto", "none"]);
+    expect(at(true)).toEqual(["none", "none", "none"]);
+  });
 });
 
 describe("duotone", () => {

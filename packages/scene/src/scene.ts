@@ -508,9 +508,10 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     el.style.position = "absolute";
     applyBox(el, layer.box, frame);
     paintBlocks(el, layer);
-    // Only a layer that acts takes the pointer: a label or icon drawn over a button's
+    // Only a layer that answers the pointer takes it: a label or icon drawn over a button's
     // background lets the click through to it, instead of swallowing it.
-    el.style.pointerEvents = layer.interactions?.length && !_options.disableActions ? "auto" : "none";
+    const answers = layer.interactions?.length || layer.animations?.some((a) => a.on === "press" || a.on === "hover");
+    el.style.pointerEvents = answers && !_options.disableActions ? "auto" : "none";
     entries.set(layer.id, { el, layer, frame });
     applyLoop(el, layer, width, height, len);
     if (!_options.disableActions) bindInteractions(el, layer.interactions, runActions(layer.id));

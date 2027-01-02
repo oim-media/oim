@@ -300,6 +300,56 @@ describe("layers a state hides", () => {
   });
 });
 
+describe("the keyboard focus when a state takes the focused button away", () => {
+  const press = (id: string, es: string) => shape2(id, { a11y: { alt: { es } } });
+  const paint = async (layers: object[], list: object) => {
+    const { host, el } = await paintedEngine(doc2(layers, { extensions: { "oim:states": { initial: "a", list } } }), { lang: "es", mode: "full" });
+    const focused = () => host.shadowRoot!.activeElement;
+    const key = (init: KeyboardEventInit) => focused()!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init }));
+    return { host, el, focused, key };
+  };
+  const button = (host: HTMLElement, id: string) => a11y(host).querySelector<HTMLElement>(`button[id="${id}"]`)!;
+
+  it("goes to the button in its place, and a held key does not press that one", async () => {
+    const { host, el, focused, key } = await paint([press("open", "Abrir"), press("close", "Cerrar")], {
+      a: { layers: { close: { visible: false } }, on: { "press@open": "b" } },
+      b: { layers: { open: { visible: false } }, on: { "press@close": "a" } },
+    });
+    await vi.waitFor(() => expect(el("open")!.style.pointerEvents).toBe("auto"));
+    await vi.waitFor(() => expect(button(host, "close")).toBeNull());
+    button(host, "open").focus();
+    key({ key: "Enter" });
+    expect(focused()).toBe(button(host, "close"));
+    key({ key: "Enter", repeat: true });
+    expect(focused()!.id).toBe("close");
+    key({ key: "Enter" });
+    expect(focused()).toBe(button(host, "open"));
+    (focused() as HTMLElement).blur();
+  });
+
+  it("stays in the reading when no button is left, and comes back with the button", async () => {
+    const { host, el, focused, key } = await paint([press("open", "Abrir"), shape2("back")], {
+      a: { on: { "press@open": "b" } }, b: { layers: { open: { visible: false } }, on: { back: "a" }, after: { to: "a", seconds: 1 } },
+    });
+    await vi.waitFor(() => expect(el("open")!.style.pointerEvents).toBe("auto"));
+    button(host, "open").focus();
+    key({ key: "Enter" });
+    expect(focused()).toBe(a11y(host));
+    await vi.waitFor(() => expect(focused()!.id).toBe("open"), { timeout: 2000 });
+    (focused() as HTMLElement).blur();
+  });
+
+  it("is not taken when the focus is elsewhere", async () => {
+    const { host, el, focused } = await paint([press("open", "Abrir"), press("other", "Otro")], {
+      a: { on: { "press@open": "b", "press@other": "b" } }, b: { layers: { open: { visible: false } } },
+    });
+    await vi.waitFor(() => expect(el("open")!.style.pointerEvents).toBe("auto"));
+    el("open")!.click();
+    expect(button(host, "open")).toBeNull();
+    expect(focused()).toBeNull();
+  });
+});
+
 describe("a group an action hides", () => {
   it("silences the layers inside", async () => {
     const { host, el } = await paintedEngine(doc2([

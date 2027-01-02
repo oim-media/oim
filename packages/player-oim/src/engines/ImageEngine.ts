@@ -223,8 +223,6 @@ export class ImageEngine extends EngineShell {
     if (this._onFullscreenChange) {
       document.removeEventListener('fullscreenchange', this._onFullscreenChange);
       document.removeEventListener('webkitfullscreenchange', this._onFullscreenChange);
-      document.removeEventListener('mozfullscreenchange', this._onFullscreenChange);
-      document.removeEventListener('MSFullscreenChange', this._onFullscreenChange);
     }
     if (this._onDragMove) {
       window.removeEventListener('mousemove', this._onDragMove);
@@ -313,8 +311,6 @@ export class ImageEngine extends EngineShell {
       this._onFullscreenChange = handleResize;
       document.addEventListener('fullscreenchange', this._onFullscreenChange);
       document.addEventListener('webkitfullscreenchange', this._onFullscreenChange);
-      document.addEventListener('mozfullscreenchange', this._onFullscreenChange);
-      document.addEventListener('MSFullscreenChange', this._onFullscreenChange);
 
       const imgNode = this._baseImg;
       const viewportNode = this._viewport;

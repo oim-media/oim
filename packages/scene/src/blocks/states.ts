@@ -109,6 +109,10 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
         delete to.backgroundColor;
         for (const { path, fill } of paths) tween(path, { fill: props.fill ?? fill }, duration, easing);
       }
+      // For the player's reading: what the state shows or hides, and a layer it leaves fully transparent.
+      if (props.visible === undefined) el.removeAttribute("data-oim-seen");
+      else el.setAttribute("data-oim-seen", String(props.visible));
+      if (keys.has("opacity")) el.toggleAttribute("data-oim-faded", Number(to.opacity) === 0);
       if (keys.has("visible")) el.style.visibility = props.visible === undefined ? base.visibility : props.visible ? "visible" : "hidden";
       tween(el, to, duration, easing);
     }

@@ -35,10 +35,18 @@ export function getTouchDistance(touches: TouchList): number {
 type Words = Record<string, string> | undefined;
 const firstWords = (l: Layer, wordsOf: (l: Layer) => Words): Words => (l.text ? wordsOf(l) : l.children?.map((c) => firstWords(c, wordsOf)).find(Boolean));
 
-/** A 2.0 layer as the screen-reader reading takes it: its box's corner, its words, its alt. */
-function a11ySlots(layers: Layer[], marked: (id: string, mark: string) => boolean, wordsOf: (l: Layer) => Words, out: object[] = []): object[] {
+/**
+ * A 2.0 layer as the screen-reader reading takes it: its box's corner, its words, its alt. What hides a group
+ * hides its layers, as on screen: an action all of them, a state's `visible` those that do not show themselves.
+ * A layer a state fades out is silent too, unless it is pressed: it still takes the click.
+ */
+function a11ySlots(layers: Layer[], mark: (id: string, name: string) => string | null | undefined, wordsOf: (l: Layer) => Words, up = { gone: false, unseen: false, faded: false }, out: object[] = []): object[] {
   for (const l of layers) {
-    const isInteractive = !!l.interactions?.length || marked(l.id, 'press');
+    const marked = (name: string) => mark(l.id, name) != null;
+    const isInteractive = !!l.interactions?.length || marked('press');
+    const gone = up.gone || marked('hidden');
+    const unseen = marked('seen') ? mark(l.id, 'seen') === 'false' : up.unseen;
+    const faded = up.faded || marked('faded');
     out.push({
       id: l.id,
       // A group is only a box, unless it is pressed: then it is a button named by its first words.
@@ -46,9 +54,9 @@ function a11ySlots(layers: Layer[], marked: (id: string, mark: string) => boolea
       position: [l.box?.x ?? 0, l.box?.y ?? 0],
       content: isInteractive ? firstWords(l, wordsOf) : wordsOf(l),
       isInteractive,
-      style: { isVisible: !marked(l.id, 'hidden'), alt: l.a11y?.alt, decorative: l.a11y?.decorative, marks: (l.text as { marks?: unknown } | undefined)?.marks },
+      style: { isVisible: !(gone || unseen || (faded && !isInteractive)), alt: l.a11y?.alt, decorative: l.a11y?.decorative, marks: (l.text as { marks?: unknown } | undefined)?.marks },
     });
-    if (l.children) a11ySlots(l.children, marked, wordsOf, out);
+    if (l.children) a11ySlots(l.children, mark, wordsOf, { gone, unseen, faded }, out);
   }
   return out;
 }
@@ -121,7 +129,7 @@ export class EngineShell {
   /**
    * The reading a screen reader gets: a figure named after the work, and a hidden box with
    * its words, described images and buttons in visual order. Built from the document; a
-   * layer the scene marks hidden (`data-oim-hidden`) is read as hidden, and one its states
+   * layer the scene marks hidden (`data-oim-hidden`, or by a state) is not read, and one its states
    * wait a press on (`data-oim-press`) as a button.
    */
   _buildA11y(): void {
@@ -131,8 +139,8 @@ export class EngineShell {
     const principal = doc.languages?.[0] || this.lang;
     const overlay = this._overlay;
     const nodeOf = (id: string) => overlay?.querySelector('[data-oim-id="' + CSS.escape(id) + '"]') as HTMLElement | null;
-    const marked = (id: string, mark: string) => !!nodeOf(id)?.hasAttribute('data-oim-' + mark);
-    const nodes = a11yNodes(a11ySlots(doc.layers, marked, (l) => this._wordsOf(l.id) ?? l.text?.content) as never, this.lang, principal, !this.disableActions);
+    const mark = (id: string, name: string) => nodeOf(id)?.getAttribute('data-oim-' + name);
+    const nodes = a11yNodes(a11ySlots(doc.layers, mark, (l) => this._wordsOf(l.id) ?? l.text?.content) as never, this.lang, principal, !this.disableActions);
     if (overlay) overlay.setAttribute('aria-hidden', 'true');
     viewport.setAttribute('role', 'figure');
     viewport.setAttribute('aria-label', artworkLabel(doc as { description?: Record<string, string> }, nodes, this.lang, principal));

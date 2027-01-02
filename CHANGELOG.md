@@ -3,6 +3,14 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.55.0
+
+- Contract: a state can change the words of a text layer (`text`, one for all or one per language) and leave by itself after 1 to 60 seconds (`after`). Painted by the web player, Android and Flutter. Since this version a key a reader does not know in a state is ignored; earlier readers refuse the whole block, so there a work that uses `text` or `after` stays in its initial look.
+- Player: a touch is not a hover. A tap did the hover and undid it at once.
+- Player: `setText` keeps the letter animation of its text, and the words read aloud are the ones on screen.
+- Player: a player left behind by a jump to another part of the page stops. It kept playing out of sight.
+- Files do not need to be signed again.
+
 ## 1.54.4
 
 - Player: the texture of a layer stays under the layers on top of it. It was painted over them, so one cloth showed through another. Files do not need to be signed again.

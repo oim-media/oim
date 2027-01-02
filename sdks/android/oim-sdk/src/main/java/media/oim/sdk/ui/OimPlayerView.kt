@@ -605,6 +605,7 @@ fun OimPlayerView(
                             } else 0.dp
                             val handlesBlurInternally = isLayerBlurHandledInternally(layer)
 
+                            val texturePicture = rememberTexturePicture(layer.style.texture?.image?.src)
                             val motionLoop = layer.motionLoop
                             // No motion asked for: the layer rests in its place (CANONICAL_SPEC_2 3.12).
                             val looping = motionLoop != null && motionLoop.speedPxSec > 0f && !disableAnimations
@@ -709,7 +710,8 @@ fun OimPlayerView(
                                                         resolveSlotColor(it.colorRole, it.colorHex, resolvedPalette, Color.White)
                                                     } ?: Color.White,
                                                     tileScale = scaleFactor,
-                                                    isText = layer.kind == OimLayerKind.TEXT
+                                                    isText = layer.kind == OimLayerKind.TEXT,
+                                                    picture = texturePicture
                                                 )
                                             })
                                     ) {
@@ -3168,6 +3170,18 @@ private fun rememberPicture(src: String?, width: Float, height: Float): ImageBit
         if (!src.isNullOrBlank()) value = src to withContext(imageDecodeDispatcher) { decodeDataUriBitmap(src, w, h) }
     }
     AwaitedByStillWork(done = src.isNullOrBlank() || loaded?.first == src)
+    return loaded?.takeIf { it.first == src }?.second
+}
+
+/** The author's picture of a texture, at all its sizes: the one in [src], decoded once for every layer that shares it. */
+@Composable
+private fun rememberTexturePicture(src: String?): List<Bitmap>? {
+    val loaded by produceState<Pair<String, List<Bitmap>?>?>(initialValue = null, src) {
+        if (src != null) value = src to withContext(imageDecodeDispatcher) {
+            OimTextures.picture(src) { decodeDataUriBitmap(src, 0f, 0f)?.asAndroidBitmap() }
+        }
+    }
+    AwaitedByStillWork(done = src == null || loaded?.first == src)
     return loaded?.takeIf { it.first == src }?.second
 }
 

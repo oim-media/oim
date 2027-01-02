@@ -5,6 +5,7 @@
  */
 
 import { geometryOutline, type Effect, type Layer, type PaintColors } from "@oim-media/core/v2";
+import { cropCss } from "@oim-media/core";
 import { TEXTURE_CATALOG } from "../../../core/src/effects/catalog.js";
 import type { TexturePreset } from "../../../core/src/effects/types.js";
 import { layerTextureMask } from "../../../core/src/effects/texture-mask.js";
@@ -23,6 +24,8 @@ export type TextureContext = {
   lineHeight?: number;
   /** What `layerTextureMask` needs to keep the texture on the layer's pixels. */
   mask: Parameters<typeof layerTextureMask>[0];
+  /** A photo's crop: its mask is framed as the photo is. */
+  crop?: Parameters<typeof cropCss>[0];
   /** Canvas pixels in the painter's length (px in the player, cqw in the scene). */
   len: (px: number) => string;
 };
@@ -31,9 +34,13 @@ export type TextureContext = {
  * What keeps a layer's texture inside its figure: a preset by name, a free path
  * (a shape converted to a path) by its path data. A path with no fill is an open
  * stroke with no inside, so its grain stays on the box, as a line preset's does.
+ * A photo, `picture`, by its own pixels: on a transparent one the texture came out as a square.
  */
-export function textureMaskOf(layer: Pick<Layer, "type" | "geometry" | "box" | "fills">): TextureContext["mask"] {
+export function textureMaskOf(layer: Pick<Layer, "type" | "geometry" | "box" | "fills" | "image">, picture?: string): TextureContext["mask"] {
   const box = { type: layer.type, width: layer.box.width, height: layer.box.height };
+  // Only a picture that travels inside the file, as pictureNode. A JPEG is opaque: it needs no mask unless it leaves bands.
+  const opaque = picture?.startsWith("data:image/jpeg") && layer.image?.fit !== "contain";
+  if (layer.type === "image" && picture?.startsWith("data:image/") && !opaque) return { ...box, image: picture, fit: layer.image?.fit };
   if (layer.type !== "shape") return box;
   const outline = geometryOutline(layer.geometry, layer.box);
   if (outline.preset) return { ...box, geoShape: outline.preset };
@@ -103,7 +110,16 @@ export function applyTextureEffect(el: HTMLElement, eff: Texture, ctx: TextureCo
       overlay.style.setProperty(`${prefix}mask-image`, mask.image);
       overlay.style.setProperty(`${prefix}mask-size`, mask.size);
       overlay.style.setProperty(`${prefix}mask-repeat`, "no-repeat");
-      overlay.style.setProperty(`${prefix}mask-position`, "center");
+      overlay.style.setProperty(`${prefix}mask-position`, ctx.crop ? cropCss(ctx.crop).objectPosition : "center");
+    }
+    // A zoomed photo: the overlay, with its mask, takes the photo's zoom, and the tile inside undoes it.
+    if (ctx.crop && ctx.crop.zoom !== 1) {
+      const { transform, transformOrigin } = cropCss(ctx.crop);
+      const inner = el.ownerDocument.createElement("div");
+      const { backgroundImage, backgroundRepeat, backgroundSize } = overlay.style;
+      Object.assign(inner.style, { position: "absolute", inset: "0", backgroundImage, backgroundRepeat, backgroundSize, transform: `scale(${1 / ctx.crop.zoom})`, transformOrigin });
+      Object.assign(overlay.style, { backgroundImage: "", backgroundSize: "", transform, transformOrigin });
+      overlay.appendChild(inner);
     }
   }
   el.appendChild(overlay);

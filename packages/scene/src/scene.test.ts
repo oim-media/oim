@@ -635,6 +635,31 @@ describe("length bindings", () => {
   });
 });
 
+describe("the texture of a photo", () => {
+  const [es, en] = ["data:image/png;base64,ZXM=", "data:image/png;base64,ZW4="];
+  const photo = (more = {}) => ({ id: "p", type: "image", box: { x: 0, y: 0, width: 100, height: 100 }, image: { src: { value: es, modes: { en } } }, effects: [{ kind: "texture", preset: "halftone-dots" }], ...more }) as unknown as Layer;
+  const masks = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>(".oim-effect-texture"), (node) => node.style.getPropertyValue("mask-image"));
+
+  it("is cut to the photo of the reader's language, and follows it", () => {
+    const host = document.createElement("div");
+    const scene = mount(host, { ...doc([photo()]), languages: ["es", "en"] } as OimDocument, { language: "es" });
+    expect(masks(host)).toEqual([expect.stringContaining(es)]);
+    scene.setMode({ language: "en" });
+    expect(masks(host)).toEqual([expect.stringContaining(en)]);
+  });
+
+  it("of a looping photo is in every copy, and another language adds none", () => {
+    const host = document.createElement("div");
+    const scene = mount(host, { ...doc([photo({ motion: { loop: { speedPxSec: 10 } } })]), languages: ["es", "en"] } as OimDocument, { language: "es" });
+    const copies = masks(host).length;
+    expect(copies).toBeGreaterThan(1);
+    scene.setMode({ language: "en" });
+    expect(masks(host)).toHaveLength(copies);
+    expect(host.querySelectorAll("[data-oim-id] > .oim-effect-texture, .oim-effect-texture > .oim-effect-texture")).toHaveLength(0);
+    expect(masks(host).every((mask) => mask.includes(en))).toBe(true);
+  });
+});
+
 describe("a looping image and the language", () => {
   // The picture lives in the track's copies; a language change used to add one
   // more, still, on top of them (the first change only: later ones removed it).

@@ -5,6 +5,7 @@
 // a transition plays once and holds the end, an event halfway starts from the values on
 // screen, nothing is queued.
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -30,7 +31,7 @@ typedef StateMove = ({double dx, double dy, double scale, double rotation});
 
 /// What a state paints. Opacity and fill are a share of the layer's own value (`own…`) plus a
 /// premultiplied amount, so a tween needs no copy of the layer's own values, and a palette change shows.
-typedef StateLook = ({double ownOpacity, double opacity, double ownFill, double r, double g, double b, double a, bool visible});
+typedef StateLook = ({double ownOpacity, double opacity, double ownFill, double r, double g, double b, double a, bool visible, Object? text});
 
 double stateOpacity(StateLook l, double own) => (own * l.ownOpacity + l.opacity).clamp(0.0, 1.0);
 
@@ -48,6 +49,7 @@ class StatedLayer {
   final touched = <String>{};
   List<double> _from = _rest, _to = _rest, _now = _rest;
   bool _visible = true;
+  Object? _text;
   late final move = ValueNotifier<StateMove>(_move);
   late final look = ValueNotifier<StateLook>(_look);
 
@@ -56,7 +58,7 @@ class StatedLayer {
 
   StateMove get _move => (dx: _now[0], dy: _now[1], scale: _now[2], rotation: _now[3]);
   StateLook get _look =>
-      (ownOpacity: _now[4], opacity: _now[5], ownFill: _now[6], r: _now[7], g: _now[8], b: _now[9], a: _now[10], visible: _visible);
+      (ownOpacity: _now[4], opacity: _now[5], ownFill: _now[6], r: _now[7], g: _now[8], b: _now[9], a: _now[10], visible: _visible, text: _text);
 
   void _aim(OimStateProps? p) {
     _from = _now;
@@ -67,6 +69,7 @@ class StatedLayer {
       ...fill == null ? const [1.0, 0.0, 0.0, 0.0, 0.0] : [0.0, fill.r * fill.a, fill.g * fill.a, fill.b * fill.a, fill.a],
     ];
     _visible = p?.visible ?? true;
+    _text = p?.text;
   }
 
   /// Far off any canvas: keeps a file's huge numbers from reaching infinity or NaN.
@@ -84,6 +87,8 @@ class StatesRunner {
   /// Reduced motion or `disableAnimations`: states jump.
   final bool Function() still;
   final void Function(String state) onState;
+  /// False in the background or in a route out of sight: a timed state waits.
+  final bool Function() awake;
   /// The pointer events each layer listens to.
   final Map<String, Set<String>> targets;
   final _layers = <String, StatedLayer>{};
@@ -91,8 +96,9 @@ class StatesRunner {
   Curve _curve = Curves.linear;
   String current;
   int? _handled;
+  Timer? _wait;
 
-  StatesRunner(this.states, {required TickerProvider vsync, required this.still, required this.onState})
+  StatesRunner(this.states, {required TickerProvider vsync, required this.still, required this.onState, required this.awake})
       : current = states.initial,
         targets = pointerTargets(states),
         _c = AnimationController(vsync: vsync) {
@@ -100,6 +106,7 @@ class StatesRunner {
       s.layers.forEach((id, p) => (_layers[id] ??= StatedLayer()).touched.addAll([
             if (p.opacity != null) 'opacity',
             if (p.fill != null) 'fill',
+            if (p.text != null) 'text',
           ]));
     }
     _c.addListener(() => _paint(_c.value));
@@ -121,7 +128,11 @@ class StatesRunner {
 
   void fire(String event, [String? layerId]) {
     final r = resolveEvent(states, current, event, layerId);
-    if (r == null || r.to == current) return;
+    if (r != null && r.to != current) _go(r);
+  }
+
+  void _go(({String to, double duration, String easing}) r) {
+    _wait?.cancel();
     current = r.to;
     _c.stop();
     _aim();
@@ -131,6 +142,15 @@ class StatesRunner {
       _curve = stateCurve(r.easing);
       _c.duration = Duration(microseconds: (r.duration * 1e6).round());
       _c.forward(from: 0);
+    }
+    final after = states.list[current]!.after;
+    if (after != null) {
+      // Counted in quarters of a second, only those on screen; no AnimationController: it would draw
+      // frames all along, and the system's reduced motion would cut it short.
+      var left = (after.seconds * 4).ceil();
+      _wait = Timer.periodic(const Duration(milliseconds: 250), (_) {
+        if (awake() && --left <= 0) _go(resolveTarget(states, (to: after.to, duration: null, easing: null)));
+      });
     }
     onState(current);
   }
@@ -143,6 +163,7 @@ class StatesRunner {
   }
 
   void dispose() {
+    _wait?.cancel();
     _c.dispose();
     for (final l in _layers.values) {
       l.move.dispose();

@@ -18,12 +18,21 @@ data class OimPageStateProps(
     val rotation: Float? = null,
     val opacity: Float? = null,
     val fill: String? = null,
-    val visible: Boolean? = null
+    val visible: Boolean? = null,
+    /** A text layer's words by language; "*" is one text for all. */
+    val text: Map<String, String>? = null
 )
 
 data class OimPageStateTarget(val to: String, val duration: Double? = null, val easing: String? = null)
 
-data class OimPageState(val layers: Map<String, OimPageStateProps>, val on: Map<String, OimPageStateTarget>)
+/** A state leaves by itself after [seconds]. */
+data class OimPageStateAfter(val to: String, val seconds: Double = 4.0)
+
+data class OimPageState(
+    val layers: Map<String, OimPageStateProps>,
+    val on: Map<String, OimPageStateTarget>,
+    val after: OimPageStateAfter? = null
+)
 
 /** Experimental `extensions["oim:states"]`: named states of the whole work and the events between them. */
 data class OimPageStates(
@@ -47,6 +56,7 @@ internal object OimStatesEngine {
     private const val MAX_EVENTS = 16
     private const val MAX_LAYERS = 32
     private const val MAX_DURATION = 2.0
+    private const val MAX_TEXT = 2000
 
     /** Far off any canvas: keeps a file's huge numbers from reaching infinity or NaN in a Float. */
     private const val FAR = 1e6
@@ -84,20 +94,35 @@ internal object OimStatesEngine {
         val transition = if (s.has("transition")) s.get("transition") as? JSONObject ?: return null else JSONObject()
         if (!okDuration(transition) || !okEasing(transition)) return null
         val states = list.entries().associate { (name, v) -> name to (readState(v, list) ?: return null) }
+        if (!settles(states, initial)) return null
         return OimPageStates(initial, states, transition.number("duration"), transition.opt("easing") as? String)
     }
+
+    /** Timed states end in one that stays: the work never changes on its own forever, nor before anyone touches it. */
+    private fun settles(list: Map<String, OimPageState>, initial: String): Boolean =
+        list.getValue(initial).after == null && list.keys.all { name ->
+            val seen = mutableSetOf<String>()
+            generateSequence(name) { list.getValue(it).after?.to }.all { seen.add(it) }
+        }
 
     private fun JSONObject.number(key: String) = (opt(key) as? Number)?.toDouble()
 
     private fun readState(raw: Any, names: JSONObject): OimPageState? {
         val s = raw as? JSONObject ?: return null
-        if (s.keys().asSequence().any { it != "layers" && it != "on" && it != "loop" }) return null
         // `loop` (a forever track per state) is accepted and ignored.
         if (s.has("loop") && s.get("loop") !is String) return null
         val layers = if (s.has("layers")) s.get("layers") as? JSONObject ?: return null else JSONObject()
         val on = if (s.has("on")) s.get("on") as? JSONObject ?: return null else JSONObject()
         if (layers.length() > MAX_LAYERS || on.length() > MAX_EVENTS) return null
+        val after = if (!s.has("after")) null else {
+            val a = s.get("after") as? JSONObject ?: return null
+            val to = a.opt("to") as? String ?: return null
+            val seconds = if (a.has("seconds")) (a.get("seconds") as? Number)?.toDouble() ?: return null else 4.0
+            if (!names.has(to) || seconds !in 1.0..60.0) return null
+            OimPageStateAfter(to, seconds)
+        }
         return OimPageState(
+            after = after,
             layers = layers.entries().associate { (id, v) -> id to (readProps(v) ?: return null) },
             on = on.entries().associate { (event, v) ->
                 if (!EVENT.matches(event)) return null
@@ -109,6 +134,9 @@ internal object OimStatesEngine {
         )
     }
 
+    private fun okText(v: Any?) = v is String && v.length <= MAX_TEXT
+
+    // A key this reader does not know is ignored, so a newer file still works; a known key with a bad value is not.
     private fun readProps(raw: Any): OimPageStateProps? {
         val p = raw as? JSONObject ?: return null
         val ok = p.entries().all { (k, v) ->
@@ -116,20 +144,30 @@ internal object OimStatesEngine {
                 in NUM_PROPS -> v is Number && v.toDouble().isFinite()
                 "fill" -> v is String && v.length <= 64
                 "visible" -> v is Boolean
-                else -> false
+                "text" -> okText(v) || v is JSONObject && v.entries().all { okText(it.second) }
+                else -> true
             }
         }
         if (!ok) return null
+        val text = when (val t = p.opt("text")) {
+            is String -> mapOf("*" to t)
+            is JSONObject -> t.entries().associate { (lang, v) -> lang to v as String }
+            else -> null
+        }
         fun n(key: String) = p.number(key)?.coerceIn(-FAR, FAR)?.toFloat()
-        return OimPageStateProps(n("x"), n("y"), n("scale"), n("rotation"), n("opacity"), p.opt("fill") as? String, p.opt("visible") as? Boolean)
+        return OimPageStateProps(n("x"), n("y"), n("scale"), n("rotation"), n("opacity"), p.opt("fill") as? String, p.opt("visible") as? Boolean, text)
     }
 
     /** Where [event] leads from [current]; `press@layer` wins over `press` for that layer. */
     fun resolve(states: OimPageStates, current: String, event: String, layerId: String? = null): OimStateMove? {
         val on = states.list[current]?.on ?: return null
         val t = layerId?.let { on["$event@$it"] } ?: on[event] ?: return null
-        return OimStateMove(t.to, t.duration ?: states.duration ?: 0.3, t.easing ?: states.easing ?: "ease-out")
+        return move(states, t)
     }
+
+    /** A target with the tween it says, else the states' own, else the default. */
+    fun move(states: OimPageStates, t: OimPageStateTarget): OimStateMove =
+        OimStateMove(t.to, t.duration ?: states.duration ?: 0.3, t.easing ?: states.easing ?: "ease-out")
 
     /**
      * The pointer events each layer listens to: the layer an event names (`press@id`), or every

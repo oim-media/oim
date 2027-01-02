@@ -239,6 +239,23 @@ describe("layers pressed through states", () => {
     buttons[0].click();
     expect(seen).toEqual(["on"]);
   });
+
+  it("the reading says the words on screen: a state's, and the ones an action wrote", async () => {
+    const press = (id: string, actions: object[]) => ({ ...shape2(id), interactions: [{ on: "press", actions }] });
+    const { host, el } = await paintedEngine(doc2([
+      text2("label", { es: "Guardar" }),
+      press("go", [{ type: "fire", target: "go", value: "save" }]),
+      press("write", [{ type: "setText", target: "label", value: "Reintentar" }]),
+    ], { extensions: { "oim:states": { initial: "idle", list: {
+      idle: { on: { save: "saved" } }, saved: { layers: { label: { text: { es: "Guardado" } } }, on: { save: "idle" } },
+    } } } }), { lang: "es", mode: "full" });
+    const read = () => a11y(host).querySelector("p")!.textContent;
+    expect(read()).toBe("Guardar");
+    await vi.waitFor(() => { el("go")!.click(); expect(read()).toBe("Guardado"); });
+    el("write")!.click();
+    el("go")!.click();
+    await vi.waitFor(() => expect(read()).toBe("Reintentar"));
+  });
 });
 
 describe("artworkLabel", () => {

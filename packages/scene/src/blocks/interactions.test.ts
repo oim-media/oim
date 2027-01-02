@@ -32,6 +32,14 @@ describe("bindInteractions", () => {
     expect(run.mock.calls.map((c) => c[1])).toEqual([false, true]);
   });
 
+  it("a finger does not hover", () => {
+    const el = document.createElement("div");
+    const run = vi.fn();
+    bindInteractions(el, [{ on: "hover", actions: [{ type: "show", target: "tip" }] }], run);
+    for (const type of ["pointerenter", "pointerleave"]) el.dispatchEvent(Object.assign(new Event(type), { pointerType: "touch" }));
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("an interactive layer has a surface to touch and says it can be pressed", () => {
     const el = document.createElement("div");
     bindInteractions(el, [{ on: "press", actions: [{ type: "show", target: "x" }] }], () => {});

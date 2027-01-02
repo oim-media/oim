@@ -73,6 +73,15 @@ export function resolveActions(
   return { visibility, texts };
 }
 
+/** A finger touches, it does not hover: its enter and leave come with the tap and would do and undo at once. */
+export const isTouch = (e: Event): boolean => (e as PointerEvent).pointerType === "touch";
+
+/** The pointer entering and leaving a layer, for a mouse or a stylus. */
+export function onHover(el: HTMLElement, enter: () => void, leave: () => void): void {
+  el.addEventListener("pointerenter", (e) => { if (!isTouch(e)) enter(); });
+  el.addEventListener("pointerleave", (e) => { if (!isTouch(e)) leave(); });
+}
+
 /**
  * Hooks a 2.0 layer's interactions to its pointer. A press runs its actions and
  * is never undone (a toggle that reverted by itself would toggle nothing); a hover
@@ -89,9 +98,6 @@ export function bindInteractions(
   el.style.cursor = "pointer";
   for (const { on, actions } of interactions) {
     if (on === "press") el.addEventListener("click", () => run(actions, false, on));
-    else {
-      el.addEventListener("pointerenter", () => run(actions, false, on));
-      el.addEventListener("pointerleave", () => run(actions, true, on));
-    }
+    else onHover(el, () => run(actions, false, on), () => run(actions, true, on));
   }
 }

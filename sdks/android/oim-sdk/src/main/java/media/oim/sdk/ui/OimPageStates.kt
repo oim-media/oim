@@ -21,10 +21,13 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import media.oim.sdk.animation.GroupMove
 import media.oim.sdk.animation.OimPageStateProps
+import media.oim.sdk.animation.OimPageStateTarget
 import media.oim.sdk.animation.OimPageStates
+import media.oim.sdk.animation.OimStateMove
 import media.oim.sdk.animation.OimStatesEngine
 import media.oim.sdk.animation.StateMove
 import media.oim.sdk.model.OimDocument
@@ -66,8 +69,14 @@ internal class PageStatesRun(
     private var tween by mutableStateOf(aim(states.initial).let { Tween(it, it, "linear") })
     private var t by mutableFloatStateOf(1f)
     private var job: Job? = null
+    private var waiting: Job? = null
     /** False once the player shows another file: what still runs late says nothing. */
-    var alive = true
+    private var alive = true
+
+    fun stop() {
+        alive = false
+        waiting?.cancel()
+    }
 
     // dx, dy, scale, rotation, ownOpacity, opacity, ownFill, r, g, b, a. Opacity and fill are a share of
     // the layer's own value plus a premultiplied amount, so a tween needs no copy of the own values.
@@ -92,8 +101,12 @@ internal class PageStatesRun(
 
     fun fire(event: String, layerId: String? = null) {
         val r = OimStatesEngine.resolve(states, current, event, layerId) ?: return
-        if (r.to == current) return
+        if (r.to != current) go(r)
+    }
+
+    private fun go(r: OimStateMove) {
         job?.cancel()
+        waiting?.cancel()
         val to = aim(r.to)
         tween = Tween(touched.keys.associateWith { now(it)!! }, to, r.easing)
         current = r.to
@@ -106,8 +119,29 @@ internal class PageStatesRun(
                 animate(0f, 1f, animationSpec = tween((r.duration * 1000).roundToInt().coerceAtLeast(1), easing = LinearEasing)) { v, _ -> t = v }
             }
         }
+        states.list[current]?.after?.let { waiting = scope.launch { leaveAfter(it.seconds, it.to) } }
         onState(current)
     }
+
+    /**
+     * Counts in quarters of a second between frames: with the app in the background no frame comes, so the clock stops.
+     * It reads no system animation scale: with "remove animations" the state still lasts its seconds.
+     */
+    private suspend fun leaveAfter(seconds: Double, to: String) {
+        var left = seconds * 1000
+        var last = withFrameNanos { it }
+        while (left > 0) {
+            delay(left.coerceAtMost(250.0).toLong().coerceAtLeast(1))
+            val t = withFrameNanos { it }
+            left -= ((t - last) / 1e6).coerceAtMost(300.0)
+            last = t
+        }
+        waiting = null
+        go(OimStatesEngine.move(states, OimPageStateTarget(to)))
+    }
+
+    /** The words the state puts on a text layer, by language; null leaves its own. */
+    fun words(id: String): Map<String, String>? = states.list[current]?.layers?.get(id)?.text
 
     /** Whether a state touches [layer] or a group around it. */
     fun moves(layer: OimLayer) = layer.id in touched || layer.groups.any { it.id in touched }

@@ -136,6 +136,95 @@ describe("bindStates", () => {
     expect(run.current()).toBe("pressed");
   });
 
+  describe("a state that leaves by itself", () => {
+    const timed = readStates({ extensions: { "oim:states": { initial: "idle", list: {
+      idle: { on: { press: "saved" } }, saved: { layers: { knob: { x: 5 } }, on: { press: "idle" }, after: { to: "idle", seconds: 4 } } } } } })!;
+    const start = (still = false) => {
+      vi.useFakeTimers();
+      stubAnimate();
+      const { knob, host: h } = host(still);
+      return { knob, run: bindStates(timed, h) };
+    };
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("goes back after its seconds, and stays there", () => {
+      const { knob, run } = start();
+      knob.click();
+      vi.advanceTimersByTime(3999);
+      expect(run.current()).toBe("saved");
+      vi.advanceTimersByTime(1);
+      expect(run.current()).toBe("idle");
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("with reduced motion it still goes back, with no tween", () => {
+      const { knob, run } = start(true);
+      knob.click();
+      vi.advanceTimersByTime(4000);
+      expect(run.current()).toBe("idle");
+      expect(calls).toHaveLength(0);
+    });
+
+    it("an event that changes the state cancels the wait", () => {
+      const { knob, run } = start();
+      knob.click();
+      vi.advanceTimersByTime(3000);
+      knob.click();
+      knob.click();
+      vi.advanceTimersByTime(3000);
+      expect(run.current()).toBe("saved");
+    });
+
+    it("the clock stops while paused and goes on from there", () => {
+      const { knob, run } = start();
+      knob.click();
+      vi.advanceTimersByTime(3000);
+      run.pause();
+      vi.advanceTimersByTime(60000);
+      expect(run.current()).toBe("saved");
+      run.play();
+      vi.advanceTimersByTime(999);
+      expect(run.current()).toBe("saved");
+      vi.advanceTimersByTime(1);
+      expect(run.current()).toBe("idle");
+    });
+
+    it("entered while paused, it waits for play to start counting", () => {
+      const { knob, run } = start();
+      run.pause();
+      knob.click();
+      vi.advanceTimersByTime(60000);
+      expect(run.current()).toBe("saved");
+      run.play();
+      vi.advanceTimersByTime(4000);
+      expect(run.current()).toBe("idle");
+    });
+
+    it("destroy stops the wait", () => {
+      const { knob, run } = start();
+      knob.click();
+      run.destroy();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  it("a finger does not hover: the tap that enters and leaves changes nothing, a mouse does", () => {
+    stubAnimate();
+    const { knob, host: h } = host();
+    const s = readStates({ extensions: { "oim:states": { initial: "idle", list: {
+      idle: { on: { "hover@knob": "over" } }, over: { layers: { knob: { x: 5 } }, on: { "leave@knob": "idle" } } } } } })!;
+    const run = bindStates(s, h);
+    const send = (type: string, pointerType: string) => knob.dispatchEvent(Object.assign(new Event(type), { pointerType }));
+    send("pointerenter", "touch");
+    expect(run.current()).toBe("idle");
+    send("pointerenter", "mouse");
+    expect(run.current()).toBe("over");
+    send("pointerleave", "touch");
+    expect(run.current()).toBe("over");
+    send("pointerleave", "mouse");
+    expect(run.current()).toBe("idle");
+  });
+
   it("destroy removes the listeners and cancels what runs", () => {
     stubAnimate();
     const { knob, host: h } = host();

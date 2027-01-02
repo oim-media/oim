@@ -8,7 +8,9 @@
 // states. Checked by hand, not with Zod, so a player can read it without the schema bundle.
 
 export const STATES_EXTENSION = "oim:states";
-export const STATES_LIMITS = { states: 8, events: 16, layers: 32, maxDuration: 2 } as const;
+export const STATES_LIMITS = { states: 8, events: 16, layers: 32, maxDuration: 2, minAfter: 1, maxAfter: 60, text: 2000 } as const;
+/** How long a state with `after` stays when it does not say. */
+export const DEFAULT_AFTER = 4;
 
 export interface StateProps {
   x?: number;
@@ -18,6 +20,8 @@ export interface StateProps {
   opacity?: number;
   fill?: string;
   visible?: boolean;
+  /** A text layer's words while in this state: one text, or one per language. */
+  text?: string | Record<string, string>;
 }
 export type StateTarget = string | { to: string; duration?: number; easing?: string };
 export interface OimState {
@@ -25,6 +29,8 @@ export interface OimState {
   on?: Record<string, StateTarget>;
   /** A layer whose forever track runs only while in this state. */
   loop?: string;
+  /** Leaves by itself after `seconds` (1-60, default 4); any event that changes the state cancels it. */
+  after?: { to: string; seconds?: number };
 }
 export interface OimStates {
   initial: string;
@@ -53,18 +59,26 @@ function okArgs(e: string): boolean {
 }
 const okEasing = (e: unknown) => e === undefined || (typeof e === "string" && e.length <= 64 && EASING.test(e) && okArgs(e));
 
+const okText = (t: unknown): boolean => typeof t === "string" && t.length <= STATES_LIMITS.text;
+
+// A key this reader does not know is ignored, so a newer file still works; a known key with a bad value is not.
 function okProps(p: unknown): boolean {
   if (!isObj(p)) return false;
   return Object.entries(p).every(([k, v]) =>
     NUM_PROPS.has(k) ? typeof v === "number" && Number.isFinite(v)
       : k === "fill" ? typeof v === "string" && v.length <= 64
-        : k === "visible" ? typeof v === "boolean" : false);
+        : k === "visible" ? typeof v === "boolean"
+          : k === "text" ? okText(v) || (isObj(v) && Object.values(v).every(okText)) : true);
 }
 
 function okState(s: unknown, names: Set<string>): boolean {
   if (!isObj(s)) return false;
-  if (Object.keys(s).some((k) => k !== "layers" && k !== "on" && k !== "loop")) return false;
   if (s.loop !== undefined && typeof s.loop !== "string") return false;
+  if (s.after !== undefined) {
+    const { to, seconds = DEFAULT_AFTER } = isObj(s.after) ? s.after : {};
+    if (typeof to !== "string" || !names.has(to) || typeof seconds !== "number") return false;
+    if (!(seconds >= STATES_LIMITS.minAfter && seconds <= STATES_LIMITS.maxAfter)) return false;
+  }
   if (s.layers !== undefined) {
     if (!isObj(s.layers) || Object.keys(s.layers).length > STATES_LIMITS.layers) return false;
     if (!Object.values(s.layers).every(okProps)) return false;
@@ -80,6 +94,19 @@ function okState(s: unknown, names: Set<string>): boolean {
   return true;
 }
 
+/** Timed states end in one that stays: the work never changes on its own forever, nor before anyone touches it. */
+function settles(list: Record<string, OimState>, initial: string): boolean {
+  if (list[initial].after) return false;
+  return Object.keys(list).every((name) => {
+    const seen = new Set<string>();
+    for (let at: string | undefined = name; at !== undefined; at = list[at].after?.to) {
+      if (seen.has(at)) return false;
+      seen.add(at);
+    }
+    return true;
+  });
+}
+
 /** The document's states, or null when absent or invalid: a bad block never stops the work painting. */
 export function readStates(doc: { extensions?: Record<string, unknown> }): OimStates | null {
   const s = doc.extensions?.[STATES_EXTENSION];
@@ -88,6 +115,7 @@ export function readStates(doc: { extensions?: Record<string, unknown> }): OimSt
   if (names.size === 0 || names.size > STATES_LIMITS.states || !names.has(s.initial)) return null;
   if (s.transition !== undefined && !(isObj(s.transition) && okDuration(s.transition.duration) && okEasing(s.transition.easing))) return null;
   if (!Object.values(s.list).every((st) => okState(st, names))) return null;
+  if (!settles(s.list as Record<string, OimState>, s.initial)) return null;
   return s as unknown as OimStates;
 }
 
@@ -96,6 +124,11 @@ export function resolveEvent(states: OimStates, current: string, event: string, 
   const on = states.list[current]?.on;
   const target = (layerId && on?.[`${event}@${layerId}`]) || on?.[event];
   if (!target) return null;
+  return resolveTarget(states, target);
+}
+
+/** A target with the tween it says, else the states' own, else the default. */
+export function resolveTarget(states: OimStates, target: StateTarget): Resolved {
   const t = typeof target === "string" ? { to: target } : target;
   return {
     to: t.to,

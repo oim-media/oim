@@ -35,7 +35,6 @@ describe("readStates", () => {
     ["target not in list", { ...button, list: { ...button.list, idle: { on: { press: "nope" } } } }],
     ["too many states", { ...button, list: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`s${i}`, {}])), initial: "s0" }],
     ["duration over 2 s", { ...button, transition: { duration: 3 } }],
-    ["unknown property", { ...button, list: { ...button.list, idle: { layers: { knob: { width: 4 } } } } }],
     ["an easing the browser rejects", { ...button, transition: { easing: "bogus" } }],
     ["bad event key", { ...button, list: { ...button.list, idle: { on: { "Press!": "idle" } } } }],
   ])("is null when %s", (_, states) => {

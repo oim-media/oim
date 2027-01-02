@@ -12,7 +12,9 @@ class OimStateProps {
   final double? x, y, scale, rotation, opacity;
   final String? fill;
   final bool? visible;
-  const OimStateProps({this.x, this.y, this.scale, this.rotation, this.opacity, this.fill, this.visible});
+  /// A text layer's words: one text, or a map by language.
+  final Object? text;
+  const OimStateProps({this.x, this.y, this.scale, this.rotation, this.opacity, this.fill, this.visible, this.text});
 }
 
 typedef OimStateTarget = ({String to, double? duration, String? easing});
@@ -20,7 +22,9 @@ typedef OimStateTarget = ({String to, double? duration, String? easing});
 class OimState {
   final Map<String, OimStateProps> layers;
   final Map<String, OimStateTarget> on;
-  const OimState(this.layers, this.on);
+  /// Leaves by itself after `seconds`.
+  final ({String to, double seconds})? after;
+  const OimState(this.layers, this.on, [this.after]);
 }
 
 class OimStates {
@@ -31,7 +35,7 @@ class OimStates {
   const OimStates(this.initial, this.duration, this.easing, this.list);
 }
 
-const _maxStates = 8, _maxEvents = 16, _maxLayers = 32, _maxDuration = 2;
+const _maxStates = 8, _maxEvents = 16, _maxLayers = 32, _maxDuration = 2, _maxText = 2000;
 const _numProps = {'x', 'y', 'scale', 'rotation', 'opacity'};
 final _event = RegExp(r'^(?:(?:press|hover|leave)(?:@[\w-]{1,128})?|[a-z0-9-]{1,32})$');
 const _n = r'\s*-?\d*\.?\d+\s*';
@@ -60,6 +64,20 @@ bool _okArgs(String e) {
   return true;
 }
 
+bool _okText(Object? t) => t is String && t.length <= _maxText;
+
+/// Timed states end in one that stays: the work never changes on its own forever, nor before anyone touches it.
+bool _settles(Map<String, OimState> list, String initial) {
+  if (list[initial]!.after != null) return false;
+  for (final name in list.keys) {
+    final seen = <String>{};
+    for (String? at = name; at != null; at = list[at]!.after?.to) {
+      if (!seen.add(at)) return false;
+    }
+  }
+  return true;
+}
+
 /// The document's states, or null when absent or invalid: a bad block never stops the work painting.
 OimStates? readStates(Map<String, dynamic> metadata) {
   final extensions = metadata['extensions'];
@@ -74,12 +92,13 @@ OimStates? readStates(Map<String, dynamic> metadata) {
     if (state == null) return null;
     out[e.key.toString()] = state;
   }
+  if (!_settles(out, initial)) return null;
   final t = transition is Map ? transition : const {};
   return OimStates(initial, (t['duration'] as num?)?.toDouble(), t['easing'] as String?, out);
 }
 
 OimState? _readState(Object? s, Map names) {
-  if (s is! Map || s.keys.any((k) => k != 'layers' && k != 'on' && k != 'loop')) return null;
+  if (s is! Map) return null;
   // `loop` (a forever track per state) is accepted and ignored.
   if (s.containsKey('loop') && s['loop'] is! String) return null;
   final layers = <String, OimStateProps>{}, on = <String, OimStateTarget>{};
@@ -92,14 +111,18 @@ OimState? _readState(Object? s, Map names) {
       for (final MapEntry(:key, :value) in p.entries) {
         final ok = _numProps.contains(key)
             ? value is num && value.isFinite
-            : key == 'fill'
-                ? value is String && value.length <= 64
-                : key == 'visible' && value is bool;
+            : switch (key) {
+                'fill' => value is String && value.length <= 64,
+                'visible' => value is bool,
+                'text' => _okText(value) || (value is Map && value.values.every(_okText)),
+                // A key this reader does not know is ignored, so a newer file still works.
+                _ => true,
+              };
         if (!ok) return null;
       }
       double? n(String key) => (p[key] as num?)?.toDouble();
       layers[e.key.toString()] = OimStateProps(
-          x: n('x'), y: n('y'), scale: n('scale'), rotation: n('rotation'), opacity: n('opacity'), fill: p['fill'] as String?, visible: p['visible'] as bool?);
+          x: n('x'), y: n('y'), scale: n('scale'), rotation: n('rotation'), opacity: n('opacity'), fill: p['fill'] as String?, visible: p['visible'] as bool?, text: p['text']);
     }
   }
   if (s.containsKey('on')) {
@@ -112,16 +135,27 @@ OimState? _readState(Object? s, Map names) {
       on[e.key.toString()] = (to: t['to'] as String, duration: (t['duration'] as num?)?.toDouble(), easing: t['easing'] as String?);
     }
   }
-  return OimState(layers, on);
+  ({String to, double seconds})? after;
+  if (s.containsKey('after')) {
+    final a = s['after'];
+    if (a is! Map || a['to'] is! String || !names.containsKey(a['to'])) return null;
+    final seconds = a.containsKey('seconds') ? a['seconds'] : 4;
+    if (seconds is! num || !(seconds >= 1 && seconds <= 60)) return null;
+    after = (to: a['to'] as String, seconds: seconds.toDouble());
+  }
+  return OimState(layers, on, after);
 }
 
 /// Where [event] leads from [current]; `press@layer` wins over `press` for that layer.
 ({String to, double duration, String easing})? resolveEvent(OimStates states, String current, String event, [String? layerId]) {
   final on = states.list[current]?.on;
   final t = (layerId == null ? null : on?['$event@$layerId']) ?? on?[event];
-  if (t == null) return null;
-  return (to: t.to, duration: t.duration ?? states.duration ?? 0.3, easing: t.easing ?? states.easing ?? 'ease-out');
+  return t == null ? null : resolveTarget(states, t);
 }
+
+/// A target with the tween it says, else the states' own, else the default.
+({String to, double duration, String easing}) resolveTarget(OimStates states, OimStateTarget t) =>
+    (to: t.to, duration: t.duration ?? states.duration ?? 0.3, easing: t.easing ?? states.easing ?? 'ease-out');
 
 /// The pointer events each layer listens to: the layer an event names (`press@id`), or every
 /// layer the states move for a bare one.

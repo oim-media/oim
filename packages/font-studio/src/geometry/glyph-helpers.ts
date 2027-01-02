@@ -557,8 +557,10 @@ export function makeHorizontalChevron(
   const dx = Math.abs(xEnd - xTip);
   const dy = halfH;
   const len = Math.hypot(dx, dy) || 1;
-  const xOff = (thickness * len) / Math.max(1, dy);
-  const yOff = (thickness * len) / Math.max(1, dx);
+  // Thicker than this, the inner edges cross and the chevron loses its notch.
+  const t = Math.min(thickness, (0.75 * dx * dy) / len);
+  const xOff = (t * len) / Math.max(1, dy);
+  const yOff = (t * len) / Math.max(1, dx);
   return polygonContour([
     { x: xTip, y: cy },
     { x: xEnd, y: cy + halfH },

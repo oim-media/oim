@@ -415,17 +415,21 @@ class OimBinaryCodecTest {
                   "geometry": { "kind": "paths", "viewBox": [0, 0, 300, 420], "paths": [{ "d": "M 0,0 L 300,420" }] },
                   "strokes": [{ "paint": { "kind": "color", "value": "#fafafa" }, "width": 3 }] },
                 { "id": "icon", "type": "shape", "box": { "x": 0, "y": 0, "width": 24, "height": 24 },
-                  "geometry": { "kind": "paths", "viewBox": [0, 0, 24, 24], "paths": [{ "d": "M0 0L24 24", "stroke": "#ffffff" }] } }
+                  "geometry": { "kind": "paths", "viewBox": [0, 0, 24, 24], "paths": [{ "d": "M0 0L24 24", "stroke": "#ffffff" }] } },
+                { "id": "shade", "type": "shape", "box": { "x": 0, "y": 0, "width": 24, "height": 24 },
+                  "geometry": { "kind": "paths", "viewBox": [0, 0, 24, 24], "paths": [{ "d": "M0 0H24V24Z",
+                    "fillGradient": { "type": "radial", "cx": 0.5, "cy": 0.5, "r": 0.5, "stops": [{ "offset": 0, "color": "#000", "opacity": 0 }, { "offset": 1, "color": "#000" }] } }] } }
               ]
             }
             """.trimIndent()
         )
-        val (glass, icon) = OimBinaryCodec.parseDocumentJson(v2Json).layers
+        val (glass, icon, shade) = OimBinaryCodec.parseDocumentJson(v2Json).layers
         // Painted with the layer's own stroke, like a preset (web: core geometryOutline).
         assertEquals("M 0,0 L 300,420", glass.style.svgPath)
         assertTrue(glass.style.svgPaths.isEmpty())
         // A coloured path is a drawing that paints itself.
         assertEquals(1, icon.style.svgPaths.size)
+        assertEquals(1, shade.style.svgPaths.size)
     }
 
     @Test

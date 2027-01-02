@@ -30,7 +30,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@oim-media/core": "workspace:1.54.1"
+    "@oim-media/core": "workspace:1.54.2"
   },
   "peerDependencies": {
     "lucide-react": ">=0.400.0",

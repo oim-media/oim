@@ -30,6 +30,13 @@ describe("geometryOutline", () => {
     expect(geometryOutline({ kind: "paths", viewBox: [0, 0, 1, 1], paths: [{ d: "M0 0", fill: { kind: "color", value: "#000" } }] } as never).silhouette).toBeNull();
   });
 
+  it("a single path painted with its own gradient paints itself too", () => {
+    const gradient = { type: "radial", stops: [{ offset: 0, color: "#000" }, { offset: 1, color: "#fff" }] };
+    for (const key of ["fillGradient", "strokeGradient"]) {
+      expect(geometryOutline({ kind: "paths", viewBox: [0, 0, 1, 1], paths: [{ d: "M0 0H1V1Z", [key]: gradient }] } as never).silhouette).toBeNull();
+    }
+  });
+
   it("a preset is outlined in the pixels of the box", () => {
     const o = geometryOutline({ kind: "preset", name: "arch" } as never, { width: 320, height: 480 });
     expect(o.silhouette!.viewBox).toBe("0 0 320 480");

@@ -78,6 +78,13 @@ describe("textureMaskOf", () => {
     });
   });
 
+  it("a drawing that brings its own colours keeps its grain on the paths it paints", () => {
+    const drawing = { kind: "paths", viewBox: [0, 0, 80, 84], paths: [{ d: "M4 3L76 3L76 81L4 81Z", fill: "#ffffff" }, { d: "M0 0L80 84", stroke: { color: "#ff0000", width: 2 } }] };
+    const mask = textureMaskOf({ type: "shape", box, geometry: drawing } as never);
+    expect(mask.svg).toContain("M4 3L76 3L76 81L4 81Z");
+    expect(mask.svg).toContain('viewBox="0 0 80 84"');
+  });
+
   it("a path with no fill is an open stroke: its grain stays on the box", () => {
     expect(textureMaskOf({ type: "shape", box, geometry: path } as never)).toEqual({ type: "shape", width: 200, height: 300 });
   });

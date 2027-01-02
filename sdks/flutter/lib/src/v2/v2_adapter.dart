@@ -639,12 +639,19 @@ void _applyFills(
 /// A 2.0 pattern `tile` ({viewBox, paths}) as the SVG markup `storedPatternTile` paints.
 String? _tileToSvg(dynamic tile) => tile is Map ? pathsToSvg(tile) : null;
 
-/// A drawing of several paths (web `drawingSvg`) as SVG markup; null for one path, a trim or a
+/// One path that takes the layer's fill: a figure. One that brings its own fill is a drawing, as on the web.
+bool _isFigure(List paths) {
+  if (paths.length != 1 || paths.first is! Map) return paths.isEmpty;
+  final p = paths.first as Map;
+  return p['fillGradient'] == null && (p['fill'] == null || p['fill'] == 'none');
+}
+
+/// A drawing of several paths (web `drawingSvg`) as SVG markup; null for a figure, a trim or a
 /// fill that is not a flat colour, which the shape route paints.
 // shortcut: colours are baked from the default palette, so a palette switch does not recolour it; read roles if a drawing ever needs one.
 String? _drawingSvg(dynamic geo, Map<String, dynamic> style) {
   if (geo is! Map || geo['kind'] != 'paths' || geo['trim'] != null) return null;
-  if (geo['paths'] is! List || (geo['paths'] as List).length < 2 || style['fillType'] != null) return null;
+  if (geo['paths'] is! List || _isFigure(geo['paths'] as List) || style['fillType'] != null) return null;
   final fill = style['fillColor']?.toString();
   final stroke = style['strokeColor']?.toString();
   return pathsToSvg(geo, fill: fill ?? stroke, stroke: stroke ?? fill);

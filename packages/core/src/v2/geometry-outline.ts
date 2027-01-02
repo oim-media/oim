@@ -42,7 +42,8 @@ export function geometryOutline(geometry: Geometry | undefined, box?: { width?: 
       preset,
     };
   }
-  if (geometry.kind === "paths" && geometry.paths.length === 1 && !geometry.paths[0].fill && !geometry.paths[0].stroke) {
+  const only = geometry.kind === "paths" && geometry.paths.length === 1 ? geometry.paths[0] : undefined;
+  if (geometry.kind === "paths" && only && !only.fill && !only.stroke && !only.fillGradient && !only.strokeGradient) {
     const viewBox = geometry.viewBox.join(" ");
     const silhouette = frameSilhouette({ svgPath: geometry.paths[0].d, svgViewBox: viewBox });
     // upgrade leaves out the colour 1.x did not paint inside a custom path, so whatever fill remains is drawn.

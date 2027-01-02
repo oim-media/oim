@@ -11,6 +11,7 @@ import type { TexturePreset } from "../../../core/src/effects/types.js";
 import { layerTextureMask } from "../../../core/src/effects/texture-mask.js";
 import { inkMargin } from "../../../core/src/typography.js";
 import { paintCss } from "../../../core/src/v2/paint-css.js";
+import { drawingSvg } from "./drawing.js";
 
 type Texture = Omit<Extract<Effect, { kind: "texture" }>, "color"> & { color?: string };
 
@@ -34,6 +35,7 @@ export type TextureContext = {
  * What keeps a layer's texture inside its figure: a preset by name, a free path
  * (a shape converted to a path) by its path data. A path with no fill is an open
  * stroke with no inside, so its grain stays on the box, as a line preset's does.
+ * A drawing of several paths (an SVG) by the paths it paints.
  * A photo, `picture`, by its own pixels: on a transparent one the texture came out as a square.
  */
 export function textureMaskOf(layer: Pick<Layer, "type" | "geometry" | "box" | "fills" | "image">, picture?: string): TextureContext["mask"] {
@@ -45,6 +47,7 @@ export function textureMaskOf(layer: Pick<Layer, "type" | "geometry" | "box" | "
   const outline = geometryOutline(layer.geometry, layer.box);
   if (outline.preset) return { ...box, geoShape: outline.preset };
   if (outline.path && (layer.fills?.length ?? 0) > 0) return { ...box, svgPath: outline.path.d, svgViewBox: outline.path.viewBox };
+  if (layer.geometry?.kind === "paths" && !outline.path) return { ...box, svg: drawingSvg(layer.geometry, { fill: "#000", stroke: "#000" }, true) };
   return box;
 }
 

@@ -103,7 +103,6 @@ export function applyTextureEffect(el: HTMLElement, eff: Texture, ctx: TextureCo
     backgroundImage: tile,
     backgroundRepeat: "repeat",
     backgroundSize: `${w} ${h}`,
-    zIndex: "1",
   });
   // On the layer's own pixels, not its box (core layerTextureMask): an SVG with
   // a transparent background came out as a coloured square.

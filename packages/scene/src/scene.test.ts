@@ -675,6 +675,20 @@ describe("the texture of a photo", () => {
   });
 });
 
+describe("the texture of a layer under another one", () => {
+  const effects = [{ kind: "texture", preset: "halftone-dots" }];
+  const box = { x: 0, y: 0, width: 100, height: 100 };
+  const shape = (id: string, more = {}) => ({ id, type: "shape", box, geometry: { kind: "ellipse" }, fills: [{ kind: "color", value: "#fff" }], effects, ...more }) as unknown as Layer;
+
+  it.each([["a shape", shape("t")], ["a group", { id: "t", type: "group", box, effects, children: [shape("in", { effects: [] })] } as unknown as Layer]])("%s: it is the last thing in its own layer, and does not rise over the next", (_name, layer) => {
+    const texture = () => scene.elementOf("t")!.querySelector<HTMLElement>(":scope > .oim-effect-texture")!;
+    const scene = mount(document.createElement("div"), doc([layer]));
+    expect(scene.elementOf("t")!.childElementCount).toBeGreaterThan(1);
+    expect(scene.elementOf("t")!.lastElementChild).toBe(texture());
+    expect(texture().style.zIndex).toBe("");
+  });
+});
+
 describe("a looping image and the language", () => {
   // The picture lives in the track's copies; a language change used to add one
   // more, still, on top of them (the first change only: later ones removed it).

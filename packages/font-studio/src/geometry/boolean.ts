@@ -22,6 +22,7 @@ import {
   isContourClosed,
   normalizeWinding,
   pointInContour,
+  reverseContour,
   roundContoursToIntegers,
   type ContourSegment,
 } from './contours.js';
@@ -346,6 +347,34 @@ export function checkContourCleanliness(contours: readonly Contour[]): Cleanline
   return { ok, openContours, selfIntersections, overlaps, windingErrors };
 }
 
+function contoursCross(a: readonly ContourSegment[], b: readonly ContourSegment[]): boolean {
+  return a.some((sa) => {
+    const box = segBBox(sa);
+    return b.some(
+      (sb) =>
+        !bboxDisjoint(box, segBBox(sb)) &&
+        pathSegmentIntersection(toPathBoolSegment(sa), toPathBoolSegment(sb), INTERSECTION_EPS).length > 0
+    );
+  });
+}
+
+/**
+ * Winding for a NonZero union. A contour inside another is its counter, whichever way it was
+ * traced (`normalizeWinding`). One that crosses another is a stroke, not a counter: it keeps the
+ * direction it was drawn in, read against the largest contour, so that overlapping strokes add up.
+ */
+function orientForUnion(contours: readonly Contour[]): Contour[] {
+  const drawn = contours.filter((c) => Math.abs(contourSignedArea(c)) > 1e-4);
+  const areas = drawn.map(contourSignedArea);
+  const largest = areas.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+  const segments = drawn.map(contourToSegments);
+  const nested = normalizeWinding(drawn);
+  return drawn.map((contour, i) => {
+    if (!segments.some((other, j) => j !== i && contoursCross(segments[i], other))) return nested[i];
+    return largest < 0 ? reverseContour(contour) : contour;
+  });
+}
+
 export interface FinalizeOptions {
   glyphName?: string;
   mergeOverlaps?: boolean;
@@ -376,8 +405,7 @@ export function finalizeContours(
 
   // Normalize winding by nesting depth BEFORE NonZero boolean cleanup so hand-drawn
   // SVG subpaths whose counters share the outer contour's winding aren't filled solid.
-  const preOriented = normalizeWinding(contours);
-  let work: Contour[] = options.mergeOverlaps ? removeOverlaps(preOriented) : [...preOriented];
+  let work: Contour[] = options.mergeOverlaps ? removeOverlaps(orientForUnion(contours)) : normalizeWinding(contours);
   work = insertExtrema(work);
   work = normalizeWinding(work);
   work = roundContoursToIntegers(work);

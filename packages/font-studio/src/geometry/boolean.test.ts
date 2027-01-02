@@ -13,7 +13,7 @@ import {
   subtractContours,
   unionContours,
 } from './boolean.js';
-import { contourSignedArea, ellipseContour, rectContour } from './contours.js';
+import { contourSignedArea, ellipseContour, rectContour, reverseContour } from './contours.js';
 import type { Contour } from '../schema/types.js';
 
 describe('boolean operations and contour cleanliness', () => {
@@ -160,6 +160,23 @@ describe('boolean operations and contour cleanliness', () => {
     }
     expect(caught).toBeInstanceOf(GlyphGeometryError);
     expect((caught as GlyphGeometryError).glyphName).toBe('PinchedAfterRound');
+  });
+
+  it('adds up strokes that cross, whichever way the letter was traced', () => {
+    const bar = rectContour(0, 100, 300, 50);
+    const stem = rectContour(125, 0, 50, 250);
+    const counter = rectContour(140, 20, 20, 20); // Inside the stem only.
+    const ink = (contours: Contour[]) => contours.reduce((sum, c) => sum + contourSignedArea(c), 0);
+    const whole = 300 * 50 + 50 * 250 - 50 * 50;
+    for (const trace of [(c: Contour) => c, reverseContour]) {
+      // The crossing used to come out hollow when a side of one stroke began inside the other.
+      for (const order of [[bar, stem], [stem, bar]]) {
+        const clean = finalizeContours(order.map(trace), { glyphName: 'Cross', mergeOverlaps: true });
+        expect(clean).toHaveLength(1);
+        expect(ink(clean)).toBe(whole);
+      }
+      expect(ink(finalizeContours([bar, stem, counter].map(trace), { glyphName: 'Cross', mergeOverlaps: true }))).toBe(whole - 400);
+    }
   });
 
   it('preserves a hand-drawn counter even when traced with the same winding as the outer contour', () => {

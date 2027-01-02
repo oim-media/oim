@@ -17,7 +17,7 @@ import {
   slantContours,
   translateContours,
 } from './contours.js';
-import { finalizeContours, subtractContours, unionAllContours } from './boolean.js';
+import { finalizeContours, GlyphGeometryError, subtractContours, unionAllContours } from './boolean.js';
 import {
   PathBuilder,
   makeAcuteContour,
@@ -89,13 +89,26 @@ function makeEnv(m: FontMetrics, p: DesignParams): Env {
   };
 }
 
+/** How far past the ascender or descender a folded outline may reach before it is a spike. */
+const SPIKE_ROOM = 60;
+
 /**
  * Finalize contours that are ALREADY continuous (no boolean merge needed),
  * avoiding path-bool seams/micro-segments on single-contour parametric letters.
+ * With very thick strokes an outline can fold over itself; those are merged instead of refused,
+ * unless a corner shoots out of the line, which merging would leave as a spike.
  */
 function finishDirect(name: string, contours: Contour[], env: Env, anchors?: Anchor[]): BuiltGlyph {
   const slanted = Math.abs(env.p.slant) > 1e-4 ? slantContours(contours, env.p.slant, 0) : contours;
-  const clean = finalizeContours(slanted, { glyphName: name, mergeOverlaps: false });
+  let clean: Contour[];
+  try {
+    clean = finalizeContours(slanted, { glyphName: name, mergeOverlaps: false });
+  } catch (err) {
+    if (!(err instanceof GlyphGeometryError)) throw err;
+    clean = finalizeContours(slanted, { glyphName: name, mergeOverlaps: true });
+    const box = computeContoursBBox(clean);
+    if (!box || box.maxY > env.asc + SPIKE_ROOM || box.minY < env.desc - SPIKE_ROOM) throw err;
+  }
   return { contours: clean, anchors: shiftAnchors(anchors, env.p.slant) };
 }
 

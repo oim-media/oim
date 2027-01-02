@@ -12,6 +12,7 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 - Flutter: a colour written as `rgb()` or `rgba()` is painted. A fill, a stroke, a text or a shadow with one lost it; a mask's frame came out blue.
 - Android, Flutter: a backdrop filter applies its brightness, contrast, saturation and hue, as strong as its layer is opaque, as on the web. Only its blur and its preset were applied. On Flutter it follows the round corners of its layer.
 - Desktop, Android and Flutter viewers: a pack of the library says how many pages it has, and opens with all of them: a preview of each and arrows to go from one to the next. Before, only its cover was seen.
+- Font Studio: strokes of a hand-drawn letter that cross add up. Where they crossed the letter came out hollow. A font with very thick strokes is built: one character, often « or k, refused the whole font. The thickest settings are still refused, naming the character.
 - Flutter viewer: a work opens in the reader's language, Spanish or English, when it has it. It opened in the first language of the file.
 
 ## 1.53.0

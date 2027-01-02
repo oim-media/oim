@@ -299,12 +299,21 @@ describe('letters drawn by hand', () => {
   });
 
   it('does not need the generator of a letter that is drawn', () => {
-    const params = { verticalStem: 150, horizontalStem: 135 };
-    expect(() => create({ params })).toThrow(/"G"/);
-    const project = create({ params, drawnGlyphs: { G: box() } });
-    expect(project.glyphs.G.handEdited).toBe(true);
+    const params = { verticalStem: 280, horizontalStem: 200 };
+    expect(() => create({ params })).toThrow(/"k"/);
+    const project = create({ params, drawnGlyphs: { k: box() } });
+    expect(project.glyphs.k.handEdited).toBe(true);
     expect(validateFont(project).ok).toBe(true);
-    expect(updateDesignParams(project, params).glyphs.G.contours).toEqual(project.glyphs.G.contours);
+    expect(updateDesignParams(project, params).glyphs.k.contours).toEqual(project.glyphs.k.contours);
+  });
+
+  it('builds every character with very thick strokes, and keeps the notch of the guillemets', () => {
+    for (const params of [{ verticalStem: 150, horizontalStem: 135 }, { verticalStem: 150, horizontalStem: 150, contrast: 0, cornerRadius: 40 }]) {
+      const project = create({ params });
+      expect(validateFont(project).ok).toBe(true);
+      // Six corners and the closing point; without the notch each one is a triangle.
+      expect(outlines(project, 'guillemotleft').map((c) => flattenContour(c, 1).length)).toEqual([7, 7]);
+    }
   });
 
   it('puts the accent over the middle of a drawn letter', () => {

@@ -47,7 +47,7 @@ class SpecConformanceTest {
 
     @Test
     fun allSpecVectorsArePresent() {
-        assertEquals(54, vectors("vectors-2").size)
+        assertEquals(55, vectors("vectors-2").size)
     }
 
     @Test

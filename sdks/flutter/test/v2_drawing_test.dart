@@ -50,6 +50,20 @@ void main() {
     expect(svg, contains('<path d="M0 12H24V16Z" fill="#ff0000" transform="matrix(1 0 0 1 0 2)"/>'));
   });
 
+  test('one path that brings its own fill is painted with it; one that takes the layer fill stays a figure', () {
+    Map only(Map<String, dynamic> path) => _slot({
+          'id': 'd',
+          'type': 'shape',
+          'box': {'x': 0, 'y': 0, 'width': 100, 'height': 100},
+          'geometry': {'kind': 'paths', 'viewBox': [0, 0, 24, 24], 'paths': [path]},
+        });
+    final own = only({'d': 'M0 0H24V24Z', 'fill': '#ff0000'});
+    expect(own['type'], 'svg');
+    expect((own['style'] as Map)['svgRawXml'], contains('<path d="M0 0H24V24Z" fill="#ff0000"/>'));
+    expect(only({'d': 'M0 0H24V24Z'})['type'], 'geo');
+    expect(only({'d': 'M0 0H24', 'fill': 'none', 'stroke': '#000000', 'strokeWidth': 2})['type'], 'geo');
+  });
+
   test('a path keeps its own dash', () {
     final slot = _slot({
       'id': 'd',

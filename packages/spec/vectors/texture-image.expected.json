@@ -1,0 +1,137 @@
+{
+  "description": "The author's own picture as a texture (1.54.0), a tile of four colours repeated from the top left corner of each layer: multiplied inside a star, with normal blend at 60 and scale 2 in a round-cornered box, and inside the letters of a word. A reader that ignores the picture paints fine noise instead.",
+  "canvas": {
+    "natural_height": 600,
+    "natural_width": 800
+  },
+  "signed": true,
+  "key_version": "v1",
+  "reedit": "author_only",
+  "fonts": [
+    {
+      "family": "Inter",
+      "name": "oim-26dd479f-Inter",
+      "weight": 700,
+      "style": "normal",
+      "format": "woff"
+    }
+  ],
+  "slots": [
+    {
+      "id": "bg",
+      "type": "container",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Background",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "100.0cqw",
+        "height": "75.0cqw",
+        "fillColor": "#ffffff"
+      }
+    },
+    {
+      "id": "star",
+      "type": "geo",
+      "position": [
+        6.25,
+        6.6667
+      ],
+      "name": "Star",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "40.0cqw",
+        "height": "40.0cqw",
+        "fillColor": "#bfdbfe",
+        "geoShape": "star",
+        "effects": [
+          {
+            "blend": "multiply",
+            "enabled": true,
+            "image": {
+              "height": 40,
+              "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAATElEQVR42mP8fzGNgVzwoYyTbL1MDAMERi0etXjU4lGLRy0etXjU4lGL6Q9Y2FmtyNb8c0f8aFCPWjxq8ajFoxaPWjxq8ajFoxYTBgBAMAZN0oJkRQAAAABJRU5ErkJggg==",
+              "width": 40
+            },
+            "intensity": 100,
+            "preset": "fine-noise",
+            "type": "texture"
+          }
+        ]
+      }
+    },
+    {
+      "id": "card",
+      "type": "geo",
+      "position": [
+        53.75,
+        6.6667
+      ],
+      "name": "Card",
+      "content": {
+        "es": ""
+      },
+      "style": {
+        "width": "40.0cqw",
+        "height": "40.0cqw",
+        "borderRadius": 40,
+        "fillColor": "#1e293b",
+        "effects": [
+          {
+            "blend": "normal",
+            "enabled": true,
+            "image": {
+              "height": 40,
+              "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAATElEQVR42mP8fzGNgVzwoYyTbL1MDAMERi0etXjU4lGLRy0etXjU4lGL6Q9Y2FmtyNb8c0f8aFCPWjxq8ajFoxaPWjxq8ajFoxYTBgBAMAZN0oJkRQAAAABJRU5ErkJggg==",
+              "width": 40
+            },
+            "intensity": 60,
+            "preset": "fine-noise",
+            "scale": 2,
+            "type": "texture"
+          }
+        ]
+      }
+    },
+    {
+      "id": "word",
+      "type": "text",
+      "position": [
+        6.25,
+        66.6667
+      ],
+      "name": "Word",
+      "content": {
+        "es": "Fuente"
+      },
+      "style": {
+        "width": "87.5cqw",
+        "height": "21.25cqw",
+        "fontSize": "17.5cqw",
+        "fillColor": "#a78bfa",
+        "fontFamily": "Inter",
+        "fontWeight": "700",
+        "effects": [
+          {
+            "blend": "multiply",
+            "enabled": true,
+            "image": {
+              "height": 40,
+              "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAATElEQVR42mP8fzGNgVzwoYyTbL1MDAMERi0etXjU4lGLRy0etXjU4lGL6Q9Y2FmtyNb8c0f8aFCPWjxq8ajFoxaPWjxq8ajFoxYTBgBAMAZN0oJkRQAAAABJRU5ErkJggg==",
+              "width": 40
+            },
+            "intensity": 100,
+            "preset": "fine-noise",
+            "type": "texture"
+          }
+        ]
+      }
+    }
+  ]
+}

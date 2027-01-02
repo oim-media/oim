@@ -1270,7 +1270,7 @@ object OimBinaryCodec {
             svgPath = svgPaths.firstOrNull()?.d
             // One path with no colour of its own is the layer's outline, painted with the layer's fills and
             // strokes like a preset (core geometryOutline); only a drawing of coloured paths paints itself.
-            if (svgPaths.size == 1 && svgPaths[0].fill == null && svgPaths[0].stroke == null) svgPaths.clear()
+            if (svgPaths.size == 1 && svgPaths[0].fill == null && svgPaths[0].stroke == null && svgPaths[0].fillGradient == null) svgPaths.clear()
         }
 
         // A mask's outline is a clip, not a stroke: it is never trimmed (as the web and Flutter).
@@ -2327,12 +2327,13 @@ internal fun pathGradient(g: org.json.JSONObject?): media.oim.sdk.model.OimPathG
     val list = (0 until stops.length()).mapNotNull { i ->
         val s = stops.optJSONObject(i) ?: return@mapNotNull null
         val o = s.optDouble("offset", 0.0).toFloat()
-        (if (o.isNaN()) 0f else o.coerceIn(0f, 1f)) to s.optString("color", "#000000")
-    }.sortedBy { it.first }.let { if (it.size == 1) it + (1f to it[0].second) else it }
+        val alpha = s.optDouble("opacity", 1.0).toFloat()
+        Triple(if (o.isNaN()) 0f else o.coerceIn(0f, 1f), s.optString("color", "#000000"), if (alpha.isNaN()) 1f else alpha.coerceIn(0f, 1f))
+    }.sortedBy { it.first }.let { if (it.size == 1) it + it[0].copy(first = 1f) else it }
     // Compose throws below two stops: one stop is padded to a flat gradient of its colour.
     if (list.isEmpty()) return null
     val linear = g.optString("type") != "radial"
     val defaults = if (linear) mapOf("x1" to 0f, "y1" to 0f, "x2" to 1f, "y2" to 0f) else mapOf("cx" to .5f, "cy" to .5f, "r" to .5f)
     val geo = defaults.mapValues { (k, v) -> g.optDouble(k, v.toDouble()).toFloat() }
-    return media.oim.sdk.model.OimPathGradient(linear, g.optString("units") == "userSpaceOnUse", geo, list)
+    return media.oim.sdk.model.OimPathGradient(linear, g.optString("units") == "userSpaceOnUse", geo, list.map { it.first to it.second }, list.map { it.third }.takeIf { all -> all.any { it < 1f } }.orEmpty())
 }

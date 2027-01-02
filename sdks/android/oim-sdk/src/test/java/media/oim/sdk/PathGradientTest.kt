@@ -26,6 +26,20 @@ class PathGradientTest {
     }
 
     @Test
+    fun aStopKeepsItsOpacityThroughTheSort() {
+        val g = pathGradient(JSONObject("""{"stops":[{"offset":1,"color":"#000","opacity":0.66},{"offset":0,"color":"#000","opacity":0}]}"""))!!
+        assertEquals(listOf(0f, 0.66f), g.opacities)
+        val brush = media.oim.sdk.ui.pathGradientBrush(g, androidx.compose.ui.geometry.Rect(0f, 0f, 10f, 10f), android.graphics.Matrix(), 1f, emptyMap())
+        val clear = androidx.compose.ui.graphics.Color.Transparent
+        val dark = androidx.compose.ui.graphics.Color.Black
+        val expected = androidx.compose.ui.graphics.Brush.linearGradient(
+            0f to clear, 1f to dark.copy(alpha = 0.66f),
+            start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(10f, 0f),
+        )
+        assertEquals(expected, brush)
+    }
+
+    @Test
     fun noStopsIsNoGradient() = assertNull(pathGradient(JSONObject("""{"type":"linear","stops":[]}""")))
 
     @Test

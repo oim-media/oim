@@ -3624,7 +3624,10 @@ internal fun pathGradientBrush(g: media.oim.sdk.model.OimPathGradient, bounds: a
         val p = floatArrayOf(x, y).also { matrix.mapPoints(it) }
         Offset(p[0], p[1])
     } else Offset(bounds.left + x * bounds.width, bounds.top + y * bounds.height)
-    val stops = g.stops.map { (o, c) -> o.coerceIn(0f, 1f) to parseOimColor(c, palette, Color.Black) }.toTypedArray()
+    val stops = g.stops.mapIndexed { i, (o, c) ->
+        val color = parseOimColor(c, palette, Color.Black)
+        o.coerceIn(0f, 1f) to color.copy(alpha = color.alpha * (g.opacities.getOrNull(i) ?: 1f))
+    }.toTypedArray()
     val k = g.geo
     return if (g.linear) {
         Brush.linearGradient(*stops, start = at(k.getValue("x1"), k.getValue("y1")), end = at(k.getValue("x2"), k.getValue("y2")))

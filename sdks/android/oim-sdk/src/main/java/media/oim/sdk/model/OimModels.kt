@@ -301,7 +301,9 @@ data class OimPathGradient(
     val linear: Boolean,
     val userSpace: Boolean,
     val geo: Map<String, Float>,
-    val stops: List<Pair<Float, String>>
+    val stops: List<Pair<Float, String>>,
+    /** `stop-opacity` of each stop, in the order of [stops]; empty when all are opaque. */
+    val opacities: List<Float> = emptyList()
 )
 
 /** The author's own picture as a texture: [src] is a `data:` URI, and one repeat measures [width] by [height] canvas units. */

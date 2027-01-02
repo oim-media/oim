@@ -166,10 +166,11 @@ describe("lottie ships apart from the player", () => {
   // 51 KB (18 Nov, phase 3 plan: measured + 1 KB): the scene paints every document and the
   // 1.x renderer is gone; 50.50 KB at that commit (the vite alias also missed the
   // scene/src/runtime path, which had inlined `upgrade` and the features).
-  it.skipIf(!hasBundle)("the player fits in 54 KB gzip", async () => {
+  // 55 KB (1 Jan 2027, approved by Josué): a texture takes the author's own picture; 54.65 KB at that commit.
+  it.skipIf(!hasBundle)("the player fits in 55 KB gzip", async () => {
     const { gzipSync } = await import("node:zlib");
     const kb = gzipSync(readFileSync(BUNDLE)).length / 1024;
-    expect(Math.round(kb)).toBeLessThanOrEqual(54);
+    expect(Math.round(kb)).toBeLessThanOrEqual(55);
   });
 
   it.skipIf(!hasBundle)("generative fills and pattern tiles ship apart, next to both player paths", () => {

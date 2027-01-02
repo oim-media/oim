@@ -82,6 +82,27 @@ describe("textureMaskOf", () => {
     expect(textureMaskOf({ type: "shape", box, geometry: path } as never)).toEqual({ type: "shape", width: 200, height: 300 });
   });
 
+  it("a photo goes by its own pixels; an opaque one that fills its box, and one that is not in the file, by the box", () => {
+    const png = "data:image/png;base64,aGk=";
+    const photo = (fit?: string) => ({ type: "image", box, image: { src: png, fit } }) as never;
+    expect(textureMaskOf(photo("contain"), png)).toEqual({ type: "image", width: 200, height: 300, image: png, fit: "contain" });
+    expect(textureMaskOf(photo(), "data:image/jpeg;base64,aGk=")).not.toHaveProperty("image");
+    expect(textureMaskOf(photo("contain"), "data:image/jpeg;base64,aGk=")).toHaveProperty("image");
+    expect(textureMaskOf(photo(), "https://example.com/a.png")).not.toHaveProperty("image");
+  });
+
+  it("the mask of a zoomed photo takes its crop, and the tile keeps its size", () => {
+    const el = document.createElement("div");
+    const image = "data:image/png;base64,aGk=";
+    applyTextureEffect(el, { kind: "texture", preset: "vintage-paper", image: { src: image, width: 10, height: 10 } }, { ...ctx(false), mask: { type: "image", image }, crop: { x: 20, y: 80, zoom: 2 } });
+    const overlay = el.querySelector<HTMLElement>(".oim-effect-texture")!;
+    const inner = overlay.firstElementChild as HTMLElement;
+    expect([overlay.style.transform, overlay.style.transformOrigin]).toEqual(["scale(2)", "20% 80%"]);
+    expect([inner.style.transform, inner.style.transformOrigin]).toEqual(["scale(0.5)", "20% 80%"]);
+    expect(overlay.style.backgroundImage).toBe("");
+    expect(inner.style.backgroundImage).toContain("url(");
+  });
+
   it("a preset goes by name, and a layer that is not a shape by its box", () => {
     expect(textureMaskOf({ type: "shape", box, geometry: { kind: "preset", name: "heart" } } as never)).toMatchObject({ geoShape: "heart" });
     expect(textureMaskOf({ type: "image", box } as never)).toEqual({ type: "image", width: 200, height: 300 });

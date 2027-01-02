@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## Unreleased
+
+- Player: the texture of a photo with transparent parts stays on the photo, as in the editor. It covered the whole box. Files do not need to be signed again.
+
 ## 1.54.0
 
 - Contract: a `texture` effect can carry the author's own picture (`image`), repeated over the layer instead of the preset. Layers that share it store it once (`shareTextureImages`). A reader that does not know it paints the preset. Painted by the web player; Android, Flutter and the native viewer paint the preset for now.

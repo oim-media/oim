@@ -153,6 +153,11 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   /** The effects the scene paints (blur, shadow, glow, backdrop); grain, texture and duotone wait for their own painter (see coverage). */
   // The layer's own filter, kept apart: liftShadow may move it to a wrapper.
   const effectFilter = new WeakMap<HTMLElement, string>();
+  /** A looping layer keeps its picture and its texture in every copy of its track (applyLoop), not on itself. */
+  const pictureHolders = (el: HTMLElement): HTMLElement[] => {
+    const track = el.querySelector<HTMLElement>(`:scope > .${TRACK_CLASS}`);
+    return track ? (Array.from(track.children) as HTMLElement[]) : [el];
+  };
   const applyEffects = (el: HTMLElement, layer: Layer) => {
     const style = effectsToStyle(layer.effects, {
       isText: layer.type === "text",
@@ -172,19 +177,21 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       if (!defs.querySelector(`#${id}`)) defs.appendChild(duotoneFilter(root.ownerDocument, id));
       el.style.backdropFilter = `url(#${id})`;
     }
-    el.querySelectorAll(":scope > .oim-effect-texture").forEach((node) => node.remove());
+    const holders = pictureHolders(el);
+    for (const holder of holders) holder.querySelectorAll(":scope > .oim-effect-texture").forEach((node) => node.remove());
     for (const def of style.defs) {
       if (def.kind === "grain") defineGrain(root, def.id, def.effect);
       else if (def.kind === "color-grade") defineGrade(root, def.id, def.values);
       else if (def.kind === "texture") {
         const color = def.effect.color === undefined ? undefined : colors.literal(def.effect.color);
-        applyTextureEffect(el, { ...def.effect, color }, {
+        for (const holder of holders) applyTextureEffect(holder, { ...def.effect, color }, {
           text: layer.type === "text",
           under: layer.fills?.[0],
           colors,
           lineHeight: resolveLineHeight({ lineHeight: layer.text?.lineHeight }),
           // A shape's grain stays inside its figure (core layerTextureMask), as in the editor.
-          mask: textureMaskOf(layer),
+          mask: textureMaskOf(layer, pictureOf(layer.image, lang)),
+          crop: layer.image?.crop,
           len,
         });
       }
@@ -216,7 +223,8 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     const isText = layer.type === "text";
     if (has("fills", "box")) applyFills(el, layer, { colors, isText, size: tileSize, len: canvasLen, width: layer.box.width, height: layer.box.height });
     if (has("opacity", "blend")) applyCompositing(el, layer);
-    if (has("effects")) applyEffects(el, layer);
+    // A photo's texture is cut to its pixels, and another language can bring another photo.
+    if (has("effects") || (layer.type === "image" && has("image") && layer.effects?.some((fx) => fx.kind === "texture"))) applyEffects(el, layer);
     if (layer.type === "text" && has("text")) {
       if (layer.text?.artistic) applyArtistic(el, layer, { lang, literal: colors.literal, fonts });
       else applyText(el, layer, { lang, canvasWidth: width, fonts });
@@ -233,9 +241,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     if (layer.type === "shape" && (figure || has("effects"))) liftShadow(el, effectFilter.get(el) ?? "");
     if (has("corners", "geometry")) applyCorners(el, layer, !!outline.round);
     if (layer.type === "image" && has("image")) {
-      // A looping layer keeps its picture in every copy of its track (applyLoop), not on itself.
-      const track = el.querySelector<HTMLElement>(`:scope > .${TRACK_CLASS}`);
-      const holders = track ? (Array.from(track.children) as HTMLElement[]) : [el];
+      const holders = pictureHolders(el);
       const picture = pictureOf(layer.image, lang);
       for (const holder of holders) {
         holder.querySelectorAll(":scope > img[data-oim-fill]").forEach((node) => node.remove());

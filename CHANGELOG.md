@@ -3,9 +3,13 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.54.2
 
 - Android, Flutter: a texture with the author's own picture is painted, as on the web. Its preset was painted instead.
+- Player: the texture of an SVG layer stays on its drawing, as in the editor. It covered the whole box. Files do not need to be signed again.
+- Player, Android: an SVG of one path painted with its own gradient is painted. It was left out. Files do not need to be signed again.
+- Android: the gradient of a path keeps the transparency of its stops.
+- Flutter: an SVG of one path with its own colour, such as an icon, is painted. It was left out.
 
 ## 1.54.1
 

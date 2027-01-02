@@ -262,7 +262,7 @@ packages:
       path: "../../sdks/flutter"
       relative: true
     source: path
-    version: "1.54.3"
+    version: "1.54.4"
   path:
     dependency: transitive
     description:

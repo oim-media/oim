@@ -199,6 +199,16 @@ export const effectSchema = z.discriminatedUnion("kind", [
       blend: z.string().max(32).optional(),
       scale: z.number().optional(),
       color: color.optional(),
+      // The author's own picture, repeated instead of the preset: the preset is what
+      // a reader from before 1.54 paints. `width` and `height` are one repeat in canvas pixels.
+      image: z
+        .object({
+          src: z.union([z.string().min(1), z.object({ ref: id }).strict()]),
+          width: z.number().positive(),
+          height: z.number().positive(),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
 ]);

@@ -5,6 +5,8 @@ in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
 ## Unreleased
 
+- Contract: a `texture` effect can carry the author's own picture (`image`), repeated over the layer instead of the preset. Layers that share it store it once (`shareTextureImages`). A reader that does not know it paints the preset. Painted by the web player; Android, Flutter and the native viewer paint the preset for now.
+- Player: the texture of a heart, a star and other figures follows their outline. It was cut with another drawing of the same figure and left a strip bare. Files do not need to be signed again.
 - Player: the stroke of a layer with a picture is seen at its full width, as in the editor. The picture covered the half that falls inside the box. Files do not need to be signed again.
 - Player: a flipped photo in a frame, cropped away from its centre, fills its frame, as in the editor. It was mirrored about the crop point and left part of the frame empty. Files do not need to be signed again.
 - Android, Flutter: a text taller than its box overflows it above and below by the same, as on the web. Android pushed it down; Flutter cut the lines that did not fit.

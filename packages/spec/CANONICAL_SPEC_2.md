@@ -286,6 +286,16 @@ A **scalar** (a colour, or a length such as `text.font.size`, a stroke `width`, 
 | `color-grade` | `preset` (required, 1..64), `intensity` 0..100. Presets: `warm-vintage`, `cool-cinema`, `cyberpunk`, `monochrome-contrast`, `teal-orange`, `bleach-bypass`, `cross-process`, `sepia`. An unknown preset paints nothing. |
 | `texture` | `preset` (required, 1..64), `intensity` 0..100, `blend` (≤32), `scale`, `color`. Presets: `film-grain-35mm`, `fine-noise`, `dust-scratches`, `vintage-paper`, `rough-canvas`, `halftone-dots`, `scanlines`, `concentric-rings`. |
 
+A `texture` may carry the author's own picture: `image: { src, width, height }` (since 1.54.0). `src` is a PNG,
+JPEG or WebP as a `data:` URI, or `{ ref }`, the name of an image paint in `resources` (3.15), so that layers
+which share a picture store it once. A reader MUST NOT fetch any other `src`. `width` and `height` are the size of
+one repeat in canvas units, before `scale`. With a picture a reader:
+
+- paints it instead of `preset`, which stays as what an older reader, or one that cannot use the picture, paints;
+- starts the first repeat at the top left corner of the layer's box, and turns and scales it with the layer;
+- paints it only on the layer's own pixels: a figure's outline, the inside of the glyphs of a text;
+- uses `intensity` / 100 as its opacity (100 when absent) and `blend` (`multiply` when absent), and ignores `color`.
+
 Effects apply in array order to the whole layer.
 
 A `shadow` or a `glow` is cast by the pixels the layer paints, not by its box. On a `text` layer they are CSS
@@ -468,9 +478,9 @@ With no number for it and no `fallback`, the length is absent. The cases are in 
 ### 3.15. Resources
 
 `resources` maps a name to a paint. A `{ "ref": name }` in `canvas.fills`, a layer's `fills`, a stroke's `paint`
-or an image layer's `src` is replaced by that paint before painting (`resolveRefs`). A stroke whose ref is
-missing is dropped; an image layer whose ref is missing or is not an image paint loses its `image` block; a
-missing fill ref is dropped. A resource that points at another resource is followed at most four times.
+or an image layer's `src` is replaced by that paint before painting (`resolveRefs`), and so is the picture of a `texture` effect. A stroke whose ref is
+missing is dropped; an image layer whose ref is missing or is not an image paint loses its `image` block, and
+so does a texture, which then paints its `preset`; a missing fill ref is dropped. A resource that points at another resource is followed at most four times.
 
 ### 3.16. Fonts
 

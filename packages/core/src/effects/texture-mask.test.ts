@@ -6,6 +6,7 @@
 
 // A layer's texture goes on the layer's own pixels, not its box.
 import { describe, it, expect } from "vitest";
+import { presetPath } from "../preset-path.js";
 import { layerTextureMask } from "./texture-mask.js";
 
 describe("layerTextureMask", () => {
@@ -41,6 +42,12 @@ describe("layerTextureMask", () => {
     expect(svg).toContain('viewBox="0 0 200 100"');
     expect(svg).toMatch(/<path d="M/);
     expect(m.size).toBe("100% 100%");
+  });
+
+  // 1 Jan 2027: a picture over a heart left a strip of it bare; the mask was another drawing of a heart.
+  it.each(["heart", "star", "arch", "drop"])("a %s is masked by the very path it is drawn with", (geoShape) => {
+    const m = layerTextureMask({ type: "shape", geoShape, width: 300, height: 200 })!;
+    expect(decodeURIComponent(m.image)).toContain(`<path d="${presetPath(geoShape, 300, 200)!.d}"/>`);
   });
 
   it("a rectangle keeps its box, and a line or an unknown shape gets no mask", () => {

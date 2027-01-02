@@ -38,6 +38,8 @@ export interface OimTextureEffect {
   scale?: number; // 0.2..5.0, default 1.0
   color?: string; // Optional tint
   colorRole?: DynamicColorRole;
+  /** The author's own picture, repeated instead of the preset, and the size of one repeat in canvas pixels. */
+  image?: { src: string; width: number; height: number };
   enabled: boolean;
 }
 

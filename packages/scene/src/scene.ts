@@ -158,6 +158,10 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     const track = el.querySelector<HTMLElement>(`:scope > .${TRACK_CLASS}`);
     return track ? (Array.from(track.children) as HTMLElement[]) : [el];
   };
+  /** A texture goes over its own layer by order, not by z-index: with one, the texture of a covered layer came out over the layers on top of it. */
+  const raiseTextures = (el: HTMLElement) => {
+    for (const holder of pictureHolders(el)) holder.append(...holder.querySelectorAll(":scope > .oim-effect-texture"));
+  };
   const applyEffects = (el: HTMLElement, layer: Layer) => {
     const style = effectsToStyle(layer.effects, {
       isText: layer.type === "text",
@@ -258,6 +262,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       const data = _options.allowLottie ? lottieData(layer.lottie?.src) : undefined;
       if (data) lotties.set(layer.id, playLottie(el, data, { loop: layer.lottie?.loop ?? true, paused: () => paused }));
     }
+    raiseTextures(el);
   };
 
   // --- time: every animation is WAAPI or CSS, so play/pause reach them all and no frame loop is left running.
@@ -518,6 +523,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     bindAnimations(el, layer);
     // only groups have children, and a group is always sized
     for (const child of layer.children ?? []) place(child, el, layer.box as Frame);
+    if (layer.children?.length) raiseTextures(el);
     parent.appendChild(el.parentElement?.hasAttribute("data-oim-shadow-lift") ? el.parentElement : el);
   };
   // A cutout clips the layers before it in its parent (the canvas or its group), in that parent's own units.

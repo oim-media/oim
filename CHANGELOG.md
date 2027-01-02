@@ -3,6 +3,10 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
+## 1.54.4
+
+- Player: the texture of a layer stays under the layers on top of it. It was painted over them, so one cloth showed through another. Files do not need to be signed again.
+
 ## 1.54.3
 
 - Player: a layer whose look changes on hover, or whose animation starts on a press, reacts without carrying an action too. The pointer passed through it. Files do not need to be signed again.

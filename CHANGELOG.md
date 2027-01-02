@@ -3,7 +3,7 @@
 All packages share one version, equal to the contract version (`CONTRACT_VERSION`
 in `@oim-media/core`). A release tag `vX.Y.Z` publishes all of them.
 
-## Unreleased
+## 1.54.1
 
 - Player: the texture of a photo with transparent parts stays on the photo, as in the editor. It covered the whole box. Files do not need to be signed again.
 

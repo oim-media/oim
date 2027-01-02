@@ -40,13 +40,14 @@ const firstWords = (l: Layer, wordsOf: (l: Layer) => Words): Words => (l.text ? 
  * hides its layers, as on screen: an action all of them, a state's `visible` those that do not show themselves.
  * A layer a state fades out is silent too, unless it is pressed: it still takes the click.
  */
-function a11ySlots(layers: Layer[], mark: (id: string, name: string) => string | null | undefined, wordsOf: (l: Layer) => Words, up = { gone: false, unseen: false, faded: false }, out: object[] = []): object[] {
+function a11ySlots(layers: Layer[], mark: (id: string, name: string) => string | null | undefined, wordsOf: (l: Layer) => Words, out: object[] = [], upGone = false, upUnseen = false, upFaded = false): object[] {
   for (const l of layers) {
     const marked = (name: string) => mark(l.id, name) != null;
+    const seen = mark(l.id, 'seen');
     const isInteractive = !!l.interactions?.length || marked('press');
-    const gone = up.gone || marked('hidden');
-    const unseen = marked('seen') ? mark(l.id, 'seen') === 'false' : up.unseen;
-    const faded = up.faded || marked('faded');
+    const gone = upGone || marked('hidden');
+    const unseen = seen ? seen === 'false' : upUnseen;
+    const faded = upFaded || marked('faded');
     out.push({
       id: l.id,
       // A group is only a box, unless it is pressed: then it is a button named by its first words.
@@ -56,7 +57,7 @@ function a11ySlots(layers: Layer[], mark: (id: string, name: string) => string |
       isInteractive,
       style: { isVisible: !(gone || unseen || (faded && !isInteractive)), alt: l.a11y?.alt, decorative: l.a11y?.decorative, marks: (l.text as { marks?: unknown } | undefined)?.marks },
     });
-    if (l.children) a11ySlots(l.children, mark, wordsOf, { gone, unseen, faded }, out);
+    if (l.children) a11ySlots(l.children, mark, wordsOf, out, gone, unseen, faded);
   }
   return out;
 }
@@ -148,11 +149,15 @@ export class EngineShell {
     if (!box) {
       box = document.createElement('div');
       box.className = 'oim-a11y';
+      box.tabIndex = -1;
       box.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap';
       viewport.appendChild(box);
     }
-    // An action rebuilds the reading: the button that ran it keeps the focus.
-    const focused = this.host.shadowRoot?.activeElement?.id;
+    // An action rebuilds the reading: the button that ran it keeps the focus, or the one now in its place if it went.
+    // With nothing left to press, the reading itself keeps the place: Tab goes on from here, not from the top of the page.
+    const active = this.host.shadowRoot?.activeElement;
+    const at = [...box.querySelectorAll('button')].indexOf(active as HTMLButtonElement);
+    const buttons: HTMLElement[] = [];
     box.textContent = '';
     for (const n of nodes) {
       const el = document.createElement(n.type === 'text' ? 'p' : n.type === 'image' ? 'span' : 'button');
@@ -165,19 +170,21 @@ export class EngineShell {
       } else {
         el.setAttribute('type', 'button');
         el.id = n.slotId;
+        buttons.push(el);
         el.textContent = n.label;
         // Same action as clicking the painted layer: forward the click to it.
         const fire = () => nodeOf(n.slotId)?.click();
         el.onclick = fire;
         // preventDefault stops the browser's own synthetic click, so Enter fires once.
         el.onkeydown = (e) => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(); }
+          // A key held down does not go on pressing the button that took the focus.
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) fire(); }
         };
         // This box is clipped: the focus is shown on the painted layer.
         el.onfocus = el.onblur = (e) => { const p = nodeOf(n.slotId); if (p) p.style.outline = e.type === 'focus' ? '3px solid' : ''; };
       }
       box.appendChild(el);
-      if (el.id === focused) el.focus();
     }
+    if (at >= 0 || active === box) (buttons.find((b) => b.id === active!.id) ?? buttons[at] ?? buttons.pop() ?? box).focus();
   }
 }

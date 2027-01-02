@@ -33,6 +33,7 @@ import media.oim.sdk.ui.OimStatesController
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -456,6 +457,67 @@ class PageStatesTest {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         assertEquals(blue, at(20, 20))
+    }
+
+    /** `save` says what each test puts in it; [after] is what the second state adds. */
+    private fun words(text: String, after: String = "") = file(
+        """{"id":"label","type":"text","box":{"x":10,"y":10,"width":380,"height":60},"text":{"content":{"es":" ","en":"i"},"size":40},"fills":[{"kind":"color","value":"#000000"}]},
+        ${shape("write", 10, 200, 40, 40, more = ""","interactions":[{"on":"press","actions":[{"type":"setText","target":"label","value":"MMM"}]}]""")}""",
+        """{"initial":"off","list":{"off":{"on":{"flip":"on"}},"on":{"layers":{"label":{"text":$text}},"on":{"flip":"off"}$after}}}"""
+    )
+
+    /** How much of the label's row is not the background. */
+    private fun ink(): Int = frame().let { f -> (0 until 400).sumOf { x -> (10 until 70).count { y -> at(x, y, f) != white } } }
+
+    @Test
+    fun aStatesWordsShowWhileInItInTheLanguageOnScreen() {
+        show(words("""{"es":"M","en":"MMMMMM"}"""))
+        assertEquals(0, ink())
+        fire("flip")
+        compose.waitForIdle()
+        val one = ink()
+        assertTrue(one > 0)
+        compose.runOnUiThread { language = "en" }
+        compose.waitForIdle()
+        assertTrue("$one ${ink()}", ink() > one * 4)
+        compose.runOnUiThread { language = "es" }
+        fire("flip")
+        compose.waitForIdle()
+        assertEquals(0, ink())
+    }
+
+    @Test
+    fun whatAnActionWritesInAStateShowsOnceItIsLeft() {
+        show(words("\"M\""))
+        fire("flip")
+        compose.waitForIdle()
+        val one = ink()
+        tap(20, 220)
+        assertEquals(one, ink())
+        fire("flip")
+        compose.waitForIdle()
+        assertTrue(ink() > one * 2)
+    }
+
+    @Test
+    fun aTimedStateLeavesByItselfUnlessAnEventDoesFirst() {
+        show(words("\"M\"", ""","after":{"to":"off","seconds":2}"""), still = true)
+        compose.mainClock.autoAdvance = false
+        fire("flip")
+        compose.mainClock.advanceTimeBy(1500)
+        assertEquals(listOf("on"), seen)
+        compose.mainClock.advanceTimeBy(1000)
+        assertEquals(listOf("on", "off"), seen)
+        fire("flip")
+        compose.mainClock.advanceTimeBy(1500)
+        fire("flip")
+        fire("flip")
+        compose.mainClock.advanceTimeBy(1500)
+        assertEquals(listOf("on", "off", "on", "off", "on"), seen)
+        // Another file: the wait of the old one says nothing.
+        compose.runOnUiThread { asset = file(knob, toggle("{}")) }
+        compose.mainClock.advanceTimeBy(4000)
+        assertEquals(5, seen.size)
     }
 
     @Test

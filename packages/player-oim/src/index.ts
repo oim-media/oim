@@ -263,7 +263,8 @@ OimPlayerElement._moveTo = function (this: any, state: string) {
   if (this._activityState === state) return;
   this._activityState = state;
 
-  if (state === 'dormant') return;   // nothing to build or stop
+  // Nothing to build; one already built stops, since a jump (a link, the End key) goes from view to far with no step between.
+  if (state === 'dormant' && !this._engine) return;
   if (!this._engine) this._initPlayer();
   if (state === 'active') this.play();
   else this.pause();

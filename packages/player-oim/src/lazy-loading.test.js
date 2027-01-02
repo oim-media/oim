@@ -126,6 +126,16 @@ describe("the activity state contract", () => {
     expect(el._engine).toBeTruthy();
   });
 
+  it("a jump far from a playing one pauses it", async () => {
+    window.IntersectionObserver = OBSERVER;
+    const el = mount();
+    await new Promise((r) => setTimeout(r, 150));
+    expect(el.classList.contains("oim-player-paused")).toBe(false);
+    el._isVisible = el._isNear = false;
+    el._decide();
+    expect(el.classList.contains("oim-player-paused")).toBe(true);
+  });
+
   it("disconnecting it leaves no mousemove listener on window", async () => {
     // The retired pointer-parallax controller added one to `window` in its constructor and only
     // removes it in `destroy()`. Measured in the browser: 12 players, 1 visible,

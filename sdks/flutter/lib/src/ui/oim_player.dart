@@ -154,6 +154,12 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
             vsync: this,
             still: () => widget.disableAnimations || (MediaQuery.maybeDisableAnimationsOf(context) ?? false),
             onState: (name) => widget.onState?.call(name),
+            awake: () {
+              final life = WidgetsBinding.instance.lifecycleState;
+              // Its replacement (getValuesNotifier) needs a newer Flutter than this package asks for.
+              // ignore: deprecated_member_use
+              return TickerMode.getNotifier(context).value && (life == null || life == AppLifecycleState.resumed || life == AppLifecycleState.inactive);
+            },
           );
   }
 
@@ -594,7 +600,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     return _opacityOf(style);
   }
 
-  /// [raw] with the opacity and the fill of its state.
+  /// [raw] with the opacity, the fill and the words of its state.
   Map<String, dynamic> _stated(Map<String, dynamic> raw, StatedLayer state, StateLook look, OimPalette? palette) {
     final style = {...?(raw['style'] as Map<String, dynamic>?)};
     if (state.touched.contains('opacity')) {
@@ -621,7 +627,9 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
       style['svgRawXml'] = pathsToSvg(style['drawing'] as Map,
           fill: 'rgba(${b(c.r)},${b(c.g)},${b(c.b)},${c.a})', stroke: style['strokeColor']?.toString() ?? fill);
     }
-    return {...raw, 'style': style};
+    final words = look.text != null && (text || type == 'artistic-text');
+    // `stateWords`: they go over the ones an action wrote, which show once the state is left.
+    return {...raw, 'style': style, if (words) 'content': look.text, if (words) 'stateWords': true};
   }
 
   Widget? _paintSlotEntry(
@@ -997,7 +1005,7 @@ class _OimPlayerState extends State<OimPlayer> with TickerProviderStateMixin {
     double containerWidth,
     double containerHeight,
   ) {
-    String text = _texts[slot['id']?.toString()] ?? resolveContent(slot['content'], language);
+    String text = (slot['stateWords'] == true ? null : _texts[slot['id']?.toString()]) ?? resolveContent(slot['content'], language);
 
     // CSS text-transform: applied to the painted text, after the mark tags are read.
     String tx(String s) => switch (style['textTransform']) { 'uppercase' => s.toUpperCase(), 'lowercase' => s.toLowerCase(), _ => s };

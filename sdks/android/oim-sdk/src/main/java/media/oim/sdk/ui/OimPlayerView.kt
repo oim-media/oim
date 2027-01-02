@@ -320,7 +320,7 @@ fun OimPlayerView(
         statesController?.run = pageStates
         onDispose { if (statesController?.run === pageStates) statesController?.run = null }
     }
-    DisposableEffect(pageStates) { onDispose { pageStates?.alive = false } }
+    DisposableEffect(pageStates) { onDispose { pageStates?.stop() } }
 
     // Zoom & pan state
     val zoom = zoomState ?: rememberOimZoomState(asset.sourceLabel)
@@ -543,8 +543,10 @@ fun OimPlayerView(
                         val effectiveVisible = layer.isShown(visibilityOverrides)
                         val overrideText = textOverrides[layer.id]
                             ?: layer.name?.let { textOverrides[it] }
-                        val resolvedText = overrideText ?: OimCanonicalizerAndVerifier.resolveContent(
-                            content = layer.content,
+                        // The state's words go over the action's, which show once the state is left.
+                        val stateWords = if (layer.hasWords) pageStates?.words(layer.id) else null
+                        val resolvedText = overrideText.takeIf { stateWords == null } ?: OimCanonicalizerAndVerifier.resolveContent(
+                            content = stateWords ?: layer.content,
                             requestedLang = language,
                             defaultLang = doc.defaultLanguage
                         ).text
@@ -700,7 +702,7 @@ fun OimPlayerView(
                                                 // One button for the whole group: its box. Its children only pass on the tap.
                                                 else if (pressId != layer.id) Modifier.pointerInput(pageStates, pressId) { detectTapGestures { pageStates?.fire("press", pressId) } }
                                                 else Modifier
-                                                    .then(if (layer.isGroupBox) Modifier.semantics { contentDescription = groupLabel(doc, layer.id, language) } else Modifier)
+                                                    .then(if (layer.isGroupBox) Modifier.semantics { contentDescription = groupLabel(doc, layer.id, language, pageStates) } else Modifier)
                                                     .clickable(interactionSource = null, indication = null, role = Role.Button) { pageStates?.fire("press", pressId) }
                                             )
                                             .then(with(OimTextures) {
@@ -3582,11 +3584,13 @@ internal fun OimLayer.isShown(overrides: Map<String, Boolean>): Boolean =
     (overrides[id] ?: name?.let { overrides[it] } ?: style.isVisible) &&
         groups.all { g -> overrides[g.id] ?: g.name?.let { overrides[it] } ?: g.visible }
 
+private val OimLayer.hasWords get() = kind == OimLayerKind.TEXT || kind == OimLayerKind.ARTISTIC_TEXT
+
 /** What a pressable group is called: its children's alternative text, or their text. */
-private fun groupLabel(doc: media.oim.sdk.model.OimDocument, id: String, language: String): String =
+private fun groupLabel(doc: media.oim.sdk.model.OimDocument, id: String, language: String, states: PageStatesRun?): String =
     doc.layers.filter { l -> !l.style.decorative && l.showsIn(language) && l.groups.any { it.id == id } }.map { l ->
         fun text(of: Map<String, String>) = OimCanonicalizerAndVerifier.resolveContent(of, language, doc.defaultLanguage).text
-        text(l.style.alt).ifBlank { if (l.kind == OimLayerKind.TEXT || l.kind == OimLayerKind.ARTISTIC_TEXT) text(l.content) else "" }
+        text(l.style.alt).ifBlank { if (l.hasWords) text(states?.words(l.id) ?: l.content) else "" }
     }.filter { it.isNotBlank() }.joinToString(" ")
 
 /** Whether a layer, and every group around it, is for [language]. */

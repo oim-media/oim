@@ -858,9 +858,20 @@ Experimental: it may change or go away. A document that uses it lists `"oim:stat
 | `transition` | `{ duration?, easing? }` | Default tween: seconds (0–2, default 0.3) and a CSS easing (default `ease-out`). |
 | `list` | `{ [name]: State }` | 1–8 states. |
 
-A `State` has `layers` (up to 32: layer id → `{ x?, y?, scale?, rotation?, opacity?, fill?, visible? }`; `x`/`y` are canvas units from the layer's own place), `on` (up to 16: event → state name, or `{ to, duration?, easing? }`) and `loop` (a layer whose `repeat: "forever"` track runs only while in this state).
+A `State` has `layers` (up to 32: layer id → `{ x?, y?, scale?, rotation?, opacity?, fill?, visible?, text? }`; `x`/`y` are canvas units from the layer's own place), `on` (up to 16: event → state name, or `{ to, duration?, easing? }`) `loop` (a layer whose `repeat: "forever"` track runs only while in this state) and `after` (`{ to, seconds? }`).
+
+`text`: the words a text layer shows while in the state, one string for every language or one per language (up to 2000 characters each). They keep the layer's typography. Leaving the state brings back the layer's own words; what a `setText` action writes during the state goes to the layer's own words, so it shows once the state is left.
+
+`after`: the state leaves by itself to `to` after `seconds` (1–60, default 4), with the default tween. Any event that changes the state cancels the wait. The clock stops while the work is paused, off screen or in a hidden tab, and goes on from there. The initial state has no `after`, and a chain of timed states ends in one that stays: a circle makes the block invalid. With reduced motion it still leaves, with no tween.
+
+```json
+"saved": {
+  "layers": { "label": { "text": { "en": "Saved", "es": "Guardado" } } },
+  "after": { "to": "idle", "seconds": 4 }
+}
+```
 
 Events: `press`, `hover`, `leave`, the same with `@<layerId>` to name one layer (it wins over the bare event for that layer), or a named event `[a-z0-9-]{1,32}` fired by the host (`player.fire(name)`) or by an interaction action `{ type: "fire", target: <the layer>, value: <name> }`.
 
-Behaviour: a transition tweens the changed properties once and holds the destination. An event during a transition starts the next one from the current values; events are not queued. Under reduced motion or `disable-animations` the state changes with no tween. A reader runs states only when actions are allowed: with `disable-actions` it loads nothing and shows the initial state. An invalid block is ignored as a whole. A pressable layer is focusable and Enter or Space press it. The player reports each state entered with the `oim:state` event (`detail.state`).
+Behaviour: a transition tweens the changed properties once and holds the destination. An event during a transition starts the next one from the current values; events are not queued. Under reduced motion or `disable-animations` the state changes with no tween. A reader runs states only when actions are allowed: with `disable-actions` it loads nothing and shows the initial state. An invalid block is ignored as a whole; since 1.55.0 a key the reader does not know is ignored and the rest of the block works (before, it made the block invalid, so a work that uses `text` or `after` stays in its initial look in an older reader). A touch is not a hover: `hover` and `leave` are for a mouse or a stylus. A pressable layer is focusable and Enter or Space press it. The player reports each state entered with the `oim:state` event (`detail.state`).
 

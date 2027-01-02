@@ -9,7 +9,8 @@
 // tweens. A transition plays once and holds the end; an event mid-transition starts from
 // where things are (commit the running value, cancel, animate on); nothing is queued.
 
-import { resolveEvent, stateProps, type OimStates, type StateProps } from "../../../core/src/v2/states.js";
+import { DEFAULT_AFTER, resolveEvent, resolveTarget, stateProps, type OimStates, type Resolved, type StateProps } from "../../../core/src/v2/states.js";
+import { isTouch } from "./interactions.js";
 
 export interface StatesHost {
   elementOf(id: string): HTMLElement | null;
@@ -19,11 +20,16 @@ export interface StatesHost {
   kindOf(id: string): string | undefined;
   /** Reduced motion or disable-animations: states jump, no tween. */
   still: boolean;
+  /** The words a text layer shows while in a state; undefined gives back its own. */
+  setText?(id: string, text: StateProps["text"]): void;
   onState?(name: string): void;
 }
 export interface StatesRun {
   fire(event: string, layerId?: string): void;
   current(): string;
+  /** Stops and resumes the clock of a state that leaves by itself. */
+  pause(): void;
+  play(): void;
   destroy(): void;
 }
 
@@ -76,6 +82,7 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
   }
 
   const tween = (el: Element, to: Keyframe, duration: number, easing: string) => {
+    if (!Object.keys(to).length) return;
     const prev = running.get(el);
     if (prev) commit(prev);
     if (host.still || duration === 0) { Object.assign((el as HTMLElement).style, to); running.delete(el); return; }
@@ -95,6 +102,7 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
       const base = bases.get(id);
       if (!el || !base) continue;
       const props = layers[id] ?? {};
+      if (keys.has("text")) host.setText?.(id, props.text);
       const to = css(props, keys, base, host.kindOf(id), host.len);
       const paths = shapes.get(id);
       if (paths) {
@@ -106,14 +114,38 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
     }
   };
 
-  const fire = (event: string, layerId?: string) => {
-    const r = resolveEvent(states, current, event, layerId);
-    if (!r || r.to === current) return;
+  // The wait of a timed state: what is left of it, and the timer while it runs.
+  let left = 0;
+  let since = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let held = false;
+  const stop = () => {
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    timer = undefined;
+    left = Math.max(1, left - (performance.now() - since));
+  };
+  const wait = () => {
+    if (held || !left || timer !== undefined) return;
+    since = performance.now();
+    timer = setTimeout(() => { timer = undefined; go(resolveTarget(states, { to: states.list[current].after!.to })); }, left);
+  };
+
+  const go = (r: Resolved) => {
+    stop();
     loops(current, false);
     current = r.to;
     apply(current, r.duration, r.easing);
     loops(current, true);
+    const after = states.list[current].after;
+    left = after ? (after.seconds ?? DEFAULT_AFTER) * 1000 : 0;
+    wait();
     host.onState?.(current);
+  };
+
+  const fire = (event: string, layerId?: string) => {
+    const r = resolveEvent(states, current, event, layerId);
+    if (r && r.to !== current) go(r);
   };
 
   // The layers named in events (`press@id`), or every layer the states move for a bare `press`.
@@ -131,7 +163,7 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
     if (!el) continue;
     el.style.pointerEvents = "auto";
     for (const ev of events) {
-      const h = (e: Event) => { if (handled.has(e)) return; handled.add(e); fire(ev, id); };
+      const h = (e: Event) => { if (handled.has(e) || (ev !== "press" && isTouch(e))) return; handled.add(e); fire(ev, id); };
       el.addEventListener(POINTER[ev], h);
       listeners.push(() => el.removeEventListener(POINTER[ev], h));
     }
@@ -153,7 +185,11 @@ export function bindStates(states: OimStates, host: StatesHost): StatesRun {
   return {
     fire,
     current: () => current,
+    pause() { held = true; stop(); },
+    play() { held = false; wait(); },
     destroy() {
+      held = true;
+      stop();
       listeners.splice(0).forEach((off) => off());
       running.forEach((a) => a.cancel());
       running.clear();

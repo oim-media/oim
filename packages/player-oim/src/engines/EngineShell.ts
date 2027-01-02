@@ -32,10 +32,11 @@ export function getTouchDistance(touches: TouchList): number {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-const firstText = (l: Layer): Layer['text'] => l.text ?? l.children?.map(firstText).find(Boolean);
+type Words = Record<string, string> | undefined;
+const firstWords = (l: Layer, wordsOf: (l: Layer) => Words): Words => (l.text ? wordsOf(l) : l.children?.map((c) => firstWords(c, wordsOf)).find(Boolean));
 
 /** A 2.0 layer as the screen-reader reading takes it: its box's corner, its words, its alt. */
-function a11ySlots(layers: Layer[], marked: (id: string, mark: string) => boolean, out: object[] = []): object[] {
+function a11ySlots(layers: Layer[], marked: (id: string, mark: string) => boolean, wordsOf: (l: Layer) => Words, out: object[] = []): object[] {
   for (const l of layers) {
     const isInteractive = !!l.interactions?.length || marked(l.id, 'press');
     out.push({
@@ -43,11 +44,11 @@ function a11ySlots(layers: Layer[], marked: (id: string, mark: string) => boolea
       // A group is only a box, unless it is pressed: then it is a button named by its first words.
       type: isInteractive && l.children ? 'text' : l.type,
       position: [l.box?.x ?? 0, l.box?.y ?? 0],
-      content: (isInteractive ? firstText(l) : l.text)?.content,
+      content: isInteractive ? firstWords(l, wordsOf) : wordsOf(l),
       isInteractive,
       style: { isVisible: !marked(l.id, 'hidden'), alt: l.a11y?.alt, decorative: l.a11y?.decorative, marks: (l.text as { marks?: unknown } | undefined)?.marks },
     });
-    if (l.children) a11ySlots(l.children, marked, out);
+    if (l.children) a11ySlots(l.children, marked, wordsOf, out);
   }
   return out;
 }
@@ -97,16 +98,6 @@ export class EngineShell {
   align!: 'center' | 'top' | 'bottom';
   _deviceProfile!: DeviceProfile;
 
-  /**
-   * A player its page asked to keep still: animations off AND the element says
-   * so (`disable-animations`, or `mode="image"`). play() then starts nothing.
-   */
-  _isStill(): boolean {
-    const host = this.host as any;
-    if (!this.disableAnimations || !host || typeof host.getAttribute !== 'function') return false;
-    const attr = host.getAttribute('disable-animations');
-    return (attr !== null && attr !== 'false') || host.getAttribute('mode') === 'image';
-  }
 
   _isLowTierOrMobile(): boolean {
     const host = this.host as any;
@@ -116,6 +107,11 @@ export class EngineShell {
       if (attrTier === 'high') return false;
     }
     return this._deviceProfile.isMobile || this._deviceProfile.tier === 'low';
+  }
+
+  /** The words a layer shows now, when something changed them. */
+  _wordsOf(_id: string): Words {
+    return undefined;
   }
 
   _prefersLessMotion(): boolean {
@@ -136,7 +132,7 @@ export class EngineShell {
     const overlay = this._overlay;
     const nodeOf = (id: string) => overlay?.querySelector('[data-oim-id="' + CSS.escape(id) + '"]') as HTMLElement | null;
     const marked = (id: string, mark: string) => !!nodeOf(id)?.hasAttribute('data-oim-' + mark);
-    const nodes = a11yNodes(a11ySlots(doc.layers, marked) as never, this.lang, principal, !this.disableActions);
+    const nodes = a11yNodes(a11ySlots(doc.layers, marked, (l) => this._wordsOf(l.id) ?? l.text?.content) as never, this.lang, principal, !this.disableActions);
     if (overlay) overlay.setAttribute('aria-hidden', 'true');
     viewport.setAttribute('role', 'figure');
     viewport.setAttribute('aria-label', artworkLabel(doc as { description?: Record<string, string> }, nodes, this.lang, principal));

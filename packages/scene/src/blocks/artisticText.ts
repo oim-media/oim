@@ -15,6 +15,7 @@ import { calculateTextCurvePath, artisticTextLines } from '../../../core/src/art
 // copy lightened the colour while the editor darkened it.
 import { calculate3DExtrusionLayers, type ExtrusionStep } from '../../../core/src/artisticTextExtrusion.js';
 import { resolveLineHeight } from '../../../core/src/typography.js';
+import { paintGradient } from '../../../core/src/v2/gradient-presets.js';
 export { calculateTextCurvePath };
 
 export interface ArtisticTextRenderModel {
@@ -187,36 +188,12 @@ export function generateArtisticTextSvgString(
   const pathId = escapeAttr(`curve-path-${id}`);
   const gradId = escapeAttr(`artistic-grad-${id}`);
 
-  let frontFill = model.fillColor;
-  let gradientSvg = "";
-
-  if (model.textGradientType === "sunset-gold") {
-    frontFill = `url(#${gradId})`;
-    gradientSvg = `
-      <linearGradient id="${gradId}" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#FDE047" />
-        <stop offset="50%" stop-color="#F97316" />
-        <stop offset="100%" stop-color="#BE185D" />
-      </linearGradient>`;
-  } else if (model.textGradientType === "metallic-chrome") {
-    frontFill = `url(#${gradId})`;
-    gradientSvg = `
-      <linearGradient id="${gradId}" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#FFFFFF" />
-        <stop offset="35%" stop-color="#E2E8F0" />
-        <stop offset="50%" stop-color="#64748B" />
-        <stop offset="51%" stop-color="#0F172A" />
-        <stop offset="75%" stop-color="#94A3B8" />
-        <stop offset="100%" stop-color="#FFFFFF" />
-      </linearGradient>`;
-  } else if (model.textGradientType === "neon-glow") {
-    frontFill = `url(#${gradId})`;
-    gradientSvg = `
-      <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#67E8F9" />
-        <stop offset="100%" stop-color="#A5F3FC" />
-      </linearGradient>`;
-  }
+  // The same presets any gradient paint can name.
+  const gradient = paintGradient({ preset: model.textGradientType });
+  const frontFill = gradient ? `url(#${gradId})` : model.fillColor;
+  const gradientSvg = gradient
+    ? `<linearGradient id="${gradId}" x1="0%" y1="0%" ${gradient.angle === 90 ? 'x2="100%" y2="0%"' : 'x2="0%" y2="100%"'}>${gradient.stops.map((stop) => `<stop offset="${(stop.at ?? 0) * 100}%" stop-color="${stop.color}" />`).join("")}</linearGradient>`
+    : "";
 
   const fontFamily = `${escapeAttr(model.fontFamily)}, sans-serif`;
   const fontWeight = model.bold ? "bold" : "normal";

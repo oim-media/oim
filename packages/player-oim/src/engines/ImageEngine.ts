@@ -110,7 +110,11 @@ export class ImageEngine extends EngineShell {
         disableActions: this.disableActions,
         disableAnimations: this.disableAnimations,
         registerFonts: false,
-        onState: (state) => this.host.dispatchEvent(new CustomEvent('oim:state', { detail: { state } })),
+        onState: (state) => {
+          // A state can change the words: the reading says the ones on screen.
+          this._buildA11y();
+          this.host.dispatchEvent(new CustomEvent('oim:state', { detail: { state } }));
+        },
         onStatesReady: () => this._buildA11y(),
         onAction: ({ source, trigger, actions }) => {
           // The detail carries only identifiers the author put in the file; preventDefault() vetoes the local effect.
@@ -158,9 +162,13 @@ export class ImageEngine extends EngineShell {
     this.host.dispatchEvent(new CustomEvent('oim:langchange', { detail: { lang } }));
   }
 
+  override _wordsOf(id: string) {
+    return this._scene?.wordsOf(id);
+  }
+
   play(): void {
     this._paused = false;
-    if (!this._isStill()) this._scene?.play();
+    this._scene?.play();
   }
 
   pause(): void {

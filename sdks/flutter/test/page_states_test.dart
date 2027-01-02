@@ -325,6 +325,80 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  Uint8List words(Object text, {Object? after}) => _oim({
+        'oim': '2.0.0', 'canvas': {'width': 400, 'height': 300}, 'languages': ['en', 'es'], //
+        'layers': [
+          {'id': 'label', 'type': 'text', 'box': {'x': 0, 'y': 0, 'width': 200, 'height': 40}, 'text': {'content': {'en': 'Save', 'es': 'Guardar'}}},
+          _shape('write', 200, 200, 80, 40, more: {
+            'interactions': [{'on': 'press', 'actions': [{'type': 'setText', 'target': 'label', 'value': 'Retry'}]}],
+          }),
+        ],
+        'extensionsUsed': ['oim:states'],
+        'extensions': {'oim:states': {'initial': 'off', 'list': {
+          'off': {'on': {'flip': 'on'}},
+          'on': {'layers': {'label': {'text': text}}, 'on': {'flip': 'off'}, if (after != null) 'after': after},
+        }}},
+      });
+
+  testWidgets("a state's words show while in it, in the language on screen", (t) async {
+    final c = OimStatesController(), file = words({'en': 'Saved', 'es': 'Guardado'});
+    await t.pumpWidget(_player(file, controller: c, language: 'en'));
+    expect(find.text('Save'), findsOneWidget);
+    c.fire('flip');
+    await t.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    await t.pumpWidget(_player(file, controller: c, language: 'es'));
+    await t.pumpAndSettle();
+    expect(find.text('Guardado'), findsOneWidget);
+    c.fire('flip');
+    await t.pumpAndSettle();
+    expect(find.text('Guardar'), findsOneWidget);
+  });
+
+  testWidgets('what an action writes in a state shows once it is left', (t) async {
+    final c = OimStatesController();
+    await t.pumpWidget(_player(words('OK'), controller: c, language: 'en'));
+    c.fire('flip');
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(480, 440));
+    await t.pumpAndSettle();
+    expect(find.text('OK'), findsOneWidget);
+    c.fire('flip');
+    await t.pumpAndSettle();
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('a timed state leaves by itself, and waits in the background', (t) async {
+    final c = OimStatesController();
+    final seen = <String>[];
+    await t.pumpWidget(_player(words('OK', after: {'to': 'off', 'seconds': 2}), controller: c, onState: seen.add, still: true, language: 'en'));
+    c.fire('flip');
+    await t.pump(const Duration(milliseconds: 1900));
+    expect(seen, ['on']);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(seen, ['on', 'off']);
+    c.fire('flip');
+    await t.pump(const Duration(seconds: 1));
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      t.binding.handleAppLifecycleStateChanged(s);
+    }
+    await t.pump(const Duration(seconds: 30));
+    expect(seen, ['on', 'off', 'on']);
+    for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      t.binding.handleAppLifecycleStateChanged(s);
+    }
+    await t.pump(const Duration(seconds: 1));
+    expect(seen, ['on', 'off', 'on', 'off']);
+    // An event that changes the state cancels the wait.
+    c.fire('flip');
+    await t.pump(const Duration(milliseconds: 1500));
+    c.fire('flip');
+    c.fire('flip');
+    await t.pump(const Duration(milliseconds: 1500));
+    expect(seen.last, 'on');
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a pressable layer is a button', (t) async {
     final semantics = t.ensureSemantics();
     final seen = <String>[];

@@ -29,14 +29,14 @@ import { applyGlitchText, applyTypewriterText, applyWaveText, type TimedTextAnim
 import { buildWaveKeyframesCss } from "./blocks/waveText.js";
 import { applyEntrance, ENTRANCE_MS, entranceFrames } from "./blocks/presets.js";
 import type { EntranceEffect } from "../../core/src/text-effects.js";
-import { bindInteractions, resolveActions, type StateAction } from "./blocks/interactions.js";
+import { bindInteractions, onHover, resolveActions, type StateAction } from "./blocks/interactions.js";
 import { applyLoop } from "./blocks/motion.js";
 import { prefersReducedMotion } from "./runtime/device-tier.js";
 import { TRACK_CLASS } from "../../core/src/parallaxCss.js";
 import { REVEAL_DEFAULT, revealFrames } from "../../core/src/reveal.js";
 import { unsupportedUse } from "./coverage.js";
 import { resolveLengthBindings } from "../../core/src/v2/length-bindings.js";
-import { readStates } from "../../core/src/v2/states.js";
+import { readStates, type StateProps } from "../../core/src/v2/states.js";
 import type { StatesRun } from "./blocks/states.js";
 
 export type SceneOptions = {
@@ -72,6 +72,8 @@ export type Scene = {
   seek(t: number): void;
   /** How far, in ms, the scene's load and loop animations have played. */
   time(): number;
+  /** The words a text layer shows now, by language: its own, or what an action or a state put there. */
+  wordsOf(id: string): Record<string, string> | undefined;
   /** Fires a named event of the experimental oim:states; nothing until they load, or without them. */
   fire(event: string): void;
   destroy(): void;
@@ -222,6 +224,13 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     el.style.display = "none";
   };
   const show = (el: HTMLElement) => { if (el.style.display === "none") el.style.display = shownDisplay.get(el) ?? ""; };
+  // The words a page state puts on a text, over its own: leaving the state shows the own ones, as an action may have left them.
+  const stateTexts = new Map<string, NonNullable<StateProps["text"]>>();
+  const worded = (layer: Layer): Layer => {
+    const words = stateTexts.get(layer.id);
+    if (words === undefined || !layer.text) return layer;
+    return { ...layer, text: { ...layer.text, content: typeof words === "string" ? { [lang]: words } : words } } as Layer;
+  };
   const paintBlocks = (el: HTMLElement, layer: Layer, only?: ReadonlySet<string>) => {
     const has = (...keys: string[]) => !only || keys.some((k) => only.has(k));
     const isText = layer.type === "text";
@@ -230,8 +239,9 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     // A photo's texture is cut to its pixels, and another language can bring another photo.
     if (has("effects") || (layer.type === "image" && has("image") && layer.effects?.some((fx) => fx.kind === "texture"))) applyEffects(el, layer);
     if (layer.type === "text" && has("text")) {
-      if (layer.text?.artistic) applyArtistic(el, layer, { lang, literal: colors.literal, fonts });
-      else applyText(el, layer, { lang, canvasWidth: width, fonts });
+      const shown = worded(layer);
+      if (layer.text?.artistic) applyArtistic(el, shown, { lang, literal: colors.literal, fonts });
+      else applyText(el, shown, { lang, canvasWidth: width, fonts });
     }
     if (has("visible", "text", "languages")) {
       const hidden = layer.visible === false || !inLanguage(layer);
@@ -268,6 +278,8 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
   // --- time: every animation is WAAPI or CSS, so play/pause reach them all and no frame loop is left running.
   const still = !!_options.disableAnimations;
   let paused = still || !!_options.paused;
+  // The host's own pause: a still scene never plays, but a timed state in it still leaves.
+  let held = !!_options.paused;
   // A CSS animation (a moving pattern, an infinite layer) starts once its element is shown, so there is
   // nothing to pause yet: the player's style sheet leaves a still scene without any.
   if (still) root.className += " oim-still";
@@ -346,7 +358,8 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
    */
   const textAnimationsOf = (layer: Layer) =>
     still ? [] : animationsOf(layer, "load").filter((a) => isTimedText(a) || isEntrance(a));
-  const bindTextAnimations = (el: HTMLElement, layer: Layer) => {
+  /** `again`: new words on a text already on screen, which do not wait the delay of the load. */
+  const bindTextAnimations = (el: HTMLElement, layer: Layer, again = false) => {
     for (const run of timersOf.get(el) ?? []) {
       run.stop();
       timers.splice(timers.indexOf(run), 1);
@@ -361,7 +374,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
         el.replaceChildren(body);
         const p = a.params ?? {};
         const num = (k: string) => (typeof p[k] === "number" ? (p[k] as number) : undefined);
-        const delay = (a.delay ?? 0) / 1000;
+        const delay = again ? 0 : (a.delay ?? 0) / 1000;
         if (a.preset === "wave-chars") {
           if (!root.querySelector("style#oim-wave-keyframes")) {
             const style = el.ownerDocument.createElement("style");
@@ -391,7 +404,7 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
         const frames = entranceFrames(a.preset as EntranceEffect);
         // `stagger` is milliseconds and wins; `params.speed` is the same gap in seconds.
         const stagger = typeof a.stagger === "number" ? a.stagger / 1000 : typeof a.params?.speed === "number" ? a.params.speed : undefined;
-        applyEntrance(body, words, a.preset as EntranceEffect, stagger, (a.delay ?? 0) / 1000, (span, start) =>
+        applyEntrance(body, words, a.preset as EntranceEffect, stagger, again ? 0 : (a.delay ?? 0) / 1000, (span, start) =>
           void animate(span, frames, { duration: ENTRANCE_MS, delay: start * 1000, easing: "linear", fill: "both" }));
       }
     }
@@ -424,22 +437,20 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     const loops = hover.filter((a) => animationCycle(a).repeat === "forever");
     const looping = new Map<LayerAnimation, Animation[]>();
     if (loops.length) {
-      el.addEventListener("pointerenter", () => {
+      onHover(el, () => {
         if (!paused) for (const a of loops) looping.set(a, animateLayer(el, layer, a, { ...animationTiming(a), delay: 0 }));
-      });
-      el.addEventListener("pointerleave", () => {
+      }, () => {
         for (const [a, live] of looping) easeToRest(el, layer, a, live);
         looping.clear();
       });
     }
     hover = hover.filter((a) => !loops.includes(a));
     if (!hover.length) return;
-    el.addEventListener("pointerenter", () => {
+    onHover(el, () => {
       if (paused) return;
       if (runs.length) for (const r of runs) { r.playbackRate = 1; r.play(); }
       else for (const a of hover) runs.push(...animateLayer(el, layer, a, { ...animationTiming(a), duration: a.duration || 200 }));
-    });
-    el.addEventListener("pointerleave", () => { for (const r of runs) r.reverse(); });
+    }, () => { for (const r of runs) r.reverse(); });
   };
 
   /** Shows or hides a layer with its `enter` animation (the 1.x fade when it has none); paused, at once. */
@@ -558,6 +569,23 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
     }
     for (const t of timed) t.seek(ms);
   };
+  /** The repaint of a text drops the units its animation runs on: they run on the new words, from `at` when given. */
+  const reanimateText = (el: HTMLElement, layer: Layer, at?: number) => {
+    if (layer.type !== "text" || !textAnimationsOf(layer).length) return;
+    bindTextAnimations(el, layer, at === undefined);
+    const ms = at ?? (paused ? time() : undefined);
+    if (!started || ms === undefined) return;
+    const units = (el.getAnimations?.({ subtree: true }) ?? []).filter((run) => (run.effect as KeyframeEffect | null)?.target !== el);
+    moveTo(units, timersOf.get(el) ?? [], ms);
+  };
+  const setStateText = (id: string, words: StateProps["text"]) => {
+    const entry = entries.get(id);
+    if (!entry?.layer.text || JSON.stringify(stateTexts.get(id)) === JSON.stringify(words)) return;
+    if (words === undefined) stateTexts.delete(id);
+    else stateTexts.set(id, words);
+    paintBlocks(entry.el, entry.layer, new Set(["text"]));
+    reanimateText(entry.el, entry.layer);
+  };
   // Experimental oim:states: its code loads only when the document has states and actions are allowed.
   let destroyed = false;
   const statesDoc = readStates(document);
@@ -569,8 +597,10 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
         len: canvasLen,
         kindOf: (id) => entries.get(id)?.layer.type,
         still: still || prefersReducedMotion(),
+        setText: setStateText,
         onState: _options.onState,
       });
+      if (held) statesRun.pause();
       _options.onStatesReady?.();
     });
   }
@@ -586,6 +616,11 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       entry.layer = { ...entry.layer, ...changes } as Layer;
       if (changes.box) applyBox(entry.el, entry.layer.box, entry.frame);
       paintBlocks(entry.el, entry.layer, new Set(Object.keys(changes)));
+      if (changes.text) reanimateText(entry.el, entry.layer);
+    },
+    wordsOf(id) {
+      const entry = entries.get(id);
+      return entry && worded(entry.layer).text?.content;
     },
     setTransform(id, box) {
       const entry = entries.get(id);
@@ -604,16 +639,13 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       for (const { el, layer } of entries.values()) {
         const keys = [...(layer.type === "text" || layer.type === "image" ? ["text", "image"] : []), ...(layer.languages ? ["languages"] : [])];
         if (keys.length) paintBlocks(el, layer, new Set(keys));
-        // The repaint dropped the units a text animation runs on: they run again on the new text,
-        // from where the scene is, instead of the text losing its animation or starting it over.
-        if (layer.type !== "text" || !textAnimationsOf(layer).length) continue;
-        bindTextAnimations(el, layer);
-        if (!started) continue;
-        const units = (el.getAnimations?.({ subtree: true }) ?? []).filter((run) => (run.effect as KeyframeEffect | null)?.target !== el);
-        moveTo(units, timersOf.get(el) ?? [], at);
+        // From where the scene is, instead of starting over.
+        reanimateText(el, layer, at);
       }
     },
     play() {
+      held = false;
+      statesRun?.play();
       if (still) return;
       if (clockSince === null) clockSince = nowMs();
       paused = false;
@@ -623,6 +655,8 @@ export function mount(container: HTMLElement, input: OimDocument, _options: Scen
       for (const t of timers) t.play();
     },
     pause() {
+      held = true;
+      statesRun?.pause();
       clockBase = time();
       clockSince = null;
       paused = true;

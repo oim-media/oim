@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'grain.dart';
+import 'image_fill.dart';
 
 class TexturePreset {
   final String blend;
@@ -121,12 +122,50 @@ Future<ui.Image>? textureTile(String preset, ui.Color color, double opacity, int
   });
 }
 
-/// The first enabled `texture` effect with a known preset in [style]`.effects` (also a document's metadata).
+/// The author's own picture of a `texture` effect: one repeat measures [width] by [height] canvas units.
+typedef TexturePicture = ({String src, double width, double height});
+
+/// The picture of [effect], or null for one that is not inside the file: its preset is painted then.
+TexturePicture? texturePictureOf(Map<String, dynamic> effect) {
+  final image = effect['image'];
+  if (image is! Map) return null;
+  final (src, w, h) = (image['src'], image['width'], image['height']);
+  if (src is! String || !RegExp(r'^data:image/(?:png|jpeg|webp);base64,').hasMatch(src)) return null;
+  if (w is! num || h is! num || !w.isFinite || !h.isFinite || w <= 0 || h <= 0) return null;
+  return (src: src, width: w.toDouble(), height: h.toDouble());
+}
+
+final _pictures = <String, WeakReference<ui.Image>>{};
+final _decoding = <String, Future<ui.Image?>>{};
+
+/// The picture in [src], decoded once for every layer that shares it and kept only while one paints it.
+Future<ui.Image?> texturePicture(String src) {
+  final kept = _pictures[src]?.target;
+  if (kept != null) return Future.value(kept);
+  return _decoding.putIfAbsent(src, () async {
+    try {
+      final bytes = decodeDataUri(src);
+      if (bytes == null) return null;
+      final codec = await ui.instantiateImageCodec(bytes);
+      final image = (await codec.getNextFrame()).image;
+      codec.dispose();
+      _pictures.removeWhere((_, ref) => ref.target == null);
+      _pictures[src] = WeakReference(image);
+      return image;
+    } catch (_) {
+      return null; // A picture that cannot be read leaves the layer as it is, as on the web.
+    } finally {
+      _decoding.remove(src);
+    }
+  });
+}
+
+/// The first enabled `texture` effect with a known preset, or a picture of its own, in [style]`.effects` (also a document's metadata).
 Map<String, dynamic>? textureEffectOf(Map<String, dynamic>? style) {
   final effects = style?['effects'];
   if (effects is! List) return null;
   for (final e in effects) {
-    if (e is Map<String, dynamic> && e['type'] == 'texture' && e['enabled'] != false && texturePresets.containsKey(e['preset'])) return e;
+    if (e is Map<String, dynamic> && e['type'] == 'texture' && e['enabled'] != false && (texturePresets.containsKey(e['preset']) || texturePictureOf(e) != null)) return e;
   }
   return null;
 }

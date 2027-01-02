@@ -26,7 +26,7 @@ import "@oim-media/player-oim";
 ```
 
 The second form is also reachable as the subpath `@oim-media/player-oim/cdn`.
-The single file is about **54 KB gzip** and includes the verifier. Lottie, generative fills and pattern tiles are not
+The single file is about **55 KB gzip** and includes the verifier. Lottie, generative fills and pattern tiles are not
 in it: each is loaded from `dist/vendor/`, next to the player, only when a file uses it. A test keeps the
 file under a 55 KB budget.
 
@@ -236,7 +236,7 @@ anyone.
 
 ## Bundle size
 
-`dist/oim-player.js` (the classic-script build) stays under **54 KB gzip** (tested with a 55 KB budget). Lottie, generative fills and pattern tiles are loaded dynamically from `dist/vendor/` only when needed, and the bundle imports `@oim-media/core` by file rather than by package index, which keeps zod out of it.
+`dist/oim-player.js` (the classic-script build) is about **55 KB gzip** (a test keeps it from growing past that). Lottie, generative fills and pattern tiles are loaded dynamically from `dist/vendor/` only when needed, and the bundle imports `@oim-media/core` by file rather than by package index, which keeps zod out of it.
 
 ## Changed in 1.26.0
 

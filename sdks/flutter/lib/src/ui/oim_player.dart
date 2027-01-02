@@ -1480,8 +1480,8 @@ class _GrainState extends State<_Grain> {
   }
 }
 
-/// The `texture` effect (web ImageEngine): the preset tile repeated at `tileSize * scale` canvas
-/// units and blended with the layer. [overlay] tiles also fade by the intensity, as the web's
+/// The `texture` effect (web ImageEngine): the preset tile, or the author's own picture, repeated at
+/// its size times `scale` in canvas units and blended with the layer. A picture takes the intensity once. [overlay] tiles also fade by the intensity, as the web's
 /// overlay div does; the canvas-level one draws its tile at the preset's default intensity.
 class _Texture extends StatefulWidget {
   final Map<String, dynamic> effect;
@@ -1496,7 +1496,7 @@ class _Texture extends StatefulWidget {
 
 class _TextureState extends State<_Texture> {
   ui.Image? _tile;
-  double _logical = 0;
+  Size _logical = Size.zero;
   String _key = '';
 
   @override
@@ -1513,33 +1513,55 @@ class _TextureState extends State<_Texture> {
 
   void _load() {
     final e = widget.effect;
-    final preset = e['preset'].toString();
-    final def = texturePresets[preset]!;
     final scale = e['scale'] is num && e['scale'] != 0 ? (e['scale'] as num).toDouble() : 1.0;
     final ratio = MediaQuery.maybeDevicePixelRatioOf(context)?.clamp(1, 3).toDouble() ?? 1;
-    _logical = def.size * scale * widget.unit;
+    final picture = texturePictureOf(e);
+    if (picture != null) {
+      _logical = Size(picture.width, picture.height) * scale * widget.unit;
+      if (picture.src == _key) return;
+      _key = picture.src;
+      _tile = null;
+      _show(texturePicture(picture.src));
+      return;
+    }
+    final preset = e['preset'].toString();
+    final def = texturePresets[preset]!;
+    _logical = Size.square(def.size * scale * widget.unit);
     final intensity = (!widget.canvas && e['intensity'] is num ? (e['intensity'] as num).toDouble() : def.intensity) / 100;
     final color = resolveColor(null, e['color'] ?? '#ffffff', null) ?? const Color(0xFFFFFFFF);
-    final px = (_logical * ratio).round();
+    final px = (_logical.width * ratio).round();
     final key = '$preset|$px|$intensity|${color.toARGB32()}';
     if (key == _key) return;
     _key = key;
-    final tile = textureTile(preset, color, intensity, px)?.then((img) {
+    _show(textureTile(preset, color, intensity, px));
+  }
+
+  void _show(Future<ui.Image?>? tile) {
+    if (tile == null) return;
+    final key = _key;
+    final shown = tile.then((img) {
       if (mounted && key == _key) setState(() => _tile = img);
     });
-    if (tile != null) StillWork.of(context)?.waitFor(tile);
+    StillWork.of(context)?.waitFor(shown);
   }
 
   @override
   Widget build(BuildContext context) {
     final tile = _tile;
-    if (tile == null || _logical <= 0) return widget.child;
+    if (tile == null || _logical.isEmpty) return widget.child;
     final e = widget.effect;
-    final def = texturePresets[e['preset'].toString()]!;
-    final k = _logical / tile.width;
-    final fade = widget.overlay ? ((e['intensity'] is num ? (e['intensity'] as num).toDouble() : def.intensity) / 100).clamp(0.0, 1.0) : 1.0;
+    final picture = texturePictureOf(e) != null;
+    final def = picture ? const TexturePreset('multiply', 100, 1) : texturePresets[e['preset'].toString()]!;
+    final fade = widget.overlay || picture ? ((e['intensity'] is num ? (e['intensity'] as num).toDouble() : def.intensity) / 100).clamp(0.0, 1.0) : 1.0;
     return _GrainPaint(
-      shader: ImageShader(tile, TileMode.repeated, TileMode.repeated, Matrix4.diagonal3Values(k, k, 1).storage),
+      shader: ImageShader(
+        tile,
+        TileMode.repeated,
+        TileMode.repeated,
+        Matrix4.diagonal3Values(_logical.width / tile.width, _logical.height / tile.height, 1).storage,
+        // A picture is often much larger than its tile: without its smaller sizes it comes out jagged.
+        filterQuality: picture ? FilterQuality.medium : null,
+      ),
       blend: blendModeOf(e['blend'] ?? def.blend) ?? BlendMode.srcOver,
       opacity: fade,
       ink: widget.ink,

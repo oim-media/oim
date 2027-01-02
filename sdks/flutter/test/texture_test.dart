@@ -27,4 +27,15 @@ void main() {
     expect(textureEffectOf({'effects': [{'type': 'blur'}, {'type': 'texture', 'preset': 'scanlines'}]})!['preset'], 'scanlines');
     expect(textureEffectOf(null), isNull);
   });
+
+  test('a picture counts only when it is inside the file, and stands for an unknown preset', () {
+    Map<String, dynamic> fx(Object? src, {Object? width = 40}) => {'type': 'texture', 'preset': 'nope', 'image': {'src': src, 'width': width, 'height': 20}};
+    expect(texturePictureOf(fx('data:image/webp;base64,AAAA')), (src: 'data:image/webp;base64,AAAA', width: 40.0, height: 20.0));
+    expect(textureEffectOf({'effects': [fx('data:image/png;base64,AAAA')]}), isNotNull);
+    for (final bad in ['https://a.example/x.png', 'data:image/svg+xml;base64,AAAA', null, 3]) {
+      expect(texturePictureOf(fx(bad)), isNull, reason: '$bad');
+    }
+    expect(texturePictureOf(fx('data:image/png;base64,AAAA', width: 0)), isNull);
+    expect(textureEffectOf({'effects': [fx('https://a.example/x.png')]}), isNull);
+  });
 }

@@ -230,7 +230,7 @@ bool _appendLayer(
   }
 
   if (layer['effects'] is List) {
-    _applyEffects(layer['effects'] as List, style, varDefaults);
+    _applyEffects(layer['effects'] as List, style, varDefaults, resources);
   }
   if (layer['animations'] is List) {
     _applyAnimations(layer['animations'] as List, style, canvasW);
@@ -785,7 +785,7 @@ void _applyMediaFilters(Map filters, Map<String, dynamic> style) {
   if (filters['hueRotate'] != null) style['filterHueRotate'] = filters['hueRotate'];
 }
 
-void _applyEffects(List effects, Map<String, dynamic> style, Map<String, dynamic> varDefaults) {
+void _applyEffects(List effects, Map<String, dynamic> style, Map<String, dynamic> varDefaults, Map<String, dynamic> resources) {
   final out = <Map<String, dynamic>>[];
   for (final item in effects) {
     if (item is! Map) continue;
@@ -827,6 +827,7 @@ void _applyEffects(List effects, Map<String, dynamic> style, Map<String, dynamic
         if (item['scale'] != null) 'scale': item['scale'],
         if (item['blend'] != null) 'blend': item['blend'],
         if (item['color'] != null) 'color': _resolveColorValue(item['color'], varDefaults) ?? item['color'],
+        if (item['image'] case final Map image) 'image': {...image.cast<String, dynamic>(), 'src': _resolveImageSrc(image['src'], resources)},
       });
     } else if (kind == 'filter') {
       _applyMediaFilters(item, style);

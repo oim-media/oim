@@ -37,4 +37,34 @@ void main() {
     final b = (await t.runAsync(() => image!.toByteData(format: ui.ImageByteFormat.rawRgba)))!;
     expect(b.getUint8((24 * 200 + 24) * 4 + 3), 0);
   });
+
+  // Red on its left half and white on its right one.
+  testWidgets("the author's picture repeats at its size from the layer's corner, in its own colours", (t) async {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAECAYAAACzzX7wAAAAFElEQVR42mP4z8DwHwWjAQbaKwAAqh1foWMsdvcAAAAASUVORK5CYII=';
+    final meta = {
+      'oim': '2.0', 'canvas': {'width': 200, 'height': 200},
+      'resources': {'r': {'kind': 'image', 'src': png}},
+      'layers': [
+        {'id': 'd', 'type': 'shape', 'box': {'x': 20, 'y': 20, 'width': 160, 'height': 160}, 'geometry': {'kind': 'rect'}, 'fills': [{'kind': 'color', 'value': '#80ff80'}],
+         'effects': [{'kind': 'texture', 'preset': 'scanlines', 'intensity': 50, 'scale': 2, 'image': {'src': {'ref': 'r'}, 'width': 20, 'height': 10}}]},
+      ],
+    };
+    final key = GlobalKey();
+    await t.pumpWidget(MaterialApp(home: Center(child: RepaintBoundary(key: key, child: SizedBox(width: 200, height: 200, child: OimPlayer(verifySignature: false, bytes: _oim(meta), showBaseImage: false))))));
+    // A picture takes several turns of real time to decode, with a pump after each.
+    for (var i = 0; i < 6; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pumpAndSettle();
+    }
+    final image = await t.runAsync(() => (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage());
+    final b = (await t.runAsync(() => image!.toByteData(format: ui.ImageByteFormat.rawRgba)))!;
+    List<int> at(int x, int y) => [for (var i = 0; i < 3; i++) b.getUint8((y * 200 + x) * 4 + i)];
+    // Multiplied by red at half strength; by white it stays. One repeat is 40 wide.
+    for (final x in [30, 70, 150]) {
+      expect(at(x, 100), [128, closeTo(128, 2), closeTo(64, 2)], reason: 'x $x');
+    }
+    for (final x in [50, 90, 170]) {
+      expect(at(x, 100), [128, 255, 128], reason: 'x $x');
+    }
+  });
 }
